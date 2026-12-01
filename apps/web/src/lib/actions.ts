@@ -1,14 +1,29 @@
 "use server";
 
 import type { WorkflowState } from "@cline/config";
+import type { RbacRole } from "@cline/config";
 import {
   createCycle,
+  createDocComment,
+  createFolder,
   createIssue,
   createLabel,
   createPage,
+  effectiveDocRole,
   getBoardData,
+  listFolderPermissions,
   moveIssue,
+  publishBoardSnapshot,
+  publishDocSnapshot,
+  reorderDoc,
+  reorderFolder,
+  resolveDocComment,
+  setDocPermission,
+  setDocRestricted,
+  setFolderPermission,
+  setFolderRestricted,
   setIssueLabels,
+  unpublishDoc,
   updateDoc,
   updateIssue,
   type BoardIssue,
@@ -92,17 +107,118 @@ export async function createLabelAction(name: string) {
   return label;
 }
 
-export async function createDocAction(title: string): Promise<DocRecord> {
+async function requireDocRole(docId: string, minimum: RbacRole) {
+  const userId = await actorId();
+  const role = await effectiveDocRole(docId, userId);
+  const rank: Record<RbacRole, number> = { viewer: 1, commenter: 2, editor: 3, owner: 4 };
+  if (!role || rank[role] < rank[minimum]) throw new Error("You do not have access to this document");
+  return { userId, role };
+}
+
+export async function createDocAction(title: string, folderId?: string | null, parentId?: string | null): Promise<DocRecord> {
   const createdBy = await actorId();
-  const doc = await createPage({ title: title.trim() || "Untitled", createdBy });
+  const doc = await createPage({ title: title.trim() || "Untitled", createdBy, folderId: folderId ?? null, parentId: parentId ?? null });
   await audit("doc.created", "doc", doc.id, { title: doc.title });
   revalidatePath("/docs");
   return doc;
 }
 
+export async function createFolderAction(name: string, parentId?: string | null) {
+  const createdBy = await actorId();
+  const folder = await createFolder({ name: name.trim() || "Untitled", parentId: parentId ?? null, createdBy });
+  await audit("folder.created", "folder", folder.id, { name: folder.name });
+  revalidatePath("/docs");
+  return folder;
+}
+
+export async function reorderDocAction(id: string, beforeId: string | null, afterId: string | null) {
+  await requireDocRole(id, "editor");
+  await reorderDoc(id, beforeId, afterId);
+  revalidatePath("/docs");
+}
+
+export async function reorderFolderAction(id: string, beforeId: string | null, afterId: string | null) {
+  await actorId();
+  await reorderFolder(id, beforeId, afterId);
+  revalidatePath("/docs");
+}
+
+export async function setDocPermissionAction(docId: string, userId: string, role: RbacRole | null) {
+  await requireDocRole(docId, "owner");
+  await setDocPermission(docId, userId, role);
+  await audit("permission.changed", "doc", docId, { userId, role });
+  revalidatePath(`/docs/${docId}`);
+}
+
+async function requireFolderOwner(folderId: string) {
+  const session = await getSession();
+  if (!session) throw new Error("You need a session before changing the workspace.");
+  if (session.user.role === "admin") return session.user.id;
+  const permissions = await listFolderPermissions(folderId);
+  if (!permissions.some((permission) => permission.userId === session.user.id && permission.role === "owner")) {
+    throw new Error("Only a folder owner can change access");
+  }
+  return session.user.id;
+}
+
+export async function setFolderPermissionAction(folderId: string, userId: string, role: RbacRole | null) {
+  await requireFolderOwner(folderId);
+  await setFolderPermission(folderId, userId, role);
+  await audit("permission.changed", "folder", folderId, { userId, role });
+  revalidatePath("/docs");
+}
+
+export async function setDocRestrictedAction(docId: string, restricted: boolean) {
+  await requireDocRole(docId, "owner");
+  await setDocRestricted(docId, restricted);
+  await audit("permission.changed", "doc", docId, { restricted });
+  revalidatePath(`/docs/${docId}`);
+}
+
+export async function setFolderRestrictedAction(folderId: string, restricted: boolean) {
+  await requireFolderOwner(folderId);
+  await setFolderRestricted(folderId, restricted);
+  revalidatePath("/docs");
+}
+
+export async function createCommentAction(docId: string, blockId: string, body: string) {
+  const { userId } = await requireDocRole(docId, "commenter");
+  const id = await createDocComment({ docId, blockId, body: body.trim(), authorId: userId });
+  await audit("comment.created", "doc", docId, { commentId: id, blockId });
+  revalidatePath(`/docs/${docId}`);
+}
+
+export async function resolveCommentAction(docId: string, commentId: string, resolved: boolean) {
+  await requireDocRole(docId, "commenter");
+  await resolveDocComment(commentId, resolved);
+  revalidatePath(`/docs/${docId}`);
+}
+
+export async function publishDocAction(docId: string) {
+  const { userId } = await requireDocRole(docId, "editor");
+  const slug = await publishDocSnapshot(docId, userId);
+  await audit("doc.published", "doc", docId, { slug });
+  revalidatePath(`/docs/${docId}`);
+  return slug;
+}
+
+export async function unpublishDocAction(docId: string) {
+  await requireDocRole(docId, "editor");
+  await unpublishDoc(docId);
+  await audit("doc.unpublished", "doc", docId);
+  revalidatePath(`/docs/${docId}`);
+}
+
+export async function publishBoardAction() {
+  const userId = await actorId();
+  const slug = await publishBoardSnapshot(userId);
+  await audit("board.published", "board", slug);
+  return slug;
+}
+
 export async function updateDocTitleAction(id: string, title: string) {
-  const updatedBy = await actorId();
-  const doc = await updateDoc({ id, title, updatedBy });
+  const { userId } = await requireDocRole(id, "editor");
+  const doc = await updateDoc({ id, title, updatedBy: userId });
   revalidatePath("/docs");
   revalidatePath(`/docs/${id}`);
   return doc;

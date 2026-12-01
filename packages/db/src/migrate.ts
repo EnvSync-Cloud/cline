@@ -1,7 +1,13 @@
 import postgres from "postgres";
 import { migration0001 } from "./sql/0001_init.js";
+import { migration0002 } from "./sql/0002_search.js";
 
-const MIGRATIONS = [{ id: "0001_init", sql: migration0001 }];
+const MIGRATIONS = [
+  { id: "0001_init", sql: migration0001 },
+  { id: "0002_search", sql: migration0002 },
+];
+
+let skippedSearch = false;
 
 export async function migrate(): Promise<void> {
   const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
@@ -13,12 +19,20 @@ export async function migrate(): Promise<void> {
       applied_at timestamptz not null default now()
     )`;
     for (const migration of MIGRATIONS) {
+      if (migration.id === "0002_search" && skippedSearch) continue;
       const existing = await sql`select id from schema_migrations where id = ${migration.id}`;
       if (existing.length > 0) continue;
-      await sql.begin(async (tx) => {
-        await tx.unsafe(migration.sql);
-        await tx`insert into schema_migrations (id) values (${migration.id})`;
-      });
+      try {
+        await sql.begin(async (tx) => {
+          await tx.unsafe(migration.sql);
+          await tx`insert into schema_migrations (id) values (${migration.id})`;
+        });
+      } catch (error) {
+        if (migration.id !== "0002_search") throw error;
+        skippedSearch = true;
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(`[db] ParadeDB search migration skipped: ${message}`);
+      }
     }
   } finally {
     await sql.end({ timeout: 5 });

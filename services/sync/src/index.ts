@@ -1,5 +1,5 @@
 import { getEnv, authSecret } from "@cline/config";
-import { getDocById, loadYjsSnapshot, migrate, saveYjsSnapshot } from "@cline/db";
+import { effectiveDocRole, getDocById, loadYjsSnapshot, migrate, saveYjsSnapshot } from "@cline/db";
 import { extractPlainText, parseDocChannelName, verifyWsToken } from "@cline/helpers";
 import { Database } from "@hocuspocus/extension-database";
 import { Redis as PresenceRedis } from "@hocuspocus/extension-redis";
@@ -43,8 +43,10 @@ const server = new Server({
     if (!docId) throw new Error("Unknown document");
     const doc = await getDocById(docId);
     if (!doc) throw new Error("Document not found");
-    connectionConfig.readOnly = false;
-    return { userId: claims.sub, docId };
+    const role = await effectiveDocRole(docId, claims.sub);
+    if (!role) throw new Error("Forbidden");
+    connectionConfig.readOnly = role === "viewer" || role === "commenter";
+    return { userId: claims.sub, docId, role };
   },
   extensions: [
     ...(presence ? [presence] : []),

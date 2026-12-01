@@ -53,7 +53,13 @@ export async function createPage(input: { title: string; createdBy?: string | nu
   const siblings = await db
     .select({ rank: docs.rank })
     .from(docs)
-    .where(and(eq(docs.kind, "page"), input.folderId ? eq(docs.folderId, input.folderId) : isNull(docs.folderId)))
+    .where(
+      and(
+        eq(docs.kind, "page"),
+        input.folderId ? eq(docs.folderId, input.folderId) : isNull(docs.folderId),
+        input.parentId ? eq(docs.parentId, input.parentId) : isNull(docs.parentId),
+      ),
+    )
     .orderBy(desc(docs.rank))
     .limit(1);
   const rank = generateKeyBetween(siblings[0]?.rank ?? null, null);

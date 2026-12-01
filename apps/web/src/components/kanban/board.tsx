@@ -12,6 +12,7 @@ import {
   createIssueAction,
   createLabelAction,
   moveIssueAction,
+  publishBoardAction,
   setIssueLabelsAction,
   updateIssueAction,
 } from "@/lib/actions";
@@ -54,6 +55,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   const [cycleFilter, setCycleFilter] = useState("all");
   const [labelFilter, setLabelFilter] = useState("all");
   const [error, setError] = useState<string | null>(null);
+  const [published, setPublished] = useState<string | null>(null);
   const dragged = useRef(false);
   const issuesRef = useRef(issues);
   issuesRef.current = issues;
@@ -255,12 +257,22 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
             Search
             <span className="text-muted-foreground">⌘K</span>
           </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              void publishBoardAction().then((slug) => setPublished(`/p/${slug}`));
+            }}
+          >
+            Publish
+          </Button>
           <Button size="sm" onClick={() => void createIn("Backlog")}>
             New issue
           </Button>
         </div>
       </header>
       {error ? <p className="border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-xs text-red-200">{error}</p> : null}
+      {published ? <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground">Public snapshot: {published}</p> : null}
       <div className="min-h-0 flex-1 overflow-x-auto p-4">
         <Kanban
           value={columns}

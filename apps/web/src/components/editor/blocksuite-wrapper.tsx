@@ -1,14 +1,21 @@
-// TODO: BlockSuite React wrapper + custom R2 upload handler.
-// - Mount a pinned BlockSuite editor inside a thin React wrapper.
-// - Theme the editor with shadcn CSS tokens.
-// - Wire image and attachment blocks to a custom handler that requests a
-//   presigned R2 URL from /api/uploads/presign and persists the object key.
-// Left for local Grok CLI TeachX. Do not implement BlockSuite or R2 uploads here.
+"use client";
 
-export function BlockSuiteWrapper() {
+import dynamic from "next/dynamic";
+
+const Editor = dynamic(() => import("./blocksuite-editor").then((mod) => mod.BlockSuiteEditor), {
+  ssr: false,
+  loading: () => <div className="p-4 text-sm text-muted-foreground">Loading editor…</div>,
+});
+
+export function BlockSuiteWrapper(props: {
+  docId: string;
+  ownerType: "doc" | "issue";
+  ownerId: string;
+  readOnly?: boolean;
+}) {
   return (
-    <div className="rounded-md border border-dashed border-neutral-700 p-4 text-sm text-neutral-400">
-      BlockSuite editor stub — not implemented.
+    <div data-editor-root className="cline-editor overflow-hidden rounded-md border border-border">
+      <Editor {...props} />
     </div>
   );
 }

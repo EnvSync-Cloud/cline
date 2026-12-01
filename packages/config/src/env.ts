@@ -1,18 +1,92 @@
-// TODO: typed env validation schema covering:
-// - Postgres/Neon: DATABASE_URL, DATABASE_URL_UNPOOLED, POSTGRES_*
-// - Upstash Redis: UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, REDIS_URL
-// - Cloudflare R2: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
-//   R2_BUCKET_NAME, R2_ENDPOINT, R2_PUBLIC_BASE_URL
-// - OIDC: OIDC_ISSUER_URL, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI, AUTH_SECRET
-// - SMTP: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM
-// - Webhooks: GITHUB_WEBHOOK_SECRET, BETTERSTACK_WEBHOOK_SECRET, DISCORD_WEBHOOK_URL, AUDIT_EMAIL_TO
-// - MCP: MCP_API_KEY, MCP_ALLOWED_IPS, MCP_PORT
-// - Sync: SYNC_PORT, APP_ORIGIN
-// Left for local Grok CLI TeachX. Do not implement runtime env parsing here.
+import { z } from "zod";
 
-export type EnvStub = null;
+const emptyToUndefined = (value: unknown) => (value === "" || value === undefined || value === null ? undefined : value);
 
-export function getEnv(): EnvStub {
-  // TODO: validate process.env and return a typed config object.
-  return null;
+const optionalString = z.preprocess(emptyToUndefined, z.string().optional()).transform((value) => value ?? "");
+
+const requiredString = (fallback: string) =>
+  z.preprocess(
+    (value) => (value === "" || value === undefined || value === null ? fallback : value),
+    z.string().min(1),
+  );
+
+const intWithDefault = (fallback: number) =>
+  z.preprocess(
+    (value) => (value === "" || value === undefined || value === null ? fallback : value),
+    z.coerce.number().int().positive(),
+  );
+
+const envSchema = z.object({
+  NODE_ENV: z.preprocess(
+    (value) => (value === "" || value === undefined || value === null ? "development" : value),
+    z.enum(["development", "test", "production"]),
+  ),
+  DATABASE_URL: requiredString("postgres://cline:cline@localhost:5432/cline"),
+  DATABASE_URL_UNPOOLED: optionalString,
+  POSTGRES_USER: optionalString,
+  POSTGRES_PASSWORD: optionalString,
+  POSTGRES_DB: optionalString,
+  POSTGRES_PORT: optionalString,
+  UPSTASH_REDIS_REST_URL: optionalString,
+  UPSTASH_REDIS_REST_TOKEN: optionalString,
+  REDIS_URL: optionalString,
+  R2_ACCOUNT_ID: optionalString,
+  R2_ACCESS_KEY_ID: optionalString,
+  R2_SECRET_ACCESS_KEY: optionalString,
+  R2_BUCKET_NAME: requiredString("cline-media"),
+  R2_ENDPOINT: optionalString,
+  R2_PUBLIC_BASE_URL: optionalString,
+  OIDC_ISSUER_URL: optionalString,
+  OIDC_CLIENT_ID: optionalString,
+  OIDC_CLIENT_SECRET: optionalString,
+  OIDC_REDIRECT_URI: requiredString("http://localhost:3000/api/auth/callback"),
+  AUTH_SECRET: optionalString,
+  SMTP_HOST: optionalString,
+  SMTP_PORT: intWithDefault(587),
+  SMTP_USER: optionalString,
+  SMTP_PASSWORD: optionalString,
+  SMTP_FROM: requiredString("cline@example.com"),
+  GITHUB_WEBHOOK_SECRET: optionalString,
+  BETTERSTACK_WEBHOOK_SECRET: optionalString,
+  DISCORD_WEBHOOK_URL: optionalString,
+  AUDIT_EMAIL_TO: optionalString,
+  MCP_API_KEY: optionalString,
+  MCP_ALLOWED_IPS: optionalString,
+  MCP_PORT: intWithDefault(3001),
+  SYNC_PORT: intWithDefault(1234),
+  APP_ORIGIN: requiredString("http://localhost:3000"),
+  NEXT_PUBLIC_APP_URL: requiredString("http://localhost:3000"),
+  NEXT_PUBLIC_SYNC_URL: requiredString("ws://localhost:1234"),
+  BOOTSTRAP_ADMIN_EMAIL: optionalString,
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+let cached: Env | null = null;
+
+export function getEnv(): Env {
+  if (!cached) cached = envSchema.parse(process.env);
+  return cached;
+}
+
+export function resetEnvCache(): void {
+  cached = null;
+}
+
+export function devAuthEnabled(env: Env = getEnv()): boolean {
+  return env.NODE_ENV !== "production" && env.OIDC_ISSUER_URL.length === 0;
+}
+
+export function authSecret(env: Env = getEnv()): string {
+  if (env.AUTH_SECRET) return env.AUTH_SECRET;
+  if (env.NODE_ENV !== "production") return "cline-dev-auth-secret-change-me";
+  throw new Error("AUTH_SECRET is required when NODE_ENV is production");
+}
+
+export function databaseUrl(env: Env = getEnv()): string {
+  return env.DATABASE_URL;
+}
+
+export function databaseUrlUnpooled(env: Env = getEnv()): string {
+  return env.DATABASE_URL_UNPOOLED || env.DATABASE_URL;
 }

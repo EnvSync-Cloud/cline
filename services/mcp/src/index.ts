@@ -1,36 +1,238 @@
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { getEnv, parseIssueKey, WORKFLOW_STATES, type WorkflowState } from "@cline/config";
+import {
+  createIssue,
+  createPage,
+  getBoardData,
+  getDocById,
+  getIssueById,
+  getIssueByNumber,
+  listDocsForMcp,
+  migrate,
+  updateDoc,
+  updateIssue,
+} from "@cline/db";
+import { z } from "zod";
 
-/**
- * MCP server (STDIO + HTTP).
- *
- * TODO: Serve the MCP protocol over STDIO (local/dev) and HTTP at `/mcp`.
- * TODO: Authenticate HTTP clients with MCP_API_KEY and/or MCP_ALLOWED_IPS.
- * TODO: Expose issue and doc tools (create/list/update issues, read/write docs)
- *       backed by Postgres.
- *
- * Left for local Grok CLI TeachX. Do not implement MCP transport, auth, or tools here.
- */
+const stateSchema = z.enum(WORKFLOW_STATES);
 
-const port = Number(process.env.MCP_PORT ?? 3001);
+function jsonText(value: unknown) {
+  return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] };
+}
 
-const server = createServer((req, res) => {
-  const url = req.url ?? "/";
-  if (url === "/mcp" || url.startsWith("/mcp/")) {
-    res.writeHead(501, { "content-type": "application/json" });
-    res.end(
-      JSON.stringify({
-        error: "Not implemented",
-        todo: "STDIO + HTTP /mcp server with API-key/IP auth and issue/doc tools",
-      }),
-    );
-    return;
+function failure(error: unknown) {
+  return {
+    isError: true as const,
+    content: [{ type: "text" as const, text: error instanceof Error ? error.message : "Tool failed" }],
+  };
+}
+
+function createMcpServer() {
+  const server = new McpServer({ name: "cline", version: "0.0.0" });
+
+  server.tool(
+    "list_issues",
+    "List issues. Optional state is one of Backlog, Todo, In Progress, Done.",
+    { state: stateSchema.optional(), query: z.string().optional() },
+    async ({ state, query }) => {
+      try {
+        const board = await getBoardData();
+        const needle = query?.trim().toLowerCase();
+        const issues = board.issues.filter((issue) => {
+          if (state && issue.state !== state) return false;
+          if (!needle) return true;
+          return issue.title.toLowerCase().includes(needle) || `cln-${issue.number}`.includes(needle);
+        });
+        return jsonText(issues);
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+
+  server.tool(
+    "get_issue",
+    "Get one issue by id or CLN-123 key.",
+    { id: z.string().optional(), key: z.string().optional() },
+    async ({ id, key }) => {
+      try {
+        const issue = id ? await getIssueById(id) : key && parseIssueKey(key) ? await getIssueByNumber(parseIssueKey(key) as number) : null;
+        if (!issue) return failure(new Error("Issue not found"));
+        return jsonText(issue);
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+
+  server.tool(
+    "create_issue",
+    "Create an issue in a fixed workflow state.",
+    {
+      title: z.string().min(1),
+      state: stateSchema.optional(),
+      points: z.number().int().nullable().optional(),
+    },
+    async ({ title, state, points }) => {
+      try {
+        const issue = await createIssue({ title, state, points: points ?? null });
+        return jsonText(issue);
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+
+  server.tool(
+    "update_issue",
+    "Update an issue title, state, points, or rank.",
+    {
+      id: z.string().uuid(),
+      title: z.string().min(1).optional(),
+      state: stateSchema.optional(),
+      points: z.number().int().nullable().optional(),
+    },
+    async ({ id, title, state, points }) => {
+      try {
+        const issue = await updateIssue({ id, title, state: state as WorkflowState | undefined, points });
+        if (!issue) return failure(new Error("Issue not found"));
+        return jsonText(issue);
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+
+  server.tool("list_docs", "List documents and issue descriptions.", {}, async () => {
+    try {
+      const rows = await listDocsForMcp();
+      return jsonText(rows.map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() })));
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  server.tool("get_doc", "Read a document title and extracted plain text.", { id: z.string().uuid() }, async ({ id }) => {
+    try {
+      const doc = await getDocById(id);
+      if (!doc) return failure(new Error("Document not found"));
+      return jsonText(doc);
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  server.tool("create_doc", "Create a standalone document.", { title: z.string().min(1) }, async ({ title }) => {
+    try {
+      return jsonText(await createPage({ title }));
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  server.tool(
+    "update_doc",
+    "Update a document title and/or replace its extracted plain text.",
+    { id: z.string().uuid(), title: z.string().min(1).optional(), plainText: z.string().optional() },
+    async ({ id, title, plainText }) => {
+      try {
+        const doc = await updateDoc({ id, title, plainText });
+        if (!doc) return failure(new Error("Document not found"));
+        return jsonText(doc);
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+
+  return server;
+}
+
+function clientIp(request: IncomingMessage): string {
+  const forwarded = request.headers["x-forwarded-for"];
+  const first = Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(",")[0];
+  const realIp = request.headers["x-real-ip"];
+  const candidate = first?.trim() || (typeof realIp === "string" ? realIp : "") || request.socket.remoteAddress || "";
+  return candidate.replace(/^::ffff:/, "");
+}
+
+function authorized(request: IncomingMessage): boolean {
+  const env = getEnv();
+  const apiKey = env.MCP_API_KEY;
+  const allow = env.MCP_ALLOWED_IPS.split(",").map((item) => item.trim()).filter(Boolean);
+  if (!apiKey && allow.length === 0) return false;
+  if (apiKey) {
+    const header = request.headers.authorization ?? "";
+    const bearer = header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
+    const alt = typeof request.headers["x-api-key"] === "string" ? request.headers["x-api-key"] : "";
+    if (bearer !== apiKey && alt !== apiKey) return false;
   }
+  if (allow.length > 0 && !allow.includes(clientIp(request))) return false;
+  return true;
+}
 
-  res.writeHead(404, { "content-type": "application/json" });
-  res.end(JSON.stringify({ error: "Not found" }));
-});
+async function readJson(request: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.length;
+    if (size > 1_000_000) throw new Error("Request body is too large");
+    chunks.push(buffer);
+  }
+  if (chunks.length === 0) return undefined;
+  const raw = Buffer.concat(chunks).toString("utf8");
+  if (!raw) return undefined;
+  return JSON.parse(raw) as unknown;
+}
 
-server.listen(port, "0.0.0.0", () => {
-  console.log(`[mcp] stub listening on :${port}`);
-  console.log("[mcp] TODO: STDIO + HTTP /mcp, API-key/IP auth, issue/doc tools");
-});
+async function startHttp() {
+  const env = getEnv();
+  const http = createServer(async (request, response) => {
+    const url = request.url ?? "/";
+    const path = url.split("?")[0] ?? "/";
+    if (path !== "/mcp" && path !== "/mcp/") {
+      response.writeHead(404, { "content-type": "application/json" });
+      response.end(JSON.stringify({ error: "Not found" }));
+      return;
+    }
+    if (!authorized(request)) {
+      response.writeHead(401, { "content-type": "application/json" });
+      response.end(JSON.stringify({ error: "Unauthorized" }));
+      return;
+    }
+    const mcp = createMcpServer();
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+    response.on("close", () => {
+      void transport.close().catch(() => undefined);
+      void mcp.close().catch(() => undefined);
+    });
+    try {
+      const body = request.method === "POST" ? await readJson(request) : undefined;
+      await mcp.connect(transport);
+      await transport.handleRequest(request, response, body);
+    } catch (error) {
+      if (!response.headersSent) {
+        response.writeHead(400, { "content-type": "application/json" });
+        response.end(JSON.stringify({ error: error instanceof Error ? error.message : "Bad request" }));
+      }
+    }
+  });
+  http.listen(env.MCP_PORT, "0.0.0.0", () => {
+    console.error(`[mcp] HTTP listening on :${env.MCP_PORT} at /mcp`);
+  });
+}
+
+await migrate();
+
+if (process.argv.includes("--stdio")) {
+  const mcp = createMcpServer();
+  await mcp.connect(new StdioServerTransport());
+} else {
+  await startHttp();
+}
+
+export type { ServerResponse };

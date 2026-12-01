@@ -1,35 +1,44 @@
-import { createServer } from "node:http";
+import { getEnv, authSecret } from "@cline/config";
+import { getDocById, loadYjsSnapshot, migrate, saveYjsSnapshot } from "@cline/db";
+import { extractPlainText, parseDocChannelName, verifyWsToken } from "@cline/helpers";
+import { Database } from "@hocuspocus/extension-database";
+import { Server } from "@hocuspocus/server";
 
-/**
- * Hocuspocus Yjs sync server.
- *
- * TODO: Start a Hocuspocus WebSocket server on SYNC_PORT (default 1234).
- * TODO: Persist Yjs documents to Postgres (Neon), using a direct/unpooled
- *       connection for long-lived sync writes.
- * TODO: Add an authentication hook that validates the session / OIDC token
- *       and authorizes the requested document.
- * TODO: Wire Upstash Redis Pub/Sub for presence and lightweight event
- *       fan-out across instances. Degrade gracefully if Redis is unavailable
- *       (presence may be empty; sync and persistence must keep working).
- *
- * Left for local Grok CLI TeachX. Do not implement Yjs sync, auth, or Redis here.
- */
+const env = getEnv();
 
-const port = Number(process.env.SYNC_PORT ?? 1234);
+await migrate();
 
-const server = createServer((_req, res) => {
-  res.writeHead(501, { "content-type": "application/json" });
-  res.end(
-    JSON.stringify({
-      error: "Not implemented",
-      todo: "Hocuspocus server, Yjs Postgres persistence, auth hook, Upstash Redis Pub/Sub presence",
+const server = new Server({
+  port: env.SYNC_PORT,
+  address: "0.0.0.0",
+  quiet: env.NODE_ENV === "production",
+  async onAuthenticate({ token, documentName, connectionConfig }) {
+    const claims = verifyWsToken(token, authSecret(env));
+    if (!claims) throw new Error("Unauthorized");
+    const docId = parseDocChannelName(documentName);
+    if (!docId) throw new Error("Unknown document");
+    const doc = await getDocById(docId);
+    if (!doc) throw new Error("Document not found");
+    connectionConfig.readOnly = false;
+    return { userId: claims.sub, docId };
+  },
+  extensions: [
+    new Database({
+      fetch: async ({ documentName }) => {
+        const docId = parseDocChannelName(documentName);
+        if (!docId) return null;
+        return loadYjsSnapshot(docId);
+      },
+      store: async ({ documentName, state }) => {
+        const docId = parseDocChannelName(documentName);
+        if (!docId) return;
+        const bytes = new Uint8Array(state);
+        await saveYjsSnapshot(docId, bytes, extractPlainText(bytes));
+      },
     }),
-  );
+  ],
 });
 
-server.listen(port, "0.0.0.0", () => {
-  console.log(`[sync] stub listening on :${port}`);
-  console.log(
-    "[sync] TODO: Hocuspocus + Yjs Postgres persistence + auth hook + Redis Pub/Sub",
-  );
+await server.listen(env.SYNC_PORT, () => {
+  console.error(`[sync] Hocuspocus listening on :${env.SYNC_PORT}`);
 });

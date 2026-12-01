@@ -1,3 +1,3 @@
-export * from "./redis";
-export * from "./pubsub";
-export * from "./keys";
+export * from "./redis.js";
+export * from "./pubsub.js";
+export * from "./keys.js";

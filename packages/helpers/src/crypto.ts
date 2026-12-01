@@ -1,12 +1,57 @@
-// TODO: HMAC signature verification & single-use invite token generation.
-// - Shared by GitHub / Better Stack webhook verification.
-// - Invite tokens are single-use and bound to the invites table.
-// Left for local Grok CLI TeachX. Do not implement crypto here.
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-export function verifyHmacSha256(_payload: string | Buffer, _signature: string, _secret: string): boolean {
-  throw new Error("Not implemented: HMAC signature verification");
+export function sha256Hex(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+export function hashToken(token: string): string {
+  return sha256Hex(token);
+}
+
+export function hmacSha256Hex(payload: string | Buffer, secret: string): string {
+  return createHmac("sha256", secret).update(payload).digest("hex");
+}
+
+export function verifyHmacSha256(payload: string | Buffer, signature: string | null | undefined, secret: string): boolean {
+  if (!signature || !secret) return false;
+  const normalized = signature.startsWith("sha256=") ? signature : `sha256=${signature}`;
+  const expected = `sha256=${hmacSha256Hex(payload, secret)}`;
+  const left = Buffer.from(expected);
+  const right = Buffer.from(normalized);
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
 }
 
 export function generateInviteToken(): string {
-  throw new Error("Not implemented: single-use invite token generation");
+  return randomBytes(32).toString("base64url");
+}
+
+export function generateSessionToken(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+type WsClaims = { sub: string; exp: number };
+
+export function signWsToken(userId: string, secret: string, ttlSeconds: number): string {
+  const payload = Buffer.from(JSON.stringify({ sub: userId, exp: Math.floor(Date.now() / 1000) + ttlSeconds } satisfies WsClaims)).toString("base64url");
+  const signature = hmacSha256Hex(payload, secret);
+  return `${payload}.${signature}`;
+}
+
+export function verifyWsToken(token: string | null | undefined, secret: string): { sub: string } | null {
+  if (!token || !secret) return null;
+  const [payload, signature] = token.split(".");
+  if (!payload || !signature) return null;
+  const expected = hmacSha256Hex(payload, secret);
+  const left = Buffer.from(expected);
+  const right = Buffer.from(signature);
+  if (left.length !== right.length || !timingSafeEqual(left, right)) return null;
+  try {
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Partial<WsClaims>;
+    if (typeof claims.sub !== "string" || typeof claims.exp !== "number") return null;
+    if (claims.exp < Math.floor(Date.now() / 1000)) return null;
+    return { sub: claims.sub };
+  } catch {
+    return null;
+  }
 }

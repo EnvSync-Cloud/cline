@@ -1,9 +1,47 @@
-// TODO: Drizzle schema for Linear-style issue tracking. Zero `tenant_id`.
-// - issues (fixed workflow states only: Backlog, Todo, In Progress, Done)
-// - cycles
-// - labels
-// - issue_labels
-// - fractional `rank` / `position` column for Kanban card ordering (Kanbi-style)
-// Left for local Grok CLI TeachX. Do not implement the real tables here.
+import { integer, pgTable, primaryKey, serial, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { users } from "./auth.js";
+import { docs } from "./docs.js";
+import { workflowStateEnum } from "./enums.js";
 
-export {};
+export const cycles = pgTable("cycles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  startsAt: timestamp("starts_at", { withTimezone: true, mode: "date" }),
+  endsAt: timestamp("ends_at", { withTimezone: true, mode: "date" }),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
+
+export const labels = pgTable("labels", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull().unique(),
+  color: text("color").notNull().default("#5e6ad2"),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
+
+export const issues = pgTable("issues", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  number: serial("number").notNull().unique(),
+  title: text("title").notNull(),
+  descriptionDocId: uuid("description_doc_id").references(() => docs.id, { onDelete: "set null" }),
+  state: workflowStateEnum("state").notNull().default("Backlog"),
+  rank: text("rank").notNull(),
+  cycleId: uuid("cycle_id").references(() => cycles.id, { onDelete: "set null" }),
+  assigneeId: uuid("assignee_id").references(() => users.id, { onDelete: "set null" }),
+  points: integer("points"),
+  source: text("source"),
+  externalKey: text("external_key").unique(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
+
+export const issueLabels = pgTable(
+  "issue_labels",
+  {
+    issueId: uuid("issue_id").notNull().references(() => issues.id, { onDelete: "cascade" }),
+    labelId: uuid("label_id").notNull().references(() => labels.id, { onDelete: "cascade" }),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.issueId, table.labelId] }),
+  }),
+);

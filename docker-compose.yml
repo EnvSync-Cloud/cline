@@ -50,6 +50,8 @@ services:
       AUDIT_EMAIL_TO: ${AUDIT_EMAIL_TO:-}
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      NEXT_PUBLIC_SYNC_URL: ${NEXT_PUBLIC_SYNC_URL:-ws://localhost/ws}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
     depends_on:
       postgres:
         condition: service_healthy

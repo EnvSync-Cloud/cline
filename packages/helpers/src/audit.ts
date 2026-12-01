@@ -1,9 +1,28 @@
-// TODO: structured audit event builder for append-only `audit_logs`.
-// - Events are insert-only and fan out to Discord and email.
-// Left for local Grok CLI TeachX. Do not implement the event shape or writers here.
+export type AuditEvent = {
+  actorId: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  metadata: Record<string, unknown>;
+};
 
-export type AuditEventStub = null;
-
-export function buildAuditEvent(_input: unknown): AuditEventStub {
-  throw new Error("Not implemented: structured audit event builder");
+export function buildAuditEvent(input: {
+  actorId?: string | null;
+  action: string;
+  entityType: string;
+  entityId?: string | null;
+  metadata?: Record<string, unknown>;
+}): AuditEvent {
+  const action = input.action.trim();
+  const entityType = input.entityType.trim();
+  if (!action || !entityType) {
+    throw new Error("audit event requires action and entityType");
+  }
+  return {
+    actorId: input.actorId ?? null,
+    action,
+    entityType,
+    entityId: input.entityId ?? null,
+    metadata: input.metadata ?? {},
+  };
 }

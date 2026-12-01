@@ -1,12 +1,24 @@
-// TODO: Upstash Redis REST client + graceful degradation wrapper when Redis is unavailable.
-// - Cache extracted doc text and search results only (no Redis Streams).
-// - If Redis is down, cache misses fall back to Postgres; core reads/writes and
-//   editing must not hard-fail.
-// Left for local Grok CLI TeachX. Do not wire Upstash here.
+export type CacheClient = {
+  available: boolean;
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string, ttlSeconds?: number): Promise<void>;
+  del(key: string): Promise<void>;
+};
 
-export type RedisClientStub = null;
+const unavailable: CacheClient = {
+  available: false,
+  async get() {
+    return null;
+  },
+  async set() {},
+  async del() {},
+};
 
-export async function getRedis(): Promise<RedisClientStub> {
-  // TODO: initialize an Upstash Redis REST client, or return a no-op wrapper on failure.
-  return null;
+/**
+ * Phase 1 returns a no-op cache so reads fall through to Postgres.
+ * Phase 2 swaps in Upstash when UPSTASH_REDIS_REST_URL is configured and
+ * keeps this same fallback when Redis is down.
+ */
+export async function getRedis(): Promise<CacheClient> {
+  return unavailable;
 }

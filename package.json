@@ -5,16 +5,25 @@
   "description": "Single-org Linear-style issue tracking and Confluence-style docs workspace",
   "packageManager": "pnpm@9.15.4",
   "scripts": {
-    "dev": "pnpm --filter web dev",
+    "build:packages": "pnpm --filter @cline/config --filter @cline/helpers --filter @cline/db --filter @cline/cache --filter @cline/integrations build",
+    "dev": "pnpm dev:web",
+    "predev:web": "pnpm build:packages",
     "dev:web": "pnpm --filter web dev",
+    "predev:sync": "pnpm build:packages",
     "dev:sync": "pnpm --filter @cline/sync dev",
+    "predev:mcp": "pnpm build:packages",
     "dev:mcp": "pnpm --filter @cline/mcp dev",
     "build": "pnpm -r build",
-    "lint": "pnpm -r lint"
+    "typecheck": "pnpm -r typecheck",
+    "db:migrate": "pnpm --filter @cline/db db:migrate",
+    "lint": "pnpm -r --if-present lint"
   },
-  "workspaces": [
-    "apps/*",
-    "services/*",
-    "packages/*"
-  ]
+  "engines": {
+    "node": ">=22"
+  },
+  "pnpm": {
+    "overrides": {
+      "@blocksuite/icons": "2.1.75"
+    }
+  }
 }

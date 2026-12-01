@@ -1,21 +1,46 @@
+import { devAuthEnabled, SESSION_COOKIE, SESSION_TTL_SECONDS } from "@cline/config";
+import { createSession, ensureDevUser } from "@cline/db";
+import { generateSessionToken } from "@cline/helpers";
 import { NextResponse } from "next/server";
 
-// TODO: OIDC SSO + SMTP invite-gated allowlist.
-// - Handle the OIDC authorization-code flow (login, callback, logout, session).
-// - Gate access with an invite table; reject users who have no valid invite.
-// - Send single-use SMTP invite links; do not add self-serve signup.
-// Left for local Grok CLI TeachX. Do not implement the real auth flow here.
+export const dynamic = "force-dynamic";
 
-export async function GET(): Promise<NextResponse> {
-  return NextResponse.json(
-    { error: "Not implemented", todo: "OIDC SSO + SMTP invite-gated allowlist" },
-    { status: 501 },
-  );
+function cookieOptions() {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: SESSION_TTL_SECONDS,
+  };
+}
+
+export async function GET(request: Request, context: { params: Promise<{ oidc: string[] }> }): Promise<NextResponse> {
+  const { oidc } = await context.params;
+  const segment = oidc[0] ?? "";
+  if (segment === "dev") {
+    if (!devAuthEnabled()) {
+      return NextResponse.json({ error: "Development sign-in is disabled" }, { status: 404 });
+    }
+    const user = await ensureDevUser();
+    const token = generateSessionToken();
+    await createSession(user.id, token, new Date(Date.now() + SESSION_TTL_SECONDS * 1000));
+    const current = new URL(request.url);
+    const referer = request.headers.get("referer");
+    let nextPath = "/";
+    if (referer) {
+      const target = new URL(referer);
+      if (target.origin === current.origin && !target.pathname.startsWith("/api/auth")) {
+        nextPath = `${target.pathname}${target.search}`;
+      }
+    }
+    const response = NextResponse.redirect(new URL(nextPath, current.origin));
+    response.cookies.set(SESSION_COOKIE, token, cookieOptions());
+    return response;
+  }
+  return NextResponse.json({ error: "Not found" }, { status: 404 });
 }
 
 export async function POST(): Promise<NextResponse> {
-  return NextResponse.json(
-    { error: "Not implemented", todo: "OIDC SSO + SMTP invite-gated allowlist" },
-    { status: 501 },
-  );
+  return NextResponse.json({ error: "Not found" }, { status: 404 });
 }

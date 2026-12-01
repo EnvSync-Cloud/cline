@@ -1,14 +1,18 @@
-// TODO: Upstash Redis caching + Pub/Sub with graceful degradation when Redis is unavailable.
-// - Cache extracted doc text and search results.
-// - Publish/subscribe for Hocuspocus presence fan-out and cache invalidation.
-// - Do not use Redis Streams.
-// - If Redis is down, cache misses fall back to Postgres; core reads/writes and
-//   editing must not hard-fail.
+// Shared Redis work lives in `@cline/cache` (`packages/cache`).
+// TODO: switch this module to `export { getRedis, getPubSub, docTextKey, searchResultKey } from "@cline/cache"`
+// once TeachX implements that package and the workspace dependency is wired.
+// Do not add a second Upstash implementation here.
+//
+// See:
+// - `@cline/cache` `src/redis.ts` — Upstash Redis REST client + graceful degradation
+// - `@cline/cache` `src/pubsub.ts` — Hocuspocus presence & lightweight event fan-out
+// - `@cline/cache` `src/keys.ts` — extracted doc text & search result cache keys
+//
 // Left for local Grok CLI TeachX. Do not wire Upstash here.
 
 export type RedisClientStub = null;
 
 export async function getRedis(): Promise<RedisClientStub> {
-  // TODO: initialize an Upstash Redis client, or return a no-op wrapper on failure.
+  // TODO: delegate to `@cline/cache`.
   return null;
 }

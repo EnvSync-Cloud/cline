@@ -1,0 +1,11 @@
+/*
+ * TODO: dark-mode-first neutral surface & 1px border CSS tokens for Circle/shadcn + BlockSuite.
+ * Visual direction: layered neutral surfaces, 1px low-contrast borders, restrained accent.
+ * Theme the BlockSuite React wrapper with the same shadcn tokens.
+ * Left for local Grok CLI TeachX. Do not invent a second token set in apps/web.
+ */
+
+:root {
+  color-scheme: dark;
+  /* TODO: --background, --foreground, --surface, --border, --accent, etc. */
+}

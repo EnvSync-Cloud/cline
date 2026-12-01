@@ -14,6 +14,13 @@ cline/
 ├── services/
 │   ├── sync/               # Hocuspocus Yjs WebSocket sync server
 │   └── mcp/                # MCP server (STDIO locally, HTTP at /mcp)
+├── packages/
+│   ├── db/                 # @cline/db — Drizzle schema + Postgres/Neon clients
+│   ├── cache/              # @cline/cache — Upstash Redis cache + Pub/Sub
+│   ├── config/             # @cline/config — typed env + shared constants
+│   ├── integrations/       # @cline/integrations — GitHub, Better Stack, Discord, SMTP, R2, OIDC
+│   ├── ui/                 # @cline/ui — Circle/shadcn tokens + primitives
+│   └── helpers/            # @cline/helpers — fractional index, crypto, audit, keyboard
 ├── infra/
 │   └── nginx/nginx.conf    # Reverse proxy routing
 ├── docker-compose.yml
@@ -23,6 +30,12 @@ cline/
 - `apps/web` — Next.js + TypeScript + Tailwind. Auth, uploads, webhooks, Redis, BlockSuite, and the Kanban board are stubbed.
 - `services/sync` — Placeholder Node process for the Hocuspocus server. Yjs persistence, auth hooks, and Redis presence are stubbed.
 - `services/mcp` — Placeholder Node process for the MCP server. STDIO + HTTP transport, API-key/IP auth, and issue/doc tools are stubbed.
+- `packages/db` (`@cline/db`) — Drizzle schema stubs and pooled/unpooled Postgres/Neon client stubs. Zero `tenant_id`.
+- `packages/cache` (`@cline/cache`) — Upstash Redis REST client, Pub/Sub, and cache key builders. App-local `apps/web/src/lib/redis.ts` points here; do not add a second Redis implementation.
+- `packages/config` (`@cline/config`) — typed env validation and canonical workflow / visibility / RBAC constants.
+- `packages/integrations` (`@cline/integrations`) — GitHub, Better Stack, Discord, SMTP, R2, and OIDC stubs.
+- `packages/ui` (`@cline/ui`) — dark-mode tokens plus shadcn button, `Cmd+K` command palette, and issue-detail drawer stubs.
+- `packages/helpers` (`@cline/helpers`) — fractional indexing, HMAC/invite tokens, audit event builder, and keyboard shortcut registry.
 
 ## Docker Compose + Nginx routing
 
@@ -60,10 +73,16 @@ Do **not** treat these files as implemented. They exist so TeachX can fill in be
 - `apps/web/src/app/api/uploads/presign/route.ts` — Cloudflare R2 presigned uploads + Postgres object keys
 - `apps/web/src/app/api/webhooks/github/route.ts` — signed GitHub PR/branch webhook
 - `apps/web/src/app/api/webhooks/betterstack/route.ts` — signed Better Stack incident webhook
-- `apps/web/src/lib/redis.ts` — Upstash Redis cache + Pub/Sub with graceful degradation
+- `apps/web/src/lib/redis.ts` — thin pointer to `@cline/cache` (do not add a second Redis client)
 - `apps/web/src/components/editor/blocksuite-wrapper.tsx` — BlockSuite React wrapper + custom R2 upload handler
 - `apps/web/src/components/kanban/board.tsx` — Linear-style Kanban board shell
 - `services/sync/src/index.ts` — Hocuspocus, Yjs Postgres persistence, auth hook, Redis presence
 - `services/mcp/src/index.ts` — STDIO + HTTP `/mcp` server, API-key/IP auth, issue/doc tools
+- `packages/db` — Drizzle Postgres/Neon clients; `users`/`sessions`/`invites`; issues/cycles/labels + fractional rank; docs/folders/Yjs snapshots/comments/public snapshots; `media_objects`; append-only `audit_logs`
+- `packages/cache` — Upstash Redis REST + graceful degradation, Pub/Sub, cache key builders
+- `packages/config` — typed env schema; workflow states, visibility flags, RBAC roles
+- `packages/integrations` — GitHub, Better Stack, Discord, SMTP, R2, OIDC
+- `packages/ui` — CSS tokens, shadcn button, command palette, issue drawer
+- `packages/helpers` — fractional indexing, HMAC/invite tokens, audit event builder, keyboard registry
 
 See `PLAN.md` for end goals, phase acceptance criteria, explicit non-goals, and the change-control rule.

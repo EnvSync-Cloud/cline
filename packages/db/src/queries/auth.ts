@@ -56,6 +56,82 @@ export async function findValidInvite(email: string, rawToken: string) {
   return rows[0] ?? null;
 }
 
+export async function createInviteRecord(input: { email: string; rawToken: string; invitedBy: string | null; expiresAt: Date }) {
+  const db = getDb();
+  const [invite] = await db
+    .insert(invites)
+    .values({
+      email: input.email.toLowerCase(),
+      tokenHash: hashToken(input.rawToken),
+      invitedBy: input.invitedBy,
+      expiresAt: input.expiresAt,
+    })
+    .returning();
+  if (!invite) throw new Error("Failed to create invite");
+  return invite;
+}
+
+export async function consumeInvite(id: string) {
+  const db = getDb();
+  const rows = await db.update(invites).set({ usedAt: new Date() }).where(and(eq(invites.id, id), isNull(invites.usedAt))).returning();
+  return rows[0] ?? null;
+}
+
+export async function upsertOidcUser(input: {
+  email: string;
+  name: string | null;
+  avatarUrl: string | null;
+  oidcSubject: string;
+  role?: "admin" | "member";
+}) {
+  const db = getDb();
+  const email = input.email.toLowerCase();
+  const bySubject = await db.select().from(users).where(eq(users.oidcSubject, input.oidcSubject)).limit(1);
+  if (bySubject[0]) {
+    const [updated] = await db
+      .update(users)
+      .set({
+        email,
+        name: input.name ?? bySubject[0].name,
+        avatarUrl: input.avatarUrl ?? bySubject[0].avatarUrl,
+        role: input.role ?? bySubject[0].role,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, bySubject[0].id))
+      .returning();
+    if (!updated) throw new Error("Failed to update user");
+    return updated;
+  }
+  const byEmail = await findUserByEmail(email);
+  if (byEmail) {
+    const [updated] = await db
+      .update(users)
+      .set({
+        oidcSubject: input.oidcSubject,
+        name: input.name ?? byEmail.name,
+        avatarUrl: input.avatarUrl ?? byEmail.avatarUrl,
+        role: input.role ?? byEmail.role,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, byEmail.id))
+      .returning();
+    if (!updated) throw new Error("Failed to update user");
+    return updated;
+  }
+  const [created] = await db
+    .insert(users)
+    .values({
+      email,
+      name: input.name,
+      avatarUrl: input.avatarUrl,
+      oidcSubject: input.oidcSubject,
+      role: input.role ?? "member",
+    })
+    .returning();
+  if (!created) throw new Error("Failed to create user");
+  return created;
+}
+
 export async function findInviteByToken(rawToken: string) {
   const db = getDb();
   const rows = await db

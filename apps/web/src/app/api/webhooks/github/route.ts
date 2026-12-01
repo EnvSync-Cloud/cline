@@ -1,13 +1,21 @@
+import { syncGitHubEvent, verifyGitHubSignature } from "@cline/integrations";
 import { NextResponse } from "next/server";
 
-// TODO: signed GitHub PR/branch webhook.
-// - Verify the GitHub signature against GITHUB_WEBHOOK_SECRET.
-// - Handle pull request and branch events and drive issue state transitions.
-// Left for local Grok CLI TeachX. Do not implement webhook verification or sync here.
+export const dynamic = "force-dynamic";
 
-export async function POST(): Promise<NextResponse> {
-  return NextResponse.json(
-    { error: "Not implemented", todo: "signed GitHub PR/branch webhook" },
-    { status: 501 },
-  );
+export async function POST(request: Request): Promise<NextResponse> {
+  const raw = await request.text();
+  const signature = request.headers.get("x-hub-signature-256") ?? "";
+  if (!(await verifyGitHubSignature(raw, signature))) {
+    return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(raw) as unknown;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  const event = request.headers.get("x-github-event") ?? "";
+  const result = await syncGitHubEvent(event, payload);
+  return NextResponse.json({ ok: true, ...result });
 }

@@ -2,11 +2,35 @@ import { getEnv, authSecret } from "@cline/config";
 import { getDocById, loadYjsSnapshot, migrate, saveYjsSnapshot } from "@cline/db";
 import { extractPlainText, parseDocChannelName, verifyWsToken } from "@cline/helpers";
 import { Database } from "@hocuspocus/extension-database";
-import { Server } from "@hocuspocus/server";
+import { Redis as PresenceRedis } from "@hocuspocus/extension-redis";
+import { Server, type Extension } from "@hocuspocus/server";
+import { Redis as IORedis } from "ioredis";
 
 const env = getEnv();
 
 await migrate();
+
+async function presenceExtension(): Promise<Extension | null> {
+  if (!env.REDIS_URL) return null;
+  const client = new IORedis(env.REDIS_URL, {
+    maxRetriesPerRequest: 1,
+    connectTimeout: 2000,
+    lazyConnect: true,
+    enableOfflineQueue: false,
+  });
+  client.on("error", () => undefined);
+  try {
+    await client.connect();
+    await client.ping();
+    return new PresenceRedis({ redis: client, identifier: "cline-sync" });
+  } catch (error) {
+    console.error("[sync] redis presence disabled:", error instanceof Error ? error.message : error);
+    client.disconnect();
+    return null;
+  }
+}
+
+const presence = await presenceExtension();
 
 const server = new Server({
   port: env.SYNC_PORT,
@@ -23,6 +47,7 @@ const server = new Server({
     return { userId: claims.sub, docId };
   },
   extensions: [
+    ...(presence ? [presence] : []),
     new Database({
       fetch: async ({ documentName }) => {
         const docId = parseDocChannelName(documentName);

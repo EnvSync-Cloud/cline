@@ -13,6 +13,9 @@ export function AppShell({ email, children }: { email: string; children: ReactNo
           <Link href="/docs" className="rounded-md px-2 py-1.5 text-muted-foreground hover:bg-accent hover:text-foreground">
             Docs
           </Link>
+          <Link href="/settings/invites" className="rounded-md px-2 py-1.5 text-muted-foreground hover:bg-accent hover:text-foreground">
+            Invites
+          </Link>
         </nav>
         <div className="mt-auto space-y-2 px-4 py-3 text-[11px] leading-relaxed text-muted-foreground">
           <p>c new · j/k move · s status · 1–4 set state · ⌘K</p>

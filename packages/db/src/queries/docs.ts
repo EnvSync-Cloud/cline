@@ -1,8 +1,20 @@
+import { docTextKey, getPubSub, getRedis } from "@cline/cache";
 import { generateKeyBetween, replaceDocumentPlainText } from "@cline/helpers";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { getDb, getDbUnpooled } from "../client.js";
 import { docYjsSnapshots, docs } from "../schema/index.js";
 import type { DocListItem, DocRecord } from "../view.js";
+
+async function rememberDocText(docId: string, plainText: string) {
+  try {
+    const cache = await getRedis();
+    await cache.set(docTextKey(docId), plainText, 60 * 60);
+    const pubsub = await getPubSub();
+    await pubsub.publish("cache:invalidate", docTextKey(docId));
+  } catch {
+    // Redis is a cache. Postgres remains the source of truth.
+  }
+}
 
 function toRecord(row: typeof docs.$inferSelect): DocRecord {
   return {
@@ -82,6 +94,7 @@ export async function updateDoc(input: { id: string; title?: string; plainText?:
     }
     await tx.update(docs).set(patch).where(eq(docs.id, input.id));
   });
+  if (input.plainText !== undefined) await rememberDocText(input.id, input.plainText);
   return getDocById(input.id);
 }
 
@@ -98,6 +111,7 @@ export async function saveYjsSnapshot(docId: string, state: Uint8Array, plainTex
       });
     await tx.update(docs).set({ plainText, updatedAt: new Date() }).where(eq(docs.id, docId));
   });
+  await rememberDocText(docId, plainText);
 }
 
 export async function loadYjsSnapshot(docId: string): Promise<Uint8Array | null> {

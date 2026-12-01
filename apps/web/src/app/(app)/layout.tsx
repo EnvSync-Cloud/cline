@@ -1,4 +1,5 @@
 import { devAuthEnabled } from "@cline/config";
+import { migrate } from "@cline/db";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/shell/app-shell";
@@ -9,6 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function WorkspaceLayout({ children }: { children: ReactNode }) {
   let session: Awaited<ReturnType<typeof getSession>> = null;
   try {
+    await migrate();
     session = await getSession();
   } catch (error) {
     const message = error instanceof Error ? error.message : "Database unavailable";

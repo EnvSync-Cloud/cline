@@ -1,13 +1,20 @@
+import { mapIncidentToIssue, verifyBetterStackSignature } from "@cline/integrations";
 import { NextResponse } from "next/server";
 
-// TODO: signed Better Stack incident webhook.
-// - Verify the request signature against BETTERSTACK_WEBHOOK_SECRET.
-// - Auto-create incident issues in Postgres.
-// Left for local Grok CLI TeachX. Do not implement webhook verification or issue creation here.
+export const dynamic = "force-dynamic";
 
-export async function POST(): Promise<NextResponse> {
-  return NextResponse.json(
-    { error: "Not implemented", todo: "signed Better Stack incident webhook" },
-    { status: 501 },
-  );
+export async function POST(request: Request): Promise<NextResponse> {
+  const raw = await request.text();
+  const signature = request.headers.get("x-signature") ?? "";
+  if (!(await verifyBetterStackSignature(raw, signature))) {
+    return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(raw) as unknown;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  const issue = await mapIncidentToIssue(payload, raw);
+  return NextResponse.json({ ok: true, issueId: issue?.id ?? null });
 }

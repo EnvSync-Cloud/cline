@@ -254,6 +254,13 @@ export async function createCycle(input: { name: string; startsAt?: string | nul
   return { id: cycle.id, name: cycle.name, startsAt: iso(cycle.startsAt), endsAt: iso(cycle.endsAt) };
 }
 
+export async function ensureLabel(name: string, color = "#eb5757"): Promise<BoardLabel> {
+  const db = getDb();
+  const existing = await db.select().from(labels).where(eq(labels.name, name)).limit(1);
+  if (existing[0]) return { id: existing[0].id, name: existing[0].name, color: existing[0].color };
+  return createLabel({ name, color });
+}
+
 export async function createLabel(input: { name: string; color?: string }): Promise<BoardLabel> {
   const db = getDb();
   const count = await db.select({ id: labels.id }).from(labels);

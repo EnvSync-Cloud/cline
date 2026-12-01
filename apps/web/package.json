@@ -18,6 +18,7 @@
     "@cline/config": "workspace:*",
     "@cline/db": "workspace:*",
     "@cline/helpers": "workspace:*",
+    "@cline/integrations": "workspace:*",
     "@cline/ui": "workspace:*",
     "@hocuspocus/provider": "4.9.0",
     "@toeverything/theme": "1.1.13",

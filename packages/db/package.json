@@ -18,6 +18,7 @@
     "db:migrate": "tsx src/migrate-cli.ts"
   },
   "dependencies": {
+    "@cline/cache": "workspace:*",
     "@cline/config": "workspace:*",
     "@cline/helpers": "workspace:*",
     "drizzle-orm": "^0.38.3",

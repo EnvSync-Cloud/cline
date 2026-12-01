@@ -1,15 +1,83 @@
-// TODO: OIDC SSO provider config & invite allowlist check.
-// - Configure the IdP the user names (Google, GitHub, or custom); ask if unspecified.
-// - A user cannot sign in unless they have a valid invite. No self-serve signup.
-// Left for local Grok CLI TeachX. Do not implement OIDC or the allowlist here.
+import { getEnv } from "@cline/config";
+import { findUserByEmail, findValidInvite } from "@cline/db";
+import * as oidc from "openid-client";
 
-export type OidcConfigStub = null;
+export type OidcProfile = {
+  email: string;
+  sub: string;
+  name: string | null;
+  picture: string | null;
+};
 
-export function getOidcConfig(): OidcConfigStub {
-  // TODO: return typed OIDC issuer/client configuration.
-  return null;
+type OidcSettings = {
+  issuer: string;
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+};
+
+let configuration: Promise<oidc.Configuration> | null = null;
+
+export function getOidcConfig(): OidcSettings | null {
+  const env = getEnv();
+  if (!env.OIDC_ISSUER_URL || !env.OIDC_CLIENT_ID || !env.OIDC_CLIENT_SECRET) return null;
+  return {
+    issuer: env.OIDC_ISSUER_URL,
+    clientId: env.OIDC_CLIENT_ID,
+    clientSecret: env.OIDC_CLIENT_SECRET,
+    redirectUri: env.OIDC_REDIRECT_URI,
+  };
 }
 
-export async function assertInviteAllowlist(_profile: unknown): Promise<void> {
-  throw new Error("Not implemented: OIDC invite allowlist check");
+export async function discoverOidc(): Promise<oidc.Configuration> {
+  const settings = getOidcConfig();
+  if (!settings) throw new Error("OIDC is not configured");
+  if (!configuration) {
+    configuration = oidc.discovery(new URL(settings.issuer), settings.clientId, settings.clientSecret);
+  }
+  return configuration;
+}
+
+export async function beginOidcLogin(): Promise<{ url: URL; state: string; codeVerifier: string }> {
+  const settings = getOidcConfig();
+  if (!settings) throw new Error("OIDC is not configured");
+  const config = await discoverOidc();
+  const codeVerifier = oidc.randomPKCECodeVerifier();
+  const state = oidc.randomState();
+  const url = oidc.buildAuthorizationUrl(config, {
+    redirect_uri: settings.redirectUri,
+    scope: "openid email profile",
+    code_challenge: await oidc.calculatePKCECodeChallenge(codeVerifier),
+    code_challenge_method: "S256",
+    state,
+  });
+  return { url, state, codeVerifier };
+}
+
+export async function completeOidcLogin(callbackUrl: URL, checks: { expectedState: string; pkceCodeVerifier: string }): Promise<OidcProfile> {
+  const config = await discoverOidc();
+  const tokens = await oidc.authorizationCodeGrant(config, callbackUrl, checks);
+  const claims = tokens.claims();
+  const sub = typeof claims?.sub === "string" ? claims.sub : "";
+  let email = typeof claims?.email === "string" ? claims.email : "";
+  let name = typeof claims?.name === "string" ? claims.name : null;
+  let picture = typeof claims?.picture === "string" ? claims.picture : null;
+  if ((!email || !name) && tokens.access_token && sub) {
+    const info = await oidc.fetchUserInfo(config, tokens.access_token, sub);
+    if (!email && typeof info.email === "string") email = info.email;
+    if (!name && typeof info.name === "string") name = info.name;
+    if (!picture && typeof info.picture === "string") picture = info.picture;
+  }
+  if (!sub || !email) throw new Error("The identity provider did not return an email address");
+  return { email: email.toLowerCase(), sub, name, picture };
+}
+
+/** Existing members may return. New accounts require a single-use invite for the same email. */
+export async function assertInviteAllowlist(profile: OidcProfile, inviteToken: string | null): Promise<"member" | "invite"> {
+  const existing = await findUserByEmail(profile.email);
+  if (existing) return "member";
+  if (!inviteToken) throw new Error("An invite is required");
+  const invite = await findValidInvite(profile.email, inviteToken);
+  if (!invite) throw new Error("The invite is missing, expired, or already used");
+  return "invite";
 }

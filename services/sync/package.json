@@ -11,11 +11,14 @@
     "lint": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@cline/cache": "workspace:*",
     "@cline/config": "workspace:*",
     "@cline/db": "workspace:*",
     "@cline/helpers": "workspace:*",
     "@hocuspocus/extension-database": "4.9.0",
+    "@hocuspocus/extension-redis": "4.9.0",
     "@hocuspocus/server": "4.9.0",
+    "ioredis": "5.8.2",
     "y-protocols": "1.0.6",
     "yjs": "13.6.27"
   },

@@ -1,12 +1,50 @@
-// TODO: single-use SMTP invite links & audit email delivery.
-// - Send single-use invite links (no self-serve signup).
-// - Deliver outbound audit-log emails to AUDIT_EMAIL_TO.
-// Left for local Grok CLI TeachX. Do not implement SMTP here.
+import { getEnv } from "@cline/config";
+import type { AuditEvent } from "@cline/helpers";
+import nodemailer from "nodemailer";
 
-export async function sendInviteEmail(_to: string, _inviteToken: string): Promise<void> {
-  throw new Error("Not implemented: single-use SMTP invite link delivery");
+function transport() {
+  const env = getEnv();
+  if (!env.SMTP_HOST) return null;
+  return nodemailer.createTransport({
+    host: env.SMTP_HOST,
+    port: env.SMTP_PORT,
+    secure: env.SMTP_PORT === 465,
+    auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD } : undefined,
+  });
 }
 
-export async function sendAuditEmail(_event: unknown): Promise<void> {
-  throw new Error("Not implemented: audit email delivery");
+export function smtpConfigured(): boolean {
+  return Boolean(getEnv().SMTP_HOST);
+}
+
+export async function sendInviteEmail(to: string, inviteUrl: string): Promise<void> {
+  const env = getEnv();
+  const mailer = transport();
+  if (!mailer) throw new Error("SMTP is not configured");
+  await mailer.sendMail({
+    from: env.SMTP_FROM,
+    to,
+    subject: "You're invited to Cline",
+    text: `You have been invited to Cline. This link works once:\n\n${inviteUrl}\n`,
+  });
+}
+
+export async function sendAuditEmail(event: AuditEvent): Promise<void> {
+  const env = getEnv();
+  if (!env.AUDIT_EMAIL_TO || !env.SMTP_HOST) return;
+  const mailer = transport();
+  if (!mailer) return;
+  const lines = [
+    `Action: ${event.action}`,
+    `Entity: ${event.entityType}${event.entityId ? ` ${event.entityId}` : ""}`,
+    `Actor: ${event.actorId ?? "system"}`,
+    "",
+    JSON.stringify(event.metadata, null, 2),
+  ];
+  await mailer.sendMail({
+    from: env.SMTP_FROM,
+    to: env.AUDIT_EMAIL_TO,
+    subject: `[cline] ${event.action} ${event.entityType}`.slice(0, 180),
+    text: lines.join("\n"),
+  });
 }

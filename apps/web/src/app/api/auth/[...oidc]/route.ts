@@ -1,46 +1,178 @@
-import { devAuthEnabled, SESSION_COOKIE, SESSION_TTL_SECONDS } from "@cline/config";
-import { createSession, ensureDevUser } from "@cline/db";
-import { generateSessionToken } from "@cline/helpers";
+import {
+  INVITE_COOKIE,
+  INVITE_TTL_SECONDS,
+  OIDC_STATE_COOKIE,
+  OIDC_VERIFIER_COOKIE,
+  SESSION_COOKIE,
+  SESSION_TTL_SECONDS,
+  devAuthEnabled,
+  getEnv,
+} from "@cline/config";
+import { consumeInvite, createInviteRecord, createSession, deleteSessionByToken, ensureDevUser, findInviteByToken, findUserBySessionToken, findValidInvite, upsertOidcUser } from "@cline/db";
+import { generateInviteToken, generateSessionToken } from "@cline/helpers";
+import { assertInviteAllowlist, beginOidcLogin, completeOidcLogin, getOidcConfig, recordAudit, sendInviteEmail, smtpConfigured } from "@cline/integrations";
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-function cookieOptions() {
+function baseCookie(maxAge: number) {
   return {
     httpOnly: true,
     sameSite: "lax" as const,
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: SESSION_TTL_SECONDS,
+    maxAge,
   };
+}
+
+function redirectTo(request: Request, pathname: string) {
+  return NextResponse.redirect(new URL(pathname, new URL(request.url).origin));
+}
+
+async function sessionUser() {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const found = await findUserBySessionToken(token);
+  return found?.user ?? null;
 }
 
 export async function GET(request: Request, context: { params: Promise<{ oidc: string[] }> }): Promise<NextResponse> {
   const { oidc } = await context.params;
   const segment = oidc[0] ?? "";
-  if (segment === "dev") {
-    if (!devAuthEnabled()) {
-      return NextResponse.json({ error: "Development sign-in is disabled" }, { status: 404 });
-    }
-    const user = await ensureDevUser();
-    const token = generateSessionToken();
-    await createSession(user.id, token, new Date(Date.now() + SESSION_TTL_SECONDS * 1000));
-    const current = new URL(request.url);
-    const referer = request.headers.get("referer");
-    let nextPath = "/";
-    if (referer) {
-      const target = new URL(referer);
-      if (target.origin === current.origin && !target.pathname.startsWith("/api/auth")) {
-        nextPath = `${target.pathname}${target.search}`;
-      }
-    }
-    const response = NextResponse.redirect(new URL(nextPath, current.origin));
-    response.cookies.set(SESSION_COOKIE, token, cookieOptions());
-    return response;
-  }
+  if (segment === "dev") return devLogin(request);
+  if (segment === "login") return startLogin();
+  if (segment === "callback") return finishLogin(request);
+  if (segment === "invite") return acceptInvite(request);
+  if (segment === "logout") return logout(request);
   return NextResponse.json({ error: "Not found" }, { status: 404 });
 }
 
-export async function POST(): Promise<NextResponse> {
+export async function POST(request: Request, context: { params: Promise<{ oidc: string[] }> }): Promise<NextResponse> {
+  const { oidc } = await context.params;
+  const segment = oidc[0] ?? "";
+  if (segment === "logout") return logout(request);
+  if (segment === "invites") return createInvite(request);
   return NextResponse.json({ error: "Not found" }, { status: 404 });
+}
+
+async function devLogin(request: Request) {
+  if (!devAuthEnabled()) return NextResponse.json({ error: "Development sign-in is disabled" }, { status: 404 });
+  const user = await ensureDevUser();
+  const token = generateSessionToken();
+  await createSession(user.id, token, new Date(Date.now() + SESSION_TTL_SECONDS * 1000));
+  const current = new URL(request.url);
+  const referer = request.headers.get("referer");
+  let nextPath = "/";
+  if (referer) {
+    const target = new URL(referer);
+    if (target.origin === current.origin && !target.pathname.startsWith("/api/auth")) nextPath = `${target.pathname}${target.search}`;
+  }
+  const response = NextResponse.redirect(new URL(nextPath, current.origin));
+  response.cookies.set(SESSION_COOKIE, token, baseCookie(SESSION_TTL_SECONDS));
+  return response;
+}
+
+async function startLogin() {
+  if (!getOidcConfig()) return NextResponse.json({ error: "OIDC is not configured" }, { status: 503 });
+  const { url, state, codeVerifier } = await beginOidcLogin();
+  const response = NextResponse.redirect(url);
+  response.cookies.set(OIDC_STATE_COOKIE, state, baseCookie(600));
+  response.cookies.set(OIDC_VERIFIER_COOKIE, codeVerifier, baseCookie(600));
+  return response;
+}
+
+async function finishLogin(request: Request) {
+  const jar = await cookies();
+  const state = jar.get(OIDC_STATE_COOKIE)?.value;
+  const verifier = jar.get(OIDC_VERIFIER_COOKIE)?.value;
+  if (!state || !verifier) return redirectTo(request, "/login?error=state");
+  try {
+    const profile = await completeOidcLogin(new URL(request.url), { expectedState: state, pkceCodeVerifier: verifier });
+    const env = getEnv();
+    const inviteToken = jar.get(INVITE_COOKIE)?.value ?? null;
+    const bootstrap = env.BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
+    const isBootstrap = Boolean(bootstrap) && profile.email === bootstrap;
+    const gate = isBootstrap ? "member" : await assertInviteAllowlist(profile, inviteToken);
+    const user = await upsertOidcUser({
+      email: profile.email,
+      name: profile.name,
+      avatarUrl: profile.picture,
+      oidcSubject: profile.sub,
+      role: isBootstrap ? "admin" : undefined,
+    });
+    if (gate === "invite" && inviteToken) {
+      const invite = await findValidInvite(profile.email, inviteToken);
+      if (invite) {
+        await consumeInvite(invite.id);
+        await recordAudit({ actorId: user.id, action: "invite.accepted", entityType: "invite", entityId: invite.id, metadata: { email: profile.email } });
+      }
+    }
+    const token = generateSessionToken();
+    await createSession(user.id, token, new Date(Date.now() + SESSION_TTL_SECONDS * 1000));
+    await recordAudit({ actorId: user.id, action: "auth.login", entityType: "user", entityId: user.id, metadata: { email: user.email } });
+    const response = redirectTo(request, "/");
+    response.cookies.set(SESSION_COOKIE, token, baseCookie(SESSION_TTL_SECONDS));
+    response.cookies.delete(OIDC_STATE_COOKIE);
+    response.cookies.delete(OIDC_VERIFIER_COOKIE);
+    response.cookies.delete(INVITE_COOKIE);
+    return response;
+  } catch (error) {
+    console.error("[auth] callback failed", error instanceof Error ? error.message : error);
+    return redirectTo(request, "/login?error=denied");
+  }
+}
+
+async function acceptInvite(request: Request) {
+  const token = new URL(request.url).searchParams.get("token") ?? "";
+  const invite = token ? await findInviteByToken(token) : null;
+  if (!invite) return redirectTo(request, "/login?error=invite");
+  const response = redirectTo(request, "/api/auth/login");
+  response.cookies.set(INVITE_COOKIE, token, baseCookie(INVITE_TTL_SECONDS));
+  return response;
+}
+
+async function logout(request: Request) {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (token) {
+    const user = await sessionUser();
+    await deleteSessionByToken(token);
+    if (user) await recordAudit({ actorId: user.id, action: "auth.logout", entityType: "user", entityId: user.id });
+  }
+  const response = redirectTo(request, "/login");
+  response.cookies.delete(SESSION_COOKIE);
+  return response;
+}
+
+async function createInvite(request: Request) {
+  const actor = await sessionUser();
+  if (!actor || actor.role !== "admin") return NextResponse.json({ error: "Only an admin can invite people" }, { status: 403 });
+  const body = (await request.json().catch(() => null)) as { email?: string } | null;
+  const email = body?.email?.trim().toLowerCase() ?? "";
+  if (!email.includes("@")) return NextResponse.json({ error: "A valid email is required" }, { status: 400 });
+  const env = getEnv();
+  if (!smtpConfigured() && env.NODE_ENV === "production") {
+    return NextResponse.json({ error: "SMTP is not configured" }, { status: 503 });
+  }
+  const token = generateInviteToken();
+  const inviteUrl = `${env.APP_ORIGIN}/api/auth/invite?token=${encodeURIComponent(token)}`;
+  await createInviteRecord({
+    email,
+    rawToken: token,
+    invitedBy: actor.id,
+    expiresAt: new Date(Date.now() + INVITE_TTL_SECONDS * 1000),
+  });
+  let emailed = false;
+  if (smtpConfigured()) {
+    try {
+      await sendInviteEmail(email, inviteUrl);
+      emailed = true;
+    } catch (error) {
+      console.error("[invite] smtp failed", error instanceof Error ? error.message : error);
+    }
+  } else if (env.NODE_ENV === "production") {
+    return NextResponse.json({ error: "SMTP is not configured" }, { status: 503 });
+  }
+  await recordAudit({ actorId: actor.id, action: "invite.created", entityType: "invite", entityId: email, metadata: { emailed } });
+  return NextResponse.json({ emailed, inviteUrl: emailed ? undefined : inviteUrl });
 }

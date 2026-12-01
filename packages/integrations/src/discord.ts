@@ -1,7 +1,16 @@
-// TODO: outbound Discord webhook audit fan-out.
-// - Post append-only `audit_logs` events to DISCORD_WEBHOOK_URL.
-// Left for local Grok CLI TeachX. Do not implement Discord delivery here.
+import type { AuditEvent } from "@cline/helpers";
 
-export async function sendAuditToDiscord(_event: unknown): Promise<void> {
-  throw new Error("Not implemented: Discord audit webhook fan-out");
+export async function sendAuditToDiscord(event: AuditEvent): Promise<void> {
+  const url = process.env.DISCORD_WEBHOOK_URL;
+  if (!url) return;
+  const detail = event.entityId ? ` \`${event.entityId}\`` : "";
+  const content = `**${event.action}** ${event.entityType}${detail}`.slice(0, 1800);
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ content }),
+  });
+  if (!response.ok) {
+    throw new Error(`Discord webhook returned ${response.status}`);
+  }
 }

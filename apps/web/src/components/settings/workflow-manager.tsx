@@ -3,12 +3,12 @@
 import { assignWorkflowAction, deleteWorkflowStateAction, saveWorkflowAction, saveWorkflowStateAction, setWorkflowTransitionsAction } from "@/lib/actions";
 import { WORKFLOW_CATEGORIES, type WorkflowCategory } from "@cline/config/constants";
 import type { BoardItem, ProjectItem, WorkflowRecord } from "@cline/db";
-import { cn, toast } from "@cline/ui";
-import { Box, Check, GitBranch, KanbanSquare, Plus, Rocket, Trash2 } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger, cn, toast } from "@cline/ui";
+import { Box, Check, ChevronsUpDown, GitBranch, KanbanSquare, Plus, Rocket, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { SettingsRow, SettingsSection, SettingsSwitch, settingsButtonClass, settingsInputClass, settingsPrimaryButtonClass } from "./settings-card";
-import { PropertyPill, RowMenu, SettingsList, SettingsShell, StatusRing, humanize, settingsGhostButtonClass } from "./settings-kit";
+import { PropertyPill, RowMenu, SettingsList, SettingsShell, StatusRing, humanize, settingsGhostButtonClass, settingsMenuClass, settingsMenuHintClass, settingsMenuItemClass } from "./settings-kit";
 
 const CATEGORY_COLOR: Record<string, string> = { backlog: "#95a2b3", unstarted: "#e2e2e2", started: "#f2c94c", completed: "#5e6ad2", canceled: "#95a2b3" };
 
@@ -82,13 +82,7 @@ export function WorkflowManager({ workflows, projects, boards }: { workflows: Wo
     >
       <div className="flex items-center gap-2">
         <span className="text-[13px] text-[#8a8b91]">Workflow</span>
-        <PropertyPill
-          icon={<GitBranch />}
-          placeholder="Choose a workflow"
-          value={selectedId}
-          options={workflows.map((workflow) => ({ value: workflow.id, label: workflow.name, icon: <GitBranch />, hint: workflow.isDefault ? "Default" : undefined }))}
-          onChange={choose}
-        />
+        <WorkflowSelect workflows={workflows} selectedId={selectedId} onChange={choose} />
       </div>
 
       {selected?.isDefault ? (
@@ -255,5 +249,69 @@ export function WorkflowManager({ workflows, projects, boards }: { workflows: Wo
         </>
       ) : null}
     </SettingsShell>
+  );
+}
+
+function WorkflowSelect({
+  workflows,
+  selectedId,
+  onChange,
+}: {
+  workflows: WorkflowRecord[];
+  selectedId: string;
+  onChange: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = workflows.find((workflow) => workflow.id === selectedId);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label="Choose a workflow"
+          aria-expanded={open}
+          aria-haspopup="listbox"
+          className={cn(
+            settingsInputClass,
+            "inline-flex min-w-[220px] max-w-[320px] items-center justify-between gap-2 pr-2",
+            open && "border-[#5e6ad2] ring-1 ring-[#5e6ad2]/40",
+          )}
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <GitBranch className="h-3.5 w-3.5 shrink-0 text-[#a0a1a7]" />
+            <span className="truncate text-[13px] text-[#e6e6e8]">{current?.name ?? "Choose a workflow"}</span>
+            {current?.isDefault ? (
+              <span className="shrink-0 rounded-full border border-[#2b2c31] px-1.5 text-[11px] leading-[16px] text-[#8a8b91]">Default</span>
+            ) : null}
+          </span>
+          <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-[#6b6c72]" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className={cn(settingsMenuClass, "w-64")}>
+        <div role="listbox" aria-label="Workflows" className="max-h-64 overflow-y-auto">
+          {workflows.map((workflow) => {
+            const on = workflow.id === selectedId;
+            return (
+              <button
+                key={workflow.id}
+                type="button"
+                role="option"
+                aria-selected={on}
+                className={cn(settingsMenuItemClass, "w-full")}
+                onClick={() => {
+                  onChange(workflow.id);
+                  setOpen(false);
+                }}
+              >
+                <GitBranch className="text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate text-left">{workflow.name}</span>
+                {workflow.isDefault ? <span className={settingsMenuHintClass}>Default</span> : null}
+                {on ? <Check className="text-[#e6e6e8]" /> : null}
+              </button>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }

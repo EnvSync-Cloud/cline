@@ -17,6 +17,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { sessionDeviceTitle } from "@/lib/session-device";
 import { AuthorizedApps } from "./authorized-apps";
+import { McpConnectHint } from "./mcp-connect-client";
 import { SettingsPage, settingsButtonClass, settingsInputClass, settingsPrimaryButtonClass } from "./settings-card";
 import { PropertyPill, RowMenu, SettingsList, relativeDate, settingsGhostButtonClass } from "./settings-kit";
 
@@ -253,6 +254,8 @@ export function SecurityPanel() {
           </Row>
         ))}
       </Section>
+
+      <McpConnectHint />
 
       <Section title="Authorized applications" description="Third-party apps you have granted access to your account.">
         <AuthorizedApps />

@@ -140,3 +140,23 @@ export function McpConnectClient({ serverUrl }: { serverUrl: string }) {
     </section>
   );
 }
+
+/** Compact pointer to the member-facing MCP setup page. */
+export function McpConnectHint({ className }: { className?: string } = {}) {
+  return (
+    <section data-testid="mcp-connect-hint" className={className}>
+      <div className="overflow-hidden rounded-xl border border-[#23242a] bg-[#141518]">
+        <div className="flex min-h-[44px] items-center justify-between gap-4 px-4 py-2.5">
+          <div className="min-w-0">
+            <div className="text-[13px] font-medium text-[#e6e6e8]">Connect your AI client</div>
+            <p className="mt-0.5 text-[12px] leading-snug text-[#8a8b91]">Point Cursor or Claude Desktop at this workspace over MCP. Tools use your permissions.</p>
+          </div>
+          <Link href="/settings/integrations/mcp" className={cn(settingsButtonClass, "h-7 px-2.5")}>
+            View setup
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+

@@ -43,7 +43,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-type NavItem = [href: string, label: string, icon: LucideIcon];
+type NavItem = [href: string, label: string, icon: LucideIcon, keywords?: string];
 
 const GROUPS: { label: string; icon: LucideIcon; admin?: boolean; items: NavItem[] }[] = [
   {
@@ -91,6 +91,7 @@ const GROUPS: { label: string; icon: LucideIcon; admin?: boolean; items: NavItem
     icon: Puzzle,
     items: [
       ["/settings/integrations", "All integrations", Puzzle],
+      ["/settings/integrations/mcp", "MCP", Plug, "claude cursor ai client mcp server"],
       ["/settings/integrations/github", "GitHub", Github],
     ]
   },
@@ -129,9 +130,10 @@ export function SettingsNav({ isAdmin, teams = [] }: { isAdmin: boolean; teams?:
       GROUPS.filter((group) => !group.admin || isAdmin)
         .map((group) => ({
           ...group,
-          items: group.items.filter(([href, label]) => {
+          items: group.items.filter(([href, label, , keywords]) => {
             if (!isAdmin && href === "/settings/features/emojis") return false;
-            return !q || label.toLowerCase().includes(q) || group.label.toLowerCase().includes(q);
+            const haystack = `${label} ${group.label} ${keywords ?? ""}`.toLowerCase();
+            return !q || haystack.includes(q);
           }),
         }))
         .filter((group) => group.items.length > 0),

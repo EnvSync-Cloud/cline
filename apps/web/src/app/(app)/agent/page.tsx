@@ -1,3 +1,4 @@
+import { McpConnectHint } from "@/components/settings/mcp-connect-client";
 import { requireUser } from "@/lib/auth";
 import { displayIssueKey } from "@cline/config";
 import { listDelegatedIssues } from "@cline/db";
@@ -35,6 +36,7 @@ export default async function AgentPage() {
         <h1 className="text-sm font-medium">Agents</h1>
       </header>
       <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-6">
+        <McpConnectHint />
         <section>
           <h2 className="mb-2 text-[13px] font-medium">Awaiting a person</h2>
           <ul className="flex flex-col gap-2">{questions.length === 0 ? <li className="text-sm text-muted-foreground">No open questions.</li> : questions.map(card)}</ul>

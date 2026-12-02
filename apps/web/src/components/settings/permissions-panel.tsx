@@ -21,7 +21,7 @@ export function PermissionsPanel({ admins }: { admins: Pick<MemberRecord, "id" |
   return (
     <div className="mx-auto w-full max-w-[680px] px-8 py-10">
       <h1 className="text-[22px] font-semibold tracking-tight text-foreground">Permissions</h1>
-      <p className="mt-1 text-[13px] text-muted-foreground">Admin and member access for this workspace. Transfer ownership by promoting another admin, then demoting yourself when you are not the last admin.</p>
+      <p className="mt-1 text-[13px] text-muted-foreground">Admin and member access for this workspace.</p>
       <Table className="mt-6">
         <TableHeader>
           <TableRow>
@@ -40,7 +40,8 @@ export function PermissionsPanel({ admins }: { admins: Pick<MemberRecord, "id" |
           ))}
         </TableBody>
       </Table>
-      <h2 className="mt-8 text-sm font-medium">Admins</h2>
+      <h2 className="mt-8 text-sm font-medium text-foreground">Admins</h2>
+      <p className="mt-1 text-xs text-muted-foreground">Transfer ownership by promoting another admin, then demoting yourself when you are not the last admin.</p>
       <ul className="mt-3 flex flex-col gap-2">
         {admins.map((admin) => (
           <li key={admin.id} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">

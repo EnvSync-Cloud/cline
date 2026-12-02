@@ -188,6 +188,11 @@ infra/nginx/nginx.conf   docker-compose.yml   .env.example
 - New primitives go into `packages/ui/src/components/*` and are exported from `packages/ui/src/index.ts`; follow `tokens.css` dark tokens (Circle/Linear density). Icons: `lucide-react`.
 - Pages are server components; interactive parts are `"use client"` leaf components under `apps/web/src/components/<domain>/`.
 
+**MCP-Everything Principle (apply to all 8 phases)**
+- **Full MCP parity:** Every feature and every integration across Cline must be exposed through MCP servers (`services/mcp`) for external clients—surfacing every possible read, write, query, workflow, and integration capability, never a limited subset.
+- **Per-phase obligation:** Whenever a phase adds a domain entity, workflow action, setting, or integration (Phases 1–8), it must expose the full corresponding MCP tool/resource surface in `services/mcp` with matching `zod` validation, `requireUser()`/`requireAdmin()` authorization, and audit logging.
+- **Phase 6 & Phase 7 emphasis:** Phase 6 (Security, Connected Accounts / MCP Connectors) and Phase 7 (Public REST API, OAuth Apps, Authorized Apps & Agents v1) must ensure full-surface MCP exposure for both outbound connected integrations and inbound client/agent access with scoped auth.
+
 **Verification baseline (every phase):** `pnpm install` · `pnpm build:packages` · `pnpm typecheck` · `pnpm db:migrate` (twice — idempotent) · manual smoke of changed pages · existing flows (board, docs, comments, webhooks, MCP tools, `/p/[slug]`) still work · `git grep -n tenant_id` returns nothing · commit on `main`.
 
 **Local-environment safety rules for agents**
@@ -388,6 +393,8 @@ Migration **`sql/0007_workspace_settings.ts`** + **`sql/0008_members_teams.ts`**
 ### 3.4 services/mcp
 Add tools: `get_issue_activity`, `add_issue_comment`, `link_issues(issueId, relatedId, type)`, `list_labels`, `set_issue_estimate`, `list_issue_templates`, `create_issue_from_template`; `get_issue` returns relations, projects, sub-issues. `services/sync` unchanged.
 
+- **Per-issue time tracking (Item 65):** Support manual time entry (duration, date, optional note) and an optional start/stop timer on each issue (`issue_time_entries` table + server actions + MCP tools), rolling up per issue, per user, and per project (surfaced in Phase 8 Usage Metrics Dashboard).
+
 ### 3.5 Verification (Phase 3)
 - [ ] `/issues/CLN-<n>` loads for old issues; new issues get `TEAMKEY-n`; both resolve. Drawer gone; board card click navigates; Back/Esc returns.
 - [ ] Editing any property writes a correct activity row; feed shows chronological entries + comments; comment composer follows send-key pref.
@@ -446,6 +453,9 @@ Add tools: `get_issue_activity`, `add_issue_comment`, `link_issues(issueId, rela
 
 ### 4.4 services/mcp
 `list_projects` (with status/health), `create_project`, `post_project_update`, `list_views`, `run_view`, `list_cycles`, `list_initiatives`, `transition_issue`.
+
+- **Custom Deployment Workflow & Scripted Stage Actions (Item 62):** When an issue enters a configured workflow stage (e.g., `Ready to Release`) or a sprint completes, surface a contextual **Deploy** button. Clicking **Deploy** runs a user-defined **sandboxed JavaScript** or **shell script** (e.g., running `gh` to create a GitHub Deployment request approved on GitHub). The runner and payload (issue/sprint/project/tag metadata) must be **generic and target-agnostic** for any deployment target, with a **Script Management UI** in Workspace Settings to create, edit, test, delete, and bind scripts to workflow stages or sprint completions.
+- **Public Roadmap (Item 64):** Extend Foundation Phase C public publish (`/p/[slug]`) with a **read-only publicly publishable roadmap page** accessible without login, granular **opt-in visibility** per project, initiative, and issue (no public comments/interactions), and a shareable link / custom public URL.
 
 ### 4.5 Verification (Phase 4)
 - [ ] Projects table matches R3 columns; creating a project assigned to 2 teams shows under both; status workflow Backlog→Planned→In Progress→Completed/Cancelled changes via UI and syncs legacy `status`.
@@ -616,6 +626,12 @@ OAuth-token auth; tools `delegate_issue`, `list_delegated_issues`, `post_agent_c
   - **Import:** wizard — pick **Jira** or **Linear** → credentials/upload → **dry-run preview** (counts, user matches, warnings) → run (progress via polling `import_jobs`) → report; idempotent via `import_id_map`; imported items get `source='jira|linear'`, `externalKey`.
 - Danger-zone link from Workspace page now live. API: `api/export/[id]/download/route.ts`, `api/import/[id]/route.ts`.
 
+- **Time-tracking rollups (Item 65):** Surface per-user and per-project logged-time rollups (from Phase 3 `issue_time_entries`) directly inside the Workspace Usage Metrics Dashboard.
+- **Analytics, Observability & Release Tracking — future integrations building on Item 62 (Item 63):**
+  - **PostHog integration:** Embedded product analytics dashboard inside Cline for product decisions, funnels, and usage tracking.
+  - **OpenTelemetry (OTel) API query integration:** In-app observability querying OTel APIs to inspect service activity directly inside Cline.
+  - **Release tree / release map:** Visual release tracking surface showing how a release progresses across environments (dev -> staging -> prod) alongside linked issues and scripted deployment events.
+
 ### 8.4 Hardening & Parity Audit
 - Permission matrix review across all new routes/actions (members vs admins vs suspended vs agents vs PAT scopes); add missing `requireAdmin`.
 - Index review on `issue_activity`, `notifications`, `usage_daily`, `external_links`, view-filter columns; `EXPLAIN` the Projects table and Inbox queries.
@@ -673,6 +689,12 @@ OAuth-token auth; tools `delegate_issue`, `list_delegated_issues`, `post_agent_c
 | Agents Lean v1 (delegate, `app:assignable`/`app:mentionable`, webhook + MCP actions, human-in-the-loop); v2 deferred | 7 |
 | Usage metrics dashboard (daily + per-user) | 8 |
 | Full JSON export; Jira & Linear importers only | 8 |
+
+| Custom deployment workflow & scripted stage actions (Deploy button, sandboxed JS/shell generic runner, settings UI) — Item 62 | 4 |
+| Analytics, observability & release tracking: PostHog dashboard, OpenTelemetry API query, visual release tree/map (future integrations on Item 62) — Item 63 | 8 (extends 4) |
+| Public roadmap (read-only, no login, opt-in per project/initiative/issue, shareable/custom URL) — Item 64 | 4 (extends Phase C public publish) |
+| Per-issue time tracking (manual entry + optional timer; per-user & per-project rollups in usage dashboard) — Item 65 | 3 (entry/timer), 8 (rollups) |
+| Full MCP exposure / MCP-Everything principle (all features & integrations exposed via MCP servers, no subset) — Item 66 | §B.2 (all 8 phases; esp. 6 & 7) |
 
 ## §B.14 Execution Rules for the Implementing Agent
 

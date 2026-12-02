@@ -70,6 +70,7 @@ export async function createIssueAction(input: {
   assigneeId?: string | null;
   dueDate?: string | null;
   labelIds?: string[];
+  workflowStateId?: string | null;
 }): Promise<BoardIssue> {
   const createdBy = await actorId();
   const issue = await createIssue({
@@ -87,16 +88,17 @@ export async function createIssueAction(input: {
     assigneeId: input.assigneeId,
     dueDate: input.dueDate,
     labelIds: input.labelIds,
+    workflowStateId: input.workflowStateId,
   });
   await audit("issue.created", "issue", issue.id, { state: issue.state, number: issue.number });
   revalidatePath("/");
   return issue;
 }
 
-export async function moveIssueAction(input: { id: string; state: WorkflowState; beforeId: string | null; afterId: string | null }) {
+export async function moveIssueAction(input: { id: string; state?: WorkflowState; toStateId?: string | null; releaseDate?: string | null; beforeId: string | null; afterId: string | null }) {
   const userId = await actorId();
   const issue = await moveIssue({ ...input, actorId: userId });
-  await audit("issue.state_changed", "issue", input.id, { state: input.state });
+  await audit("issue.state_changed", "issue", input.id, { state: input.state, toStateId: input.toStateId });
   revalidatePath("/");
   return issue;
 }
@@ -160,13 +162,18 @@ export async function createProjectAction(input: {
   name: string;
   summary?: string;
   teamId?: string | null;
+  teamIds?: string[];
   leadId?: string | null;
   status?: string;
+  statusId?: string | null;
   priority?: string;
   targetDate?: string | null;
+  startDate?: string | null;
+  templateId?: string | null;
 }) {
-  await actorId();
+  const userId = await actorId();
   const project = await createProject(input);
+  await audit("project.created", "project", project.id, { name: project.name, actorId: userId });
   revalidatePath("/projects");
   revalidatePath("/");
   return project;

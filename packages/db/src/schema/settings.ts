@@ -1,5 +1,5 @@
 import type { DomainPolicy } from "@cline/config";
-import { boolean, pgTable, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, jsonb, pgTable, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./auth.js";
 import { mediaObjects } from "./media.js";
 
@@ -15,6 +15,8 @@ export const workspaceSettings = pgTable("workspace_settings", {
   domainPolicy: text("domain_policy").$type<DomainPolicy>().notNull().default("restrict_invites"),
   approvedEvents: text("approved_events").array().notNull().default([]),
   announcementChannelEnabled: boolean("announcement_channel_enabled").notNull().default(true),
+  initiativeDefaults: jsonb("initiative_defaults").$type<{ status: string; health: string }>().notNull().default({ status: "proposed", health: "none" }),
+  releaseDefaults: jsonb("release_defaults").$type<{ status: string }>().notNull().default({ status: "unreleased" }),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 });

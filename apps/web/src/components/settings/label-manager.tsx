@@ -6,7 +6,7 @@ import { Button, Chip, Input, Table, TableBody, TableCell, TableHead, TableHeade
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
-export function LabelManager({ labels }: { labels: LabelRecord[] }) {
+export function LabelManager({ labels, scope = "issue" }: { labels: LabelRecord[]; scope?: "issue" | "project" }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -36,7 +36,7 @@ export function LabelManager({ labels }: { labels: LabelRecord[] }) {
           event.preventDefault();
           void run(async () => {
             if (editing) await updateLabelAction({ id: editing, name, description, color, parentId: parentId || null });
-            else await createLabelRecordAction({ name, description, color, parentId: parentId || null });
+            else await createLabelRecordAction({ name, description, color, parentId: parentId || null, scope });
             setEditing(null);
             setName("");
             setDescription("");

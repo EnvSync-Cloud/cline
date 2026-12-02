@@ -10,6 +10,8 @@ import { migration0008 } from "./sql/0008_members_teams.js";
 import { migration0009 } from "./sql/0009_preferences.js";
 import { migration0010 } from "./sql/0010_issue_core.js";
 import { migration0011 } from "./sql/0011_labels_templates.js";
+import { migration0012 } from "./sql/0012_projects_initiatives_views.js";
+import { migration0013 } from "./sql/0013_workflows_cycles.js";
 
 const MIGRATIONS = [
   { id: "0001_init", sql: migration0001 },
@@ -23,6 +25,8 @@ const MIGRATIONS = [
   { id: "0009_preferences", sql: migration0009 },
   { id: "0010_issue_core", sql: migration0010 },
   { id: "0011_labels_templates", sql: migration0011 },
+  { id: "0012_projects_initiatives_views", sql: migration0012 },
+  { id: "0013_workflows_cycles", sql: migration0013 },
 ];
 
 let skippedSearch = false;

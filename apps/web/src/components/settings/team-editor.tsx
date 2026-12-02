@@ -1,8 +1,9 @@
 "use client";
 
 import { useDisplayName } from "@/components/providers/preferences-provider";
+import { CycleSettingsForm } from "@/components/cycles/cycle-settings";
 import { addTeamMemberAction, archiveTeamAction, moveTeamAction, removeTeamMemberAction, setTeamMemberRoleAction, updateTeamAction } from "@/lib/actions";
-import type { MemberRecord, TeamMemberRecord, TeamRecord } from "@cline/db";
+import type { MemberRecord, TeamCycleSettingsRecord, TeamMemberRecord, TeamRecord } from "@cline/db";
 import { AlertDialog, Button, Emoji, Input, Switch, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, toast } from "@cline/ui";
 import Link from "next/link";
 import { useState } from "react";
@@ -19,12 +20,14 @@ export function TeamEditor({
   people,
   teams,
   children,
+  cycleSettings,
 }: {
   team: TeamRecord;
   members: TeamMemberRecord[];
   people: Pick<MemberRecord, "id" | "email" | "name" | "status">[];
   teams: Option[];
   children: Option[];
+  cycleSettings: TeamCycleSettingsRecord;
 }) {
   const [name, setName] = useState(team.name);
   const [key, setKey] = useState(team.key);
@@ -66,6 +69,7 @@ export function TeamEditor({
           <TabsTrigger value="general">General</TabsTrigger>
           <TabsTrigger value="members">Members</TabsTrigger>
           <TabsTrigger value="subteams">Sub-teams</TabsTrigger>
+          <TabsTrigger value="cycles">Cycles</TabsTrigger>
         </TabsList>
         <TabsContent value="general">
           <div className="mt-4 flex flex-col gap-3">
@@ -198,6 +202,11 @@ export function TeamEditor({
                 </li>
               ))}
             </ul>
+          </div>
+        </TabsContent>
+        <TabsContent value="cycles">
+          <div className="mt-4 max-w-md">
+            <CycleSettingsForm teamId={team.id} settings={cycleSettings} />
           </div>
         </TabsContent>
       </Tabs>

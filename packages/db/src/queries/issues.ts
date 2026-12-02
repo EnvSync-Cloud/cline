@@ -1,13 +1,20 @@
 import type { WorkflowState } from "@cline/config";
-import { displayIssueKey, ISSUE_KEY_PREFIX, parseIssueKey, WORKFLOW_STATES } from "@cline/config/constants";
-import { assertEstimate, generateKeyBetween, pointsForEstimate, wouldParentCycle } from "@cline/helpers";
-import { and, asc, desc, eq, exists, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { categoryToLegacyState, displayIssueKey, ISSUE_KEY_PREFIX, LEGACY_STATE_TO_CATEGORY, parseIssueKey, WORKFLOW_STATES } from "@cline/config/constants";
+import { assertEstimate, canTransition, generateKeyBetween, normalizeViewFilter, pickStateForLegacy, pointsForEstimate, wouldParentCycle } from "@cline/helpers";
+import { and, asc, desc, eq, exists, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { getDb, type Database } from "../client.js";
 import { cycles, issueLabels, issueProjects, issues, labels, users } from "../schema/index.js";
 import { docs } from "../schema/docs.js";
+import { releases } from "../schema/releases.js";
+import { sprints } from "../schema/sprints.js";
 import { boards, issueViews, projects, teams } from "../schema/workspace.js";
-import type { BoardData, BoardFocus, BoardIssue, BoardLabel, CycleItem, MemberItem } from "../view.js";
+import { workflowStates } from "../schema/workflows.js";
+import type { BoardData, BoardFocus, BoardIssue, BoardLabel, CycleItem } from "../view.js";
+import { assertCanAssignCycle, autoAddStarted } from "./cycles.js";
 import { notifyIssue, recordIssueActivity } from "./issue-activity.js";
+import { bumpProjectStats } from "./stats.js";
+import { compileViewFilter } from "./views.js";
+import { resolveWorkflow } from "./workflows.js";
 import { defaultPlacement, listWorkspace } from "./workspace.js";
 
 type QueryExecutor = Pick<Database, "select" | "insert" | "update" | "delete">;
@@ -46,7 +53,10 @@ export type IssueFilter = {
   assigneeId?: string | null;
   states?: WorkflowState[] | null;
   parentId?: string | null;
+  cycleId?: string | null;
+  sprintId?: string | null;
   includeTrashed?: boolean;
+  extraSql?: SQL;
 };
 
 function asNumber(value: string | number | null | undefined): number | null {
@@ -84,6 +94,14 @@ function toIssue(
     completedAt: Date | null;
     canceledAt: Date | null;
     trashedAt: Date | null;
+    workflowStateId: string | null;
+    workflowStateName: string | null;
+    sprintId: string | null;
+    sprintName: string | null;
+    releaseId: string | null;
+    releaseName: string | null;
+    releaseDate: string | null;
+    publicOnRoadmap: boolean;
     createdAt: Date;
     updatedAt: Date;
   },
@@ -118,6 +136,14 @@ function toIssue(
     canceledAt: row.canceledAt ? row.canceledAt.toISOString() : null,
     trashedAt: row.trashedAt ? row.trashedAt.toISOString() : null,
     labels: labelMap.get(row.id) ?? [],
+    workflowStateId: row.workflowStateId,
+    workflowStateName: row.workflowStateName,
+    sprintId: row.sprintId,
+    sprintName: row.sprintName,
+    releaseId: row.releaseId,
+    releaseName: row.releaseName,
+    releaseDate: row.releaseDate,
+    publicOnRoadmap: row.publicOnRoadmap,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -131,7 +157,10 @@ async function selectIssues(db: QueryExecutor, filter: IssueFilter = {}) {
   if (filter.assigneeId) conditions.push(eq(issues.assigneeId, filter.assigneeId));
   if (filter.states && filter.states.length > 0) conditions.push(inArray(issues.state, filter.states));
   if (filter.parentId) conditions.push(eq(issues.parentId, filter.parentId));
+  if (filter.cycleId) conditions.push(eq(issues.cycleId, filter.cycleId));
+  if (filter.sprintId) conditions.push(eq(issues.sprintId, filter.sprintId));
   if (!filter.includeTrashed && !filter.id) conditions.push(isNull(issues.trashedAt));
+  if (filter.extraSql) conditions.push(filter.extraSql);
   if (filter.projectId) {
     conditions.push(
       or(
@@ -174,6 +203,14 @@ async function selectIssues(db: QueryExecutor, filter: IssueFilter = {}) {
       completedAt: issues.completedAt,
       canceledAt: issues.canceledAt,
       trashedAt: issues.trashedAt,
+      workflowStateId: issues.workflowStateId,
+      workflowStateName: workflowStates.name,
+      sprintId: issues.sprintId,
+      sprintName: sprints.name,
+      releaseId: issues.releaseId,
+      releaseName: releases.name,
+      releaseDate: issues.releaseDate,
+      publicOnRoadmap: issues.publicOnRoadmap,
       createdAt: issues.createdAt,
       updatedAt: issues.updatedAt,
     })
@@ -183,6 +220,9 @@ async function selectIssues(db: QueryExecutor, filter: IssueFilter = {}) {
     .leftJoin(teams, eq(issues.teamId, teams.id))
     .leftJoin(boards, eq(issues.boardId, boards.id))
     .leftJoin(projects, eq(issues.projectId, projects.id))
+    .leftJoin(workflowStates, eq(issues.workflowStateId, workflowStates.id))
+    .leftJoin(sprints, eq(issues.sprintId, sprints.id))
+    .leftJoin(releases, eq(issues.releaseId, releases.id))
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(asc(issues.rank));
   const labelMap = await loadLabels(db, rows.map((row) => row.id));
@@ -198,6 +238,7 @@ export async function nextRankForState(state: WorkflowState): Promise<string> {
 export type BoardQuery = IssueFilter & {
   viewId?: string | null;
   scope?: string | null;
+  actorId?: string | null;
 };
 
 export async function getBoardData(query: BoardQuery = {}): Promise<BoardData> {
@@ -209,18 +250,25 @@ export async function getBoardData(query: BoardQuery = {}): Promise<BoardData> {
     projectId: query.projectId,
     assigneeId: query.assigneeId,
     states: query.states,
+    cycleId: query.cycleId,
+    sprintId: query.sprintId,
   };
   let viewName: string | null = null;
   if (query.viewId) {
     const [view] = await db.select().from(issueViews).where(eq(issueViews.id, query.viewId)).limit(1);
     if (view) {
       viewName = view.name;
+      const filters = normalizeViewFilter(view.filters);
+      const hasFilter = (filters.all?.length ?? 0) + (filters.any?.length ?? 0) > 0;
       filter = {
-        boardId: view.boardId,
-        teamId: view.teamId,
-        projectId: view.projectId,
-        assigneeId: view.assigneeId,
-        states: view.state ? [view.state] : query.states,
+        boardId: view.boardId ?? query.boardId,
+        teamId: view.teamId ?? query.teamId,
+        projectId: hasFilter ? query.projectId : view.projectId,
+        assigneeId: hasFilter ? query.assigneeId : view.assigneeId,
+        states: hasFilter ? query.states : view.state ? [view.state] : query.states,
+        cycleId: query.cycleId,
+        sprintId: query.sprintId,
+        extraSql: hasFilter ? compileViewFilter(filters, query.actorId ?? null) : undefined,
       };
     }
   }
@@ -243,7 +291,12 @@ export async function getBoardData(query: BoardQuery = {}): Promise<BoardData> {
     name: cycle.name,
     startsAt: iso(cycle.startsAt),
     endsAt: iso(cycle.endsAt),
+    teamId: cycle.teamId,
+    number: cycle.number,
+    status: cycle.status,
+    autoGenerated: cycle.autoGenerated,
   }));
+  const workflow = await resolveWorkflow({ boardId: filter.boardId, projectId: filter.projectId }).catch(() => null);
   const board = workspace.boards.find((item) => item.id === filter.boardId);
   const team = workspace.teams.find((item) => item.id === filter.teamId);
   const project = workspace.projects.find((item) => item.id === filter.projectId);
@@ -262,6 +315,7 @@ export async function getBoardData(query: BoardQuery = {}): Promise<BoardData> {
     labels: labelRows.map((label) => ({ id: label.id, name: label.name, color: label.color })),
     members: memberRows,
     ...workspace,
+    workflow,
     focus,
   };
 }
@@ -348,6 +402,7 @@ export async function createIssue(input: {
   projectId?: string | null;
   dueDate?: string | null;
   parentId?: string | null;
+  workflowStateId?: string | null;
 }): Promise<BoardIssue> {
   const db = getDb();
   const state = input.state && WORKFLOW_STATES.includes(input.state) ? input.state : "Backlog";
@@ -357,6 +412,10 @@ export async function createIssue(input: {
   const teamId = input.teamId === undefined ? placement.teamId : input.teamId;
   const estimate = input.estimate !== undefined ? input.estimate : input.points !== undefined ? input.points : null;
   if (estimate != null) assertEstimate(await teamScale(teamId), estimate);
+  const workflow = await resolveWorkflow({ boardId, projectId: input.projectId ?? null });
+  const requested = input.workflowStateId ? workflow?.states.find((item) => item.id === input.workflowStateId) ?? null : null;
+  const workflowState = requested ?? (workflow ? pickStateForLegacy(workflow.states, state) : null);
+  const storedState = workflowState ? categoryToLegacyState(workflowState.category) : state;
   const issueId = await db.transaction(async (tx) => {
     const [doc] = await tx
       .insert(docs)
@@ -374,7 +433,7 @@ export async function createIssue(input: {
       .values({
         title: input.title,
         descriptionDocId: doc.id,
-        state,
+        state: storedState,
         rank,
         cycleId: input.cycleId ?? null,
         assigneeId: input.assigneeId ?? null,
@@ -384,13 +443,14 @@ export async function createIssue(input: {
         description: input.description ?? "",
         dueDate: input.dueDate ?? null,
         parentId: input.parentId ?? null,
-        completedAt: state === "Done" ? new Date() : null,
+        completedAt: storedState === "Done" ? new Date() : null,
         createdBy: input.createdBy ?? null,
         source: input.source ?? null,
         externalKey: input.externalKey ?? null,
         boardId,
         teamId,
         projectId: input.projectId ?? null,
+        workflowStateId: workflowState?.id ?? null,
       })
       .returning({ id: issues.id, number: issues.number });
     if (!issue) throw new Error("Failed to create the issue");
@@ -453,9 +513,7 @@ export async function updateIssue(input: {
     events.push({ type: "description", fromValue: { value: existing.description }, toValue: { value: input.description } });
   }
   if (input.state !== undefined && input.state !== existing.state) {
-    patch.state = input.state;
-    patch.completedAt = input.state === "Done" ? existing.completedAt ?? new Date() : null;
-    events.push({ type: "state", fromValue: { value: existing.state }, toValue: { value: input.state } });
+    await transitionIssue({ id: input.id, state: input.state, actorId: input.actorId, enforce: true });
   }
   if (input.priority !== undefined && (input.priority || "none") !== existing.priority) {
     patch.priority = input.priority || "none";
@@ -485,6 +543,7 @@ export async function updateIssue(input: {
     events.push({ type: "parent", fromValue: { id: existing.parentId }, toValue: { id: input.parentId } });
   }
   if (input.cycleId !== undefined && input.cycleId !== existing.cycleId) {
+    if (input.cycleId) await assertCanAssignCycle(input.teamId !== undefined ? input.teamId : existing.teamId, input.cycleId);
     patch.cycleId = input.cycleId;
     events.push({ type: "cycle", fromValue: { id: existing.cycleId }, toValue: { id: input.cycleId } });
   }
@@ -528,16 +587,117 @@ export async function updateIssue(input: {
   return getIssueById(input.id);
 }
 
-export async function moveIssue(input: { id: string; state: WorkflowState; beforeId: string | null; afterId: string | null; actorId?: string | null }): Promise<BoardIssue | null> {
+export async function moveIssue(input: {
+  id: string;
+  state?: WorkflowState;
+  toStateId?: string | null;
+  releaseDate?: string | null;
+  beforeId: string | null;
+  afterId: string | null;
+  actorId?: string | null;
+}): Promise<BoardIssue | null> {
   const db = getDb();
-  const before = input.beforeId
-    ? await db.select({ rank: issues.rank }).from(issues).where(eq(issues.id, input.beforeId)).limit(1)
-    : [];
-  const after = input.afterId
-    ? await db.select({ rank: issues.rank }).from(issues).where(eq(issues.id, input.afterId)).limit(1)
-    : [];
+  const before = input.beforeId ? await db.select({ rank: issues.rank }).from(issues).where(eq(issues.id, input.beforeId)).limit(1) : [];
+  const after = input.afterId ? await db.select({ rank: issues.rank }).from(issues).where(eq(issues.id, input.afterId)).limit(1) : [];
   const rank = generateKeyBetween(before[0]?.rank ?? null, after[0]?.rank ?? null);
-  return updateIssue({ id: input.id, state: input.state, rank, actorId: input.actorId });
+  if (input.toStateId || input.state) {
+    return transitionIssue({ id: input.id, toStateId: input.toStateId, state: input.state, rank, releaseDate: input.releaseDate, actorId: input.actorId, enforce: true });
+  }
+  return updateIssue({ id: input.id, rank, actorId: input.actorId });
+}
+
+async function linkedProjectIds(issueId: string, primary: string | null): Promise<string[]> {
+  const links = await getDb().select({ projectId: issueProjects.projectId }).from(issueProjects).where(eq(issueProjects.issueId, issueId));
+  return [...new Set([primary, ...links.map((link) => link.projectId)].filter((id): id is string => Boolean(id)))];
+}
+
+export async function transitionIssue(input: {
+  id: string;
+  toStateId?: string | null;
+  state?: WorkflowState;
+  actorId?: string | null;
+  rank?: string;
+  releaseDate?: string | null;
+  enforce?: boolean;
+}): Promise<BoardIssue | null> {
+  const enforce = input.enforce !== false;
+  const db = getDb();
+  const [existing] = await db.select().from(issues).where(eq(issues.id, input.id)).limit(1);
+  if (!existing) return null;
+  const workflow = await resolveWorkflow({ boardId: existing.boardId, projectId: existing.projectId });
+  const target = input.toStateId
+    ? workflow?.states.find((state) => state.id === input.toStateId) ?? null
+    : input.state && workflow
+      ? pickStateForLegacy(workflow.states, input.state)
+      : null;
+  if (!target) {
+    if (input.state && input.state !== existing.state) {
+      if (enforce && workflow) throw new Error("That status is not on this workflow.");
+      if (!workflow) {
+        await db.update(issues).set({ state: input.state, rank: input.rank ?? existing.rank, completedAt: input.state === "Done" ? existing.completedAt ?? new Date() : null, canceledAt: null, updatedAt: new Date() }).where(eq(issues.id, input.id));
+        await recordIssueActivity(db, { issueId: input.id, actorId: input.actorId, type: "state", fromValue: { value: existing.state }, toValue: { value: input.state } });
+        await notifyIssue(input.id);
+      } else if (!enforce) {
+        console.warn(`Skipped transition for issue ${input.id}: no status matches ${input.state}`);
+      }
+    } else if (input.rank && input.rank !== existing.rank) {
+      await db.update(issues).set({ rank: input.rank, updatedAt: new Date() }).where(eq(issues.id, input.id));
+    }
+    return getIssueById(input.id);
+  }
+  const fromId = existing.workflowStateId;
+  const same = fromId === target.id;
+  if (!same && fromId && workflow && !canTransition(workflow.transitions, fromId, target.id)) {
+    if (enforce) throw new Error(`Cannot move this issue to ${target.name}.`);
+    console.warn(`Skipped illegal transition for issue ${input.id} to ${target.name}`);
+    return getIssueById(input.id);
+  }
+  const edge = workflow?.transitions.find((item) => item.fromStateId === fromId && item.toStateId === target.id);
+  if (!same && edge?.requiresReleaseDate && input.releaseDate === undefined && !existing.releaseDate) {
+    if (enforce) throw new Error("This status needs a release date.");
+  }
+  const legacy = categoryToLegacyState(target.category);
+  const previousCategory = fromId
+    ? workflow?.states.find((state) => state.id === fromId)?.category ?? LEGACY_STATE_TO_CATEGORY[existing.state]
+    : LEGACY_STATE_TO_CATEGORY[existing.state];
+  const completedAt = target.category === "completed" ? existing.completedAt ?? new Date() : target.category === "canceled" ? null : null;
+  const canceledAt = target.category === "canceled" ? existing.canceledAt ?? new Date() : null;
+  await db
+    .update(issues)
+    .set({
+      workflowStateId: target.id,
+      state: legacy,
+      rank: input.rank ?? existing.rank,
+      releaseDate: input.releaseDate !== undefined ? input.releaseDate : existing.releaseDate,
+      completedAt,
+      canceledAt,
+      updatedAt: new Date(),
+    })
+    .where(eq(issues.id, input.id));
+  if (!same || legacy !== existing.state) {
+    await recordIssueActivity(db, {
+      issueId: input.id,
+      actorId: input.actorId,
+      type: "state",
+      fromValue: { value: existing.state, stateId: fromId },
+      toValue: { value: legacy, stateId: target.id, name: target.name },
+    });
+  }
+  const projectIds = await linkedProjectIds(input.id, existing.projectId);
+  if (target.category === "started" && previousCategory !== "started") await bumpProjectStats(projectIds, "started");
+  if (target.category === "completed" && previousCategory !== "completed") await bumpProjectStats(projectIds, "completed");
+  if (target.category === "started" && previousCategory !== "started") await autoAddStarted(input.id);
+  if (!same || legacy !== existing.state) await notifyIssue(input.id);
+  return getIssueById(input.id);
+}
+
+/** External writers (GitHub) map onto the workflow and skip the write when the transition is illegal. */
+export async function applyExternalStateTransition(id: string, state: WorkflowState, actorId?: string | null): Promise<BoardIssue | null> {
+  const before = await getIssueById(id);
+  if (!before) return null;
+  const after = await transitionIssue({ id, state, actorId, enforce: false });
+  if (!after || after.state === before.state) return null;
+  return after;
 }
 
 export async function setIssueLabels(issueId: string, labelIds: string[], actorId?: string | null): Promise<BoardIssue | null> {
@@ -674,7 +834,16 @@ export async function searchIssueOptions(query: string, excludeId?: string): Pro
 
 export async function listCycles(): Promise<CycleItem[]> {
   const rows = await getDb().select().from(cycles).orderBy(desc(cycles.createdAt));
-  return rows.map((cycle) => ({ id: cycle.id, name: cycle.name, startsAt: iso(cycle.startsAt), endsAt: iso(cycle.endsAt) }));
+  return rows.map((cycle) => ({
+    id: cycle.id,
+    name: cycle.name,
+    startsAt: iso(cycle.startsAt),
+    endsAt: iso(cycle.endsAt),
+    teamId: cycle.teamId,
+    number: cycle.number,
+    status: cycle.status,
+    autoGenerated: cycle.autoGenerated,
+  }));
 }
 
 export async function createCycle(input: { name: string; startsAt?: string | null; endsAt?: string | null }): Promise<CycleItem> {
@@ -688,7 +857,16 @@ export async function createCycle(input: { name: string; startsAt?: string | nul
     })
     .returning();
   if (!cycle) throw new Error("Failed to create the cycle");
-  return { id: cycle.id, name: cycle.name, startsAt: iso(cycle.startsAt), endsAt: iso(cycle.endsAt) };
+  return {
+    id: cycle.id,
+    name: cycle.name,
+    startsAt: iso(cycle.startsAt),
+    endsAt: iso(cycle.endsAt),
+    teamId: cycle.teamId,
+    number: cycle.number,
+    status: cycle.status,
+    autoGenerated: cycle.autoGenerated,
+  };
 }
 
 export async function findIssueByExternalKey(externalKey: string): Promise<BoardIssue | null> {

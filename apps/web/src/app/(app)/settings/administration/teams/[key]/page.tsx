@@ -1,6 +1,6 @@
 import { TeamEditor } from "@/components/settings/team-editor";
 import { getSession } from "@/lib/auth";
-import { getTeamByKey, listMembers, listTeamMembers, listTeamsForUser } from "@cline/db";
+import { getTeamByKey, getTeamCycleSettings, listMembers, listTeamMembers, listTeamsForUser } from "@cline/db";
 import { EmptyState } from "@cline/ui";
 
 export const dynamic = "force-dynamic";
@@ -10,10 +10,11 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ key
   const session = await getSession();
   const team = await getTeamByKey(key);
   if (!team || team.archivedAt || !session) return <EmptyState title="Team not found" description="This shortcode is not an active team." />;
-  const [members, people, visible] = await Promise.all([
+  const [members, people, visible, cycleSettings] = await Promise.all([
     listTeamMembers(team.id),
     listMembers(),
     listTeamsForUser({ id: session.user.id, role: session.user.role }),
+    getTeamCycleSettings(team.id),
   ]);
   const active = visible.filter((item) => !item.archivedAt);
   return (
@@ -23,6 +24,7 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ key
       people={people.map((person) => ({ id: person.id, email: person.email, name: person.name, status: person.status }))}
       teams={active.map((item) => ({ id: item.id, name: item.name, key: item.key, depth: item.depth }))}
       children={active.filter((item) => item.parentTeamId === team.id).map((item) => ({ id: item.id, name: item.name, key: item.key, depth: item.depth }))}
+      cycleSettings={cycleSettings}
     />
   );
 }

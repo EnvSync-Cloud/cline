@@ -171,6 +171,87 @@ export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 export const LABEL_SCOPES = ["issue", "project"] as const;
 export type LabelScope = (typeof LABEL_SCOPES)[number];
 
+export const PROJECT_STATUS_CATEGORIES = ["backlog", "planned", "started", "completed", "canceled"] as const;
+export type ProjectStatusCategory = (typeof PROJECT_STATUS_CATEGORIES)[number];
+
+export const HEALTH_VALUES = ["on_track", "at_risk", "off_track", "none"] as const;
+export type HealthValue = (typeof HEALTH_VALUES)[number];
+
+export const PROJECT_PRIORITIES = ["none", "urgent", "high", "medium", "low"] as const;
+export type ProjectPriority = (typeof PROJECT_PRIORITIES)[number];
+
+export const INITIATIVE_STATUSES = ["proposed", "planned", "active", "completed", "canceled"] as const;
+export type InitiativeStatus = (typeof INITIATIVE_STATUSES)[number];
+
+export const WORKFLOW_CATEGORIES = ["backlog", "unstarted", "started", "completed", "canceled"] as const;
+export type WorkflowCategory = (typeof WORKFLOW_CATEGORIES)[number];
+
+export const CATEGORY_TO_LEGACY_STATE: Record<WorkflowCategory, WorkflowState> = {
+  backlog: "Backlog",
+  unstarted: "Todo",
+  started: "In Progress",
+  completed: "Done",
+  canceled: "Done",
+};
+
+export const LEGACY_STATE_TO_CATEGORY: Record<WorkflowState, WorkflowCategory> = {
+  Backlog: "backlog",
+  Todo: "unstarted",
+  "In Progress": "started",
+  Done: "completed",
+};
+
+export const MAX_INITIATIVE_DEPTH = 5;
+export const CYCLE_MAX_WEEKS = 8;
+
+export const VIEW_SCOPES = ["personal", "team", "workspace"] as const;
+export type ViewScope = (typeof VIEW_SCOPES)[number];
+
+export const VIEW_LAYOUTS = ["board", "list"] as const;
+export type ViewLayout = (typeof VIEW_LAYOUTS)[number];
+
+export const WORKFLOW_SCOPES = ["workspace", "team", "project", "board"] as const;
+export type WorkflowScope = (typeof WORKFLOW_SCOPES)[number];
+
+export const RELEASE_STATUSES = ["unreleased", "released", "archived"] as const;
+export type ReleaseStatus = (typeof RELEASE_STATUSES)[number];
+
+export const SPRINT_STATUSES = ["planned", "active", "completed"] as const;
+export type SprintStatus = (typeof SPRINT_STATUSES)[number];
+
+export const CYCLE_STATUSES = ["upcoming", "active", "completed"] as const;
+export type CycleStatus = (typeof CYCLE_STATUSES)[number];
+
+export const DEPLOY_LANGUAGES = ["javascript", "shell"] as const;
+export type DeployLanguage = (typeof DEPLOY_LANGUAGES)[number];
+
+export const DEPLOY_TRIGGERS = ["workflow_stage", "sprint_complete"] as const;
+export type DeployTrigger = (typeof DEPLOY_TRIGGERS)[number];
+
+/** Legacy `projects.status` text mirrored from the status category. */
+export const PROJECT_CATEGORY_TO_STATUS: Record<ProjectStatusCategory, string> = {
+  backlog: "backlog",
+  planned: "planned",
+  started: "started",
+  completed: "completed",
+  canceled: "canceled",
+};
+
+export type ProjectTemplateDefaults = {
+  statusId?: string | null;
+  priority?: string | null;
+  teamIds?: string[];
+  milestones?: { name: string; description?: string; targetDate?: string | null }[];
+  labelIds?: string[];
+  leadId?: string | null;
+  health?: string | null;
+};
+
+export function categoryToLegacyState(category: string): WorkflowState {
+  if (category in CATEGORY_TO_LEGACY_STATE) return CATEGORY_TO_LEGACY_STATE[category as WorkflowCategory];
+  return "Backlog";
+}
+
 export const RESOURCE_KINDS = ["link", "attachment", "pr", "branch"] as const;
 export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 

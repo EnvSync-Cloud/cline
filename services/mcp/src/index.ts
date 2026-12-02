@@ -19,6 +19,7 @@ import { recordAudit } from "@cline/integrations";
 import { z } from "zod";
 import { bindActor, currentActor, resolveActor, runWithActor } from "./actor.js";
 import { registerIssueTools } from "./issue-tools.js";
+import { registerPhase4Tools } from "./phase4-tools.js";
 import { registerPreferenceTools } from "./preferences-tools.js";
 
 const stateSchema = z.enum(WORKFLOW_STATES);
@@ -236,6 +237,7 @@ function createMcpServer() {
   );
 
   registerIssueTools(server);
+  registerPhase4Tools(server);
   registerPreferenceTools(server);
   return server;
 }

@@ -7,6 +7,7 @@ import { actorId, audit } from "../action-context";
 function refresh() {
   revalidatePath("/");
   revalidatePath("/settings/issues/labels");
+  revalidatePath("/settings/projects/labels");
   revalidatePath("/issues", "layout");
 }
 
@@ -15,9 +16,9 @@ export async function listLabelsAction(includeArchived = true): Promise<LabelRec
   return listLabels({ scope: "issue", includeArchived });
 }
 
-export async function createLabelRecordAction(input: { name: string; color?: string; description?: string; parentId?: string | null }) {
+export async function createLabelRecordAction(input: { name: string; color?: string; description?: string; parentId?: string | null; scope?: "issue" | "project" }) {
   await actorId();
-  const label = await createLabel({ ...input, scope: "issue" });
+  const label = await createLabel({ ...input, scope: input.scope ?? "issue" });
   await audit("label.created", "label", label.id, { name: label.name });
   refresh();
   return label;

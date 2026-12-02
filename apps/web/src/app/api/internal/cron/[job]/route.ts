@@ -1,0 +1,22 @@
+import { getEnv } from "@cline/config";
+import { runCycleJob, runStatsJob } from "@cline/db";
+
+export const dynamic = "force-dynamic";
+
+async function run(request: Request, context: { params: Promise<{ job: string }> }) {
+  const secret = getEnv().CRON_SECRET.trim();
+  const header = request.headers.get("x-cron-secret") || request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
+  if (!secret || header !== secret) return new Response("Unauthorized", { status: 401 });
+  const { job } = await context.params;
+  if (job === "cycles") return Response.json(await runCycleJob());
+  if (job === "stats") return Response.json(await runStatsJob());
+  return new Response("Not found", { status: 404 });
+}
+
+export async function GET(request: Request, context: { params: Promise<{ job: string }> }) {
+  return run(request, context);
+}
+
+export async function POST(request: Request, context: { params: Promise<{ job: string }> }) {
+  return run(request, context);
+}

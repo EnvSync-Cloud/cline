@@ -13,6 +13,8 @@ const settingsSchema = z.object({
   domainPolicy: z.enum(["restrict_invites", "off"]).optional(),
   approvedEvents: z.array(z.string()).optional(),
   announcementChannelEnabled: z.boolean().optional(),
+  initiativeDefaults: z.object({ status: z.string().min(1), health: z.string().min(1) }).optional(),
+  releaseDefaults: z.object({ status: z.string().min(1) }).optional(),
 });
 
 async function save(patch: z.infer<typeof settingsSchema> & { logoMediaId?: string | null; logoKey?: string | null }) {

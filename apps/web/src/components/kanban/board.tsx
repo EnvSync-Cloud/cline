@@ -1,6 +1,6 @@
 "use client";
 
-import { WORKFLOW_STATES, displayIssueKey, type WorkflowState } from "@cline/config/constants";
+import { WORKFLOW_STATES, categoryToLegacyState, displayIssueKey, type WorkflowState } from "@cline/config/constants";
 import { generateKeyBetween } from "@cline/helpers/fractional-index";
 import { BOARD_SHORTCUTS, registerShortcut } from "@cline/helpers/keyboard";
 import {
@@ -62,18 +62,39 @@ function personInitials(name: string | null, email: string | null): string {
   return (`${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}` || source.slice(0, 1)).toUpperCase();
 }
 
-function groupIssues(issues: BoardIssue[]): Record<WorkflowState, BoardIssue[]> {
-  const columns = {
-    Backlog: [],
-    Todo: [],
-    "In Progress": [],
-    Done: [],
-  } as Record<WorkflowState, BoardIssue[]>;
-  for (const issue of issues) columns[issue.state].push(issue);
-  for (const state of WORKFLOW_STATES) {
-    columns[state].sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0));
+type BoardColumn = { id: string; name: string; legacy: WorkflowState; isRelease: boolean; color: string };
+
+function columnsFor(data: BoardData): BoardColumn[] {
+  if (data.workflow && data.workflow.states.length > 0) {
+    return data.workflow.states.map((state) => ({
+      id: state.id,
+      name: state.name,
+      legacy: categoryToLegacyState(state.category),
+      isRelease: state.isRelease,
+      color: state.color,
+    }));
   }
-  return columns;
+  return WORKFLOW_STATES.map((state) => ({ id: state, name: state, legacy: state, isRelease: false, color: "" }));
+}
+
+function columnIdFor(issue: BoardIssue, columns: BoardColumn[]): string {
+  if (issue.workflowStateId && columns.some((column) => column.id === issue.workflowStateId)) return issue.workflowStateId;
+  return (
+    columns.find((column) => column.name === issue.workflowStateName || column.id === issue.state || column.name === issue.state || column.legacy === issue.state)?.id ??
+    columns[0]?.id ??
+    issue.state
+  );
+}
+
+function groupIssues(issues: BoardIssue[], columns: BoardColumn[]): Record<string, BoardIssue[]> {
+  const grouped: Record<string, BoardIssue[]> = {};
+  for (const column of columns) grouped[column.id] = [];
+  for (const issue of issues) {
+    const id = columnIdFor(issue, columns);
+    (grouped[id] ?? (grouped[id] = [])).push(issue);
+  }
+  for (const column of columns) grouped[column.id]?.sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0));
+  return grouped;
 }
 
 function displayKey(issue: BoardIssue): string {
@@ -104,9 +125,12 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   const dragged = useRef(false);
   const issuesRef = useRef(issues);
   issuesRef.current = issues;
+  const [releasePrompt, setReleasePrompt] = useState<{ id: string; columnId: string; beforeId: string | null; afterId: string | null; previous: BoardIssue[] } | null>(null);
+  const [releaseDate, setReleaseDate] = useState("");
+  const columnDefs = useMemo(() => columnsFor(initial), [initial]);
   const pendingMove = useRef<{
     id: string;
-    state: WorkflowState;
+    columnId: string;
     beforeId: string | null;
     afterId: string | null;
     previous: BoardIssue[];
@@ -128,7 +152,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
       }),
     [issues, cycleFilter, labelFilter],
   );
-  const columns = useMemo(() => groupIssues(visible), [visible]);
+  const columns = useMemo(() => groupIssues(visible, columnDefs), [visible, columnDefs]);
   const selected = issues.find((issue) => issue.id === selectedId) ?? null;
 
   function openIssue(issue: BoardIssue) {
@@ -136,13 +160,20 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
     router.push(`/issues/${displayKey(issue)}`);
   }
 
-  async function persistMove(id: string, state: WorkflowState, beforeId: string | null, afterId: string | null, optimistic: BoardIssue[], previous: BoardIssue[]) {
+  async function persistMove(id: string, columnId: string, beforeId: string | null, afterId: string | null, optimistic: BoardIssue[], previous: BoardIssue[], releaseOn?: string | null) {
+    const column = columnDefs.find((item) => item.id === columnId);
+    if (!column) return;
     setIssues(optimistic);
     try {
-      const saved = await moveIssueAction({ id, state, beforeId, afterId });
-      if (saved) {
-        setIssues((current) => current.map((issue) => (issue.id === saved.id ? saved : issue)));
-      }
+      const saved = await moveIssueAction({
+        id,
+        state: column.legacy,
+        toStateId: column.id === column.legacy ? undefined : column.id,
+        releaseDate: releaseOn,
+        beforeId,
+        afterId,
+      });
+      if (saved) setIssues((current) => current.map((issue) => (issue.id === saved.id ? saved : issue)));
       router.refresh();
     } catch (cause) {
       setIssues(previous);
@@ -150,34 +181,39 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
     }
   }
 
-  function applyColumnChange(next: Record<WorkflowState, BoardIssue[]>) {
-    const priorPositions = new Map<string, { state: WorkflowState; index: number }>();
-    for (const state of WORKFLOW_STATES) {
-      columns[state].forEach((issue, index) => priorPositions.set(issue.id, { state, index }));
+  function applyColumnChange(next: Record<string, BoardIssue[]>) {
+    const priorPositions = new Map<string, { columnId: string; index: number }>();
+    for (const column of columnDefs) {
+      (columns[column.id] ?? []).forEach((issue, index) => priorPositions.set(issue.id, { columnId: column.id, index }));
     }
-    const moves: { id: string; state: WorkflowState; index: number }[] = [];
-    for (const state of WORKFLOW_STATES) {
-      next[state].forEach((issue, index) => {
+    const moves: { id: string; columnId: string; index: number }[] = [];
+    for (const column of columnDefs) {
+      (next[column.id] ?? []).forEach((issue, index) => {
         const prior = priorPositions.get(issue.id);
-        if (!prior || prior.state !== state || prior.index !== index) moves.push({ id: issue.id, state, index });
+        if (!prior || prior.columnId !== column.id || prior.index !== index) moves.push({ id: issue.id, columnId: column.id, index });
       });
     }
     const move = moves[0];
     if (!move) return;
-    const column = next[move.state];
+    const column = next[move.columnId] ?? [];
     const before = column[move.index - 1];
     const after = column[move.index + 1];
     const baseline = pendingMove.current?.previous ?? issuesRef.current;
     const rank = generateKeyBetween(before?.rank ?? null, after?.rank ?? null);
-    const optimistic = baseline.map((issue) => (issue.id === move.id ? { ...issue, state: move.state, rank } : issue));
+    const target = columnDefs.find((item) => item.id === move.columnId);
+    const optimistic = baseline.map((issue) =>
+      issue.id === move.id ? { ...issue, state: target?.legacy ?? issue.state, workflowStateId: target && target.id !== target.legacy ? target.id : issue.workflowStateId, workflowStateName: target?.name ?? issue.workflowStateName, rank } : issue,
+    );
     setIssues(optimistic);
-    pendingMove.current = { id: move.id, state: move.state, beforeId: before?.id ?? null, afterId: after?.id ?? null, previous: baseline };
+    pendingMove.current = { id: move.id, columnId: move.columnId, beforeId: before?.id ?? null, afterId: after?.id ?? null, previous: baseline };
   }
 
-  async function createIn(state: WorkflowState) {
+  async function createIn(columnId: string) {
+    const column = columnDefs.find((item) => item.id === columnId);
     try {
       const issue = await createIssueAction({
-        state,
+        state: column?.legacy ?? "Backlog",
+        workflowStateId: column && column.id !== column.legacy ? column.id : undefined,
         boardId: initial.focus.boardId,
         teamId: initial.focus.teamId,
         projectId: initial.focus.projectId,
@@ -191,13 +227,20 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
     }
   }
 
-  async function setState(id: string, state: WorkflowState) {
-    const column = columns[state].filter((issue) => issue.id !== id);
+  async function setState(id: string, columnId: string) {
+    const column = (columns[columnId] ?? []).filter((issue) => issue.id !== id);
     const before = column[column.length - 1];
-    const rank = generateKeyBetween(before?.rank ?? null, null);
     const previous = issuesRef.current;
-    const optimistic = previous.map((issue) => (issue.id === id ? { ...issue, state, rank } : issue));
-    await persistMove(id, state, before?.id ?? null, null, optimistic, previous);
+    const target = columnDefs.find((item) => item.id === columnId);
+    const current = previous.find((issue) => issue.id === id);
+    const optimistic = previous.map((issue) => (issue.id === id ? { ...issue, state: target?.legacy ?? issue.state, workflowStateId: target && target.id !== target.legacy ? target.id : issue.workflowStateId, workflowStateName: target?.name ?? issue.workflowStateName } : issue));
+    if (target?.isRelease && current && columnIdFor(current, columnDefs) !== columnId) {
+      setIssues(optimistic);
+      setReleaseDate("");
+      setReleasePrompt({ id, columnId, beforeId: before?.id ?? null, afterId: null, previous });
+      return;
+    }
+    await persistMove(id, columnId, before?.id ?? null, null, optimistic, previous);
   }
 
   useEffect(() => {
@@ -275,20 +318,20 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
       return false;
     }
     function moveInColumn(delta: number) {
-      let columnState: WorkflowState | null = null;
+      let columnId: string | null = null;
       let index = -1;
-      for (const state of WORKFLOW_STATES) {
-        const found = columns[state].findIndex((issue) => issue.id === selectedId);
+      for (const column of columnDefs) {
+        const found = (columns[column.id] ?? []).findIndex((issue) => issue.id === selectedId);
         if (found >= 0) {
-          columnState = state;
+          columnId = column.id;
           index = found;
           break;
         }
       }
-      if (!columnState) {
+      if (!columnId) {
         if (delta < 0) return;
-        for (const state of WORKFLOW_STATES) {
-          const first = columns[state][0];
+        for (const column of columnDefs) {
+          const first = columns[column.id]?.[0];
           if (!first) continue;
           setSelectedId(first.id);
           document.querySelector(`[data-issue-id="${CSS.escape(first.id)}"]`)?.scrollIntoView({ block: "nearest" });
@@ -296,7 +339,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
         }
         return;
       }
-      const next = columns[columnState][index + delta];
+      const next = columns[columnId]?.[index + delta];
       if (!next) return;
       setSelectedId(next.id);
       document.querySelector(`[data-issue-id="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: "nearest" });
@@ -332,17 +375,17 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
         event.preventDefault();
         const current = issuesRef.current.find((issue) => issue.id === selectedId);
         if (!current) return;
-        const index = WORKFLOW_STATES.indexOf(current.state);
-        const next = WORKFLOW_STATES[(index + 1) % WORKFLOW_STATES.length] ?? "Todo";
-        void setState(current.id, next);
+        const index = Math.max(0, columnDefs.findIndex((column) => column.id === columnIdFor(current, columnDefs)));
+        const next = columnDefs[(index + 1) % columnDefs.length];
+        if (next) void setState(current.id, next.id);
       }),
     ];
-    WORKFLOW_STATES.forEach((state, index) => {
+    columnDefs.slice(0, 9).forEach((column, index) => {
       cleanups.push(
         registerShortcut(String(index + 1), (event) => {
           if (blocked(true) || !selectedId) return;
           event.preventDefault();
-          void setState(selectedId, state);
+          void setState(selectedId, column.id);
         }),
       );
     });
@@ -355,18 +398,18 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
     { id: "new", label: "New issue", shortcut: "C", group: "Issues", icon: <Plus className="h-3.5 w-3.5" />, onSelect: () => setComposer(true) },
     { id: "docs", label: "Go to documents", group: "Navigate", icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => router.push("/docs") },
     { id: "search-page", label: "Open search", group: "Navigate", icon: <Search className="h-3.5 w-3.5" />, onSelect: () => router.push("/search") },
-    ...WORKFLOW_STATES.map((state) => {
-      const status = STATE_ICON[state];
+    ...columnDefs.slice(0, 9).map((column, index) => {
+      const status = STATE_ICON[column.legacy];
       const StatusIcon = status.icon;
       return {
-        id: `state-${state}`,
-        label: selected ? `Set ${displayKey(selected)} to ${state}` : `Create in ${state}`,
-        shortcut: String(WORKFLOW_STATES.indexOf(state) + 1),
+        id: `state-${column.id}`,
+        label: selected ? `Set ${displayKey(selected)} to ${column.name}` : `Create in ${column.name}`,
+        shortcut: String(index + 1),
         group: "Status",
         icon: <StatusIcon className={cn("h-3.5 w-3.5", status.className)} />,
         onSelect: () => {
-          if (selected) void setState(selected.id, state);
-          else void createIn(state);
+          if (selected) void setState(selected.id, column.id);
+          else void createIn(column.id);
         },
       };
     }),
@@ -464,7 +507,14 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
               dragged.current = false;
             }, 40);
             if (!pending) return;
-            void persistMove(pending.id, pending.state, pending.beforeId, pending.afterId, issuesRef.current, pending.previous);
+            const target = columnDefs.find((column) => column.id === pending.columnId);
+            const current = pending.previous.find((issue) => issue.id === pending.id);
+            if (target?.isRelease && current && columnIdFor(current, columnDefs) !== pending.columnId) {
+              setReleaseDate("");
+              setReleasePrompt(pending);
+              return;
+            }
+            void persistMove(pending.id, pending.columnId, pending.beforeId, pending.afterId, issuesRef.current, pending.previous);
           }}
           onDragCancel={() => {
             dragged.current = false;
@@ -472,29 +522,30 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
             pendingMove.current = null;
           }}
         >
-          <DiceBoard className="grid h-full auto-rows-fr grid-cols-4 items-start gap-3">
-            {WORKFLOW_STATES.map((state) => {
-              const status = STATE_ICON[state];
+          <DiceBoard className="grid h-full auto-rows-fr items-start gap-3" style={{ gridTemplateColumns: `repeat(${Math.max(columnDefs.length, 1)}, minmax(240px, 1fr))` }}>
+            {columnDefs.map((column, index) => {
+              const status = STATE_ICON[column.legacy];
               const StatusIcon = status.icon;
+              const next = columnDefs[(index + 1) % columnDefs.length];
               return (
-                <KanbanColumn key={state} value={state} className="min-h-[70vh] border-border/70 bg-muted/30 dark:bg-sidebar">
+                <KanbanColumn key={column.id} value={column.id} className="min-h-[70vh] min-w-[240px] border-border/70 bg-muted/30 dark:bg-sidebar">
                   <div className="mb-1 flex items-center justify-between px-0.5">
                     <div className="flex items-center gap-1.5 text-xs font-medium">
-                      <StatusIcon className={cn("h-3.5 w-3.5", status.className)} />
-                      <span>{state}</span>
-                      <Badge variant="outline">{columns[state].length}</Badge>
+                      <StatusIcon className={cn("h-3.5 w-3.5", status.className)} style={column.color ? { color: column.color } : undefined} />
+                      <span>{column.name}</span>
+                      <Badge variant="outline">{columns[column.id]?.length ?? 0}</Badge>
                     </div>
                     <button
                       type="button"
-                      aria-label={`Add ${state} issue`}
-                      onClick={() => void createIn(state)}
+                      aria-label={`Add ${column.name} issue`}
+                      onClick={() => void createIn(column.id)}
                       className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
                   </div>
                   <div className="flex flex-col gap-2">
-                    {columns[state].map((issue) => (
+                    {(columns[column.id] ?? []).map((issue) => (
                       <KanbanItem key={issue.id} value={issue.id} asHandle>
                         <IssueCard
                           issue={issue}
@@ -504,9 +555,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
                             openIssue(issue);
                           }}
                           onAdvance={() => {
-                            const index = WORKFLOW_STATES.indexOf(issue.state);
-                            const next = WORKFLOW_STATES[(index + 1) % WORKFLOW_STATES.length] ?? "Todo";
-                            void setState(issue.id, next);
+                            if (next) void setState(issue.id, next.id);
                           }}
                         />
                       </KanbanItem>
@@ -582,6 +631,36 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
         state="Backlog"
         actorName="you"
       />
+      <Dialog
+        open={Boolean(releasePrompt)}
+        onOpenChange={(open) => {
+          if (open) return;
+          if (releasePrompt) setIssues(releasePrompt.previous);
+          setReleasePrompt(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Release date</DialogTitle>
+            <DialogDescription>Optional. Leave it blank to move the issue without a date.</DialogDescription>
+          </DialogHeader>
+          <input type="date" value={releaseDate} onChange={(event) => setReleaseDate(event.target.value)} className="h-8 rounded-md border border-border bg-card px-2 text-xs" />
+          <DialogFooter>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                const pending = releasePrompt;
+                if (!pending) return;
+                setReleasePrompt(null);
+                void persistMove(pending.id, pending.columnId, pending.beforeId, pending.afterId, issuesRef.current, pending.previous, releaseDate || null);
+              }}
+            >
+              Move
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

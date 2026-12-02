@@ -8,13 +8,6 @@ const PHASES: Record<string, [string, number]> = {
   "account/security": ["Security & access", 6],
   "account/connections": ["Connected accounts", 6],
 
-  "projects/labels": ["Project labels", 4],
-  "projects/templates": ["Project templates", 4],
-  "projects/statuses": ["Project statuses", 4],
-  "projects/updates": ["Project updates", 4],
-  "features/initiatives": ["Initiatives", 4],
-
-  "features/releases": ["Releases", 4],
   integrations: ["Integrations", 5],
   "integrations/github": ["GitHub", 5],
   "administration/security": ["Security", 6],

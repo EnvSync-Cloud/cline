@@ -32,6 +32,15 @@ export function getDbUnpooled(): Database {
   return drizzle(globalForDb.clineUnpooled, { schema });
 }
 
+/** Drizzle + postgres.js usually returns an array. Some wrappers use `{ rows }`. */
+export function asRows<T>(value: unknown): T[] {
+  if (Array.isArray(value)) return value as T[];
+  if (value && typeof value === "object" && "rows" in value && Array.isArray((value as { rows?: unknown }).rows)) {
+    return (value as { rows: T[] }).rows;
+  }
+  return [];
+}
+
 export async function closeDb(): Promise<void> {
   await globalForDb.clinePooled?.end({ timeout: 5 });
   await globalForDb.clineUnpooled?.end({ timeout: 5 });

@@ -1,5 +1,5 @@
 import { getEnv, type WorkflowState } from "@cline/config";
-import { getIssueByNumber, updateIssue } from "@cline/db";
+import { applyExternalStateTransition, getIssueByNumber } from "@cline/db";
 import { verifyHmacSha256 } from "@cline/helpers";
 import { recordAudit } from "./fanout.js";
 
@@ -56,13 +56,14 @@ export async function syncGitHubEvent(event: string, payload: unknown): Promise<
     if (!issue) continue;
     if (event === "delete" && issue.state !== "In Progress") continue;
     if (issue.state === state) continue;
-    await updateIssue({ id: issue.id, state });
+    const changed = await applyExternalStateTransition(issue.id, state);
+    if (!changed) continue;
     updated.push(issue.id);
     await recordAudit({
       action: "issue.state_changed",
       entityType: "issue",
       entityId: issue.id,
-      metadata: { from: issue.state, to: state, source: "github", event, number },
+      metadata: { from: issue.state, to: changed.state, source: "github", event, number },
     });
   }
   return { updated };

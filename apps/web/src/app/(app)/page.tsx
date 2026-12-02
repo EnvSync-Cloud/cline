@@ -30,6 +30,7 @@ export default async function BoardPage({
     assigneeId: scope === "mine" ? session?.user.id : params.assignee,
     states,
     scope,
+    actorId: session?.user.id,
   });
   return <KanbanBoard initial={data} />;
 }

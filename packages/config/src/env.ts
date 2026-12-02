@@ -53,6 +53,7 @@ const envSchema = z.object({
   MCP_API_KEY: optionalString,
   MCP_ACTOR_EMAIL: optionalString,
   MCP_ALLOWED_IPS: optionalString,
+  CRON_SECRET: optionalString,
   MCP_PORT: intWithDefault(3001),
   SYNC_PORT: intWithDefault(1234),
   APP_ORIGIN: requiredString("http://localhost:3000"),

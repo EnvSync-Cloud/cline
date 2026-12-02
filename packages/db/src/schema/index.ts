@@ -9,3 +9,19 @@ export * from "./media.js";
 export * from "./audit.js";
 export * from "./settings.js";
 export * from "./preferences.js";
+export {
+  projectDailyStats,
+  projectLabelLinks,
+  projectMilestones,
+  projectStatuses,
+  projectTeams,
+  projectTemplates,
+  projectUpdates,
+} from "./projects.js";
+export { initiativeLinks, initiativeProjects, initiativeUpdates, initiatives } from "./initiatives.js";
+export { workflowStates, workflowTransitions, workflows } from "./workflows.js";
+export { releaseIssues, releases } from "./releases.js";
+export { sprints } from "./sprints.js";
+export { cycleDailyStats, cycles, teamCycleSettings } from "./cycles.js";
+export { deployBindings, deployRuns, deployScripts } from "./deploy.js";
+export { publicRoadmaps } from "./roadmap.js";

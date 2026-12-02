@@ -4,7 +4,7 @@ import { migrate } from "./migrate.js";
 import { createFolder, setFolderIcon } from "./queries/access.js";
 import { createPage, updateDoc } from "./queries/docs.js";
 import { createCycle, createIssue, ensureLabel } from "./queries/issues.js";
-import { createProject } from "./queries/workspace.js";
+import { createProject } from "./queries/projects.js";
 import { boards, cycles, folders, issues, projects, teams, users } from "./schema/index.js";
 import type { WorkflowState } from "@cline/config";
 

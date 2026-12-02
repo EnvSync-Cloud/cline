@@ -1,17 +1,10 @@
 import type { LabelScope } from "@cline/config/constants";
-import { type AnyPgColumn, date, integer, numeric, pgTable, primaryKey, serial, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, type AnyPgColumn, date, integer, numeric, pgTable, primaryKey, serial, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./auth.js";
+import { cycles } from "./cycles.js";
 import { docs } from "./docs.js";
 import { workflowStateEnum } from "./enums.js";
 import { boards, projects, teams } from "./workspace.js";
-
-export const cycles = pgTable("cycles", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
-  startsAt: timestamp("starts_at", { withTimezone: true, mode: "date" }),
-  endsAt: timestamp("ends_at", { withTimezone: true, mode: "date" }),
-  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
-});
 
 export const labels = pgTable("labels", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -50,6 +43,11 @@ export const issues = pgTable("issues", {
   canceledAt: timestamp("canceled_at", { withTimezone: true, mode: "date" }),
   trashedAt: timestamp("trashed_at", { withTimezone: true, mode: "date" }),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  workflowStateId: uuid("workflow_state_id"),
+  releaseDate: date("release_date"),
+  releaseId: uuid("release_id"),
+  sprintId: uuid("sprint_id"),
+  publicOnRoadmap: boolean("public_on_roadmap").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 });

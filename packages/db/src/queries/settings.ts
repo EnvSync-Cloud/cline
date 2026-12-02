@@ -17,6 +17,8 @@ export type WorkspaceSettingsRecord = {
   domainPolicy: DomainPolicy;
   approvedEvents: string[];
   announcementChannelEnabled: boolean;
+  initiativeDefaults: { status: string; health: string };
+  releaseDefaults: { status: string };
   updatedAt: string;
 };
 
@@ -30,6 +32,8 @@ const FALLBACK: WorkspaceSettingsRecord = {
   domainPolicy: "restrict_invites",
   approvedEvents: [],
   announcementChannelEnabled: true,
+  initiativeDefaults: { status: "proposed", health: "none" },
+  releaseDefaults: { status: "unreleased" },
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -55,6 +59,8 @@ function toRecord(row: typeof workspaceSettings.$inferSelect): WorkspaceSettings
     domainPolicy: policy,
     approvedEvents: row.approvedEvents ?? [],
     announcementChannelEnabled: row.announcementChannelEnabled,
+    initiativeDefaults: row.initiativeDefaults ?? { status: "proposed", health: "none" },
+    releaseDefaults: row.releaseDefaults ?? { status: "unreleased" },
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -76,7 +82,13 @@ export async function getWorkspaceSettings(): Promise<WorkspaceSettingsRecord> {
       const cached = await redis.get(workspaceSettingsKey());
       if (cached) {
         try {
-          return JSON.parse(cached) as WorkspaceSettingsRecord;
+          const parsed = JSON.parse(cached) as WorkspaceSettingsRecord;
+          return {
+            ...FALLBACK,
+            ...parsed,
+            initiativeDefaults: parsed.initiativeDefaults ?? FALLBACK.initiativeDefaults,
+            releaseDefaults: parsed.releaseDefaults ?? FALLBACK.releaseDefaults,
+          };
         } catch {
           // Fall through to Postgres.
         }
@@ -111,6 +123,8 @@ export type WorkspaceSettingsPatch = {
   domainPolicy?: DomainPolicy;
   approvedEvents?: string[];
   announcementChannelEnabled?: boolean;
+  initiativeDefaults?: { status: string; health: string };
+  releaseDefaults?: { status: string };
   updatedBy?: string | null;
 };
 
@@ -133,6 +147,8 @@ export async function updateWorkspaceSettings(patch: WorkspaceSettingsPatch): Pr
     if (unknown.length > 0) throw new Error("One or more approved events are not recognized.");
     approvedEvents = [...new Set(patch.approvedEvents)];
   }
+  const initiativeDefaults = patch.initiativeDefaults ?? current.initiativeDefaults;
+  const releaseDefaults = patch.releaseDefaults ?? current.releaseDefaults;
   const [row] = await getDb()
     .insert(workspaceSettings)
     .values({
@@ -144,6 +160,8 @@ export async function updateWorkspaceSettings(patch: WorkspaceSettingsPatch): Pr
       domainPolicy,
       approvedEvents,
       announcementChannelEnabled: patch.announcementChannelEnabled ?? current.announcementChannelEnabled,
+      initiativeDefaults,
+      releaseDefaults,
       logoMediaId: patch.logoMediaId !== undefined ? patch.logoMediaId : current.logoMediaId,
       logoKey: patch.logoKey !== undefined ? patch.logoKey : current.logoKey,
       updatedBy: patch.updatedBy ?? null,
@@ -159,6 +177,8 @@ export async function updateWorkspaceSettings(patch: WorkspaceSettingsPatch): Pr
         domainPolicy,
         approvedEvents,
         announcementChannelEnabled: patch.announcementChannelEnabled ?? current.announcementChannelEnabled,
+        initiativeDefaults,
+        releaseDefaults,
         logoMediaId: patch.logoMediaId !== undefined ? patch.logoMediaId : current.logoMediaId,
         logoKey: patch.logoKey !== undefined ? patch.logoKey : current.logoKey,
         updatedBy: patch.updatedBy ?? null,

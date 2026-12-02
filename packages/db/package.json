@@ -16,7 +16,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "db:generate": "node ../config/with-root-env.mjs drizzle-kit generate",
     "db:migrate": "node ../config/with-root-env.mjs tsx src/migrate-cli.ts",
-    "db:seed": "node ../config/with-root-env.mjs tsx src/seed.ts"
+    "db:seed": "node ../config/with-root-env.mjs tsx src/seed.ts",
+    "db:seed:demo": "node ../config/with-root-env.mjs tsx src/seed-demo.ts"
   },
   "dependencies": {
     "@cline/cache": "workspace:*",

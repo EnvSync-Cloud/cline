@@ -1,5 +1,6 @@
 "use client";
 
+import { MentionText } from "@/components/mentions/mention-text";
 import { Dialog, DialogContent, DialogTitle, cn } from "@cline/ui";
 import { Copy, Expand, FileText } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -78,19 +79,7 @@ function formatSize(raw: string | undefined): string | null {
 }
 
 function mentionize(children: ReactNode): ReactNode {
-  if (typeof children === "string") {
-    const parts = children.split(/(@[A-Za-z0-9._-]+)/g);
-    if (parts.length === 1) return children;
-    return parts.map((part, index) =>
-      part.startsWith("@") ? (
-        <span key={index} className="font-medium text-[#e6e7ec]">
-          {part}
-        </span>
-      ) : (
-        part
-      ),
-    );
-  }
+  if (typeof children === "string") return <MentionText text={children} />;
   if (Array.isArray(children)) return children.map((child, index) => <span key={index}>{mentionize(child)}</span>);
   return children;
 }

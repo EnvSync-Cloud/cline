@@ -1,6 +1,7 @@
 "use client";
 
 import { useDisplayName, usePreferences } from "@/components/providers/preferences-provider";
+import { useMentionInput } from "@/components/mentions/use-mention-input";
 import { useMarkdownImageUpload } from "@/lib/use-markdown-image-upload";
 import { matchSendKey, sendKeyHint } from "@cline/helpers/keyboard";
 import { Avatar, AvatarFallback, Button } from "@cline/ui";
@@ -35,6 +36,7 @@ export function IssueComments({ issueId }: { issueId: string }) {
   const [tab, setTab] = useState<"write" | "preview">("write");
   const [posting, setPosting] = useState(false);
   const areaRef = useRef<HTMLTextAreaElement>(null);
+  const mention = useMentionInput({ areaRef, value: draft, setValue: setDraft });
   const imageUpload = useMarkdownImageUpload({ areaRef, setValue: setDraft, ownerType: "issue", ownerId: issueId });
   const nameOf = useDisplayName();
   const { preferences } = usePreferences();
@@ -135,7 +137,7 @@ export function IssueComments({ issueId }: { issueId: string }) {
         })}
       </ul>
       {error ? <p className="text-xs text-red-400">{error}</p> : null}
-      <div className="rounded-md border border-border focus-within:border-ring">
+      <div className="relative rounded-md border border-border focus-within:border-ring">
         <div className="flex items-center gap-1 border-b border-border px-2 py-1 text-xs">
           {(["write", "preview"] as const).map((item) => (
             <button
@@ -148,13 +150,16 @@ export function IssueComments({ issueId }: { issueId: string }) {
             </button>
           ))}
         </div>
+        {tab === "write" ? mention.picker : null}
         {tab === "write" ? (
           <textarea
             ref={areaRef}
+            {...mention.handlers}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             {...imageUpload.handlers}
             onKeyDown={(event) => {
+              if (mention.onKeyDown(event)) return;
               if (matchSendKey(event, preferences.commentSendKey)) {
                 event.preventDefault();
                 void submit();

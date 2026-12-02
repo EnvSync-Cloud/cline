@@ -4,7 +4,8 @@ import { createProjectUpdateAction } from "@/lib/actions";
 import { HEALTH_LABEL, HealthGlyph } from "@/components/linear/glyphs";
 import { Dialog, DialogContent, DialogTitle, cn } from "@cline/ui";
 import { Pencil } from "lucide-react";
-import { useState } from "react";
+import { useMentionInput } from "@/components/mentions/use-mention-input";
+import { useRef, useState } from "react";
 import { useProjectRunner } from "./use-project-runner";
 
 const HEALTH_OPTIONS = ["on_track", "at_risk", "off_track"] as const;
@@ -15,6 +16,8 @@ export function ProjectUpdateButton({ projectId, currentHealth, label = "Update"
   const [open, setOpen] = useState(false);
   const [health, setHealth] = useState<string>(currentHealth === "none" ? "on_track" : currentHealth);
   const [body, setBody] = useState("");
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+  const mention = useMentionInput({ areaRef, value: body, setValue: setBody });
 
   function submit() {
     if (!body.trim()) return;
@@ -47,17 +50,23 @@ export function ProjectUpdateButton({ projectId, currentHealth, label = "Update"
               </button>
             ))}
           </div>
+          <div className="relative">
+          {mention.picker}
           <textarea
+            ref={areaRef}
             autoFocus
+            {...mention.handlers}
             value={body}
             onChange={(event) => setBody(event.target.value)}
             onKeyDown={(event) => {
+              if (mention.onKeyDown(event)) return;
               if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) submit();
             }}
             rows={6}
             placeholder="Write a project update..."
             className="min-h-[140px] w-full resize-none bg-transparent px-4 py-3 text-[13px] leading-relaxed outline-none placeholder:text-muted-foreground/60"
           />
+          </div>
           <div className="flex items-center justify-end gap-2 border-t border-[#27282d] px-4 py-3">
             <button type="button" onClick={() => setOpen(false)} className="h-7 rounded-md px-2.5 text-[13px] text-muted-foreground hover:bg-white/[0.06] hover:text-foreground">
               Cancel

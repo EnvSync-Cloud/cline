@@ -12,6 +12,7 @@ import { Picker } from "@/components/linear/picker";
 import { ProjectActivity } from "./project-activity";
 import { ProjectIconPicker } from "./project-icon-picker";
 import { ProjectMilestones, type MilestoneStats } from "./project-milestones";
+import { MentionText } from "@/components/mentions/mention-text";
 import { ProjectUpdateButton } from "./project-update-dialog";
 import { useProjectRunner } from "./use-project-runner";
 
@@ -289,7 +290,9 @@ function Overview({
                 All updates
               </Link>
             </div>
-            <p className="mt-3 whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/90">{latest.bodyMd}</p>
+            <p className="mt-3 whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/90">
+              <MentionText text={latest.bodyMd} />
+            </p>
           </>
         ) : (
           <div className="mt-3 flex flex-col items-start gap-1">

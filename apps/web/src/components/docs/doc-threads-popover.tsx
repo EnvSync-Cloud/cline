@@ -1,6 +1,7 @@
 "use client";
 
-import { Button, EmojiText, Popover, PopoverContent, PopoverTrigger } from "@cline/ui";
+import { MentionText } from "@/components/mentions/mention-text";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@cline/ui";
 import { MessageSquare } from "lucide-react";
 import { useState } from "react";
 import { useDisplayName } from "@/components/providers/preferences-provider";
@@ -61,7 +62,7 @@ export function DocThreadsPopover({ threads, total, onJump }: { threads: Thread[
                       {thread.comments.length > 1 ? <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{thread.comments.length}</span> : null}
                     </span>
                     {thread.excerpt ? <span className="mt-0.5 block truncate border-l-2 border-amber-400/40 pl-1.5 text-[11px] text-muted-foreground">{thread.excerpt}</span> : null}
-                    <EmojiText text={first.body} className="mt-0.5 line-clamp-2 block text-[12px] leading-4 text-foreground/80" />
+                    <MentionText text={first.body} className="mt-0.5 line-clamp-2 block text-[12px] leading-4 text-foreground/80" />
                   </span>
                 </button>
               </li>

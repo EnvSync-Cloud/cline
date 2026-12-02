@@ -1,8 +1,9 @@
 "use client";
 
-import { EmojiText } from "@cline/ui";
 import { ArrowUp, Check, RotateCcw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { MentionText } from "@/components/mentions/mention-text";
+import { useMentionInput } from "@/components/mentions/use-mention-input";
 import { useDisplayName } from "@/components/providers/preferences-provider";
 import { MiniAvatar } from "./doc-avatar";
 import { relativeTime, type Thread } from "./doc-comment-threads";
@@ -26,6 +27,7 @@ export function InlineComposer({
   useEffect(() => {
     if (autoFocus) area.current?.focus({ preventScroll: true });
   }, [autoFocus]);
+  const mention = useMentionInput({ areaRef: area, value: body, setValue: setBody });
   const ready = body.trim().length > 0 && !busy;
   const send = () => {
     if (!ready) return;
@@ -35,9 +37,12 @@ export function InlineComposer({
       .finally(() => setBusy(false));
   };
   return (
+    <div className="relative">
+    {mention.picker}
     <div className="flex items-end gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.04] py-1.5 pl-2.5 pr-1.5 focus-within:border-white/[0.16]">
       <textarea
         ref={area}
+        {...mention.handlers}
         rows={1}
         value={body}
         placeholder={placeholder}
@@ -48,6 +53,7 @@ export function InlineComposer({
           event.target.style.height = `${Math.min(event.target.scrollHeight, 120)}px`;
         }}
         onKeyDown={(event) => {
+          if (mention.onKeyDown(event)) return;
           if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
             send();
@@ -67,6 +73,7 @@ export function InlineComposer({
       >
         <ArrowUp className="h-3 w-3" strokeWidth={2.5} />
       </button>
+    </div>
     </div>
   );
 }
@@ -134,7 +141,7 @@ export function ThreadCard({
                   </span>
                 ) : null}
               </div>
-              <EmojiText text={comment.body} className="mt-1 block whitespace-pre-wrap pl-7 text-[13px] leading-5 text-foreground/90" />
+              <MentionText text={comment.body} className="mt-1 block whitespace-pre-wrap pl-7 text-[13px] leading-5 text-foreground/90" />
             </li>
           );
         })}

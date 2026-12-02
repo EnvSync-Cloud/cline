@@ -1,5 +1,6 @@
 "use client";
 
+import { useMentionInput } from "@/components/mentions/use-mention-input";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Markdown } from "@/components/kanban/markdown";
 import { useMarkdownImageUpload } from "@/lib/use-markdown-image-upload";
@@ -15,6 +16,7 @@ export function IssueCommentComposer({ issueId, onPosted, onAttach }: { issueId:
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
+  const mention = useMentionInput({ areaRef, value: draft, setValue: setDraft });
   const imageUpload = useMarkdownImageUpload({ areaRef, setValue: setDraft, ownerType: "issue", ownerId: issueId });
 
   useEffect(() => {
@@ -48,15 +50,18 @@ export function IssueCommentComposer({ issueId, onPosted, onAttach }: { issueId:
   }
 
   return (
-    <section className="mt-3 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3.5 py-3">
+    <section className="relative mt-3 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3.5 py-3">
+      {tab === "write" ? mention.picker : null}
       {tab === "write" ? (
         <textarea
           ref={areaRef}
+          {...mention.handlers}
           value={draft}
           rows={1}
           onChange={(event) => setDraft(event.target.value)}
           {...imageUpload.handlers}
           onKeyDown={(event) => {
+            if (mention.onKeyDown(event)) return;
             if (matchSendKey(event, preferences.commentSendKey)) {
               event.preventDefault();
               void submit();

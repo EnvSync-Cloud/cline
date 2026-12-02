@@ -8,7 +8,8 @@ import { labels } from "../schema/issues.js";
 import { projectDailyStats, projectLabelLinks, projectMilestones, projectStatuses, projectTeams, projectTemplates, projectUpdates, projects } from "../schema/projects.js";
 import { teams } from "../schema/workspace.js";
 import type { ProjectItem } from "../view.js";
-import { notifyProjectAudience } from "./notifications.js";
+import { notifyMentions, notifyProjectAudience } from "./notifications.js";
+import { noteUsageSoon } from "./usage.js";
 
 export type ProjectMilestone = {
   id: string;
@@ -240,6 +241,7 @@ export async function createProject(input: {
   }
   const [loaded] = (await listProjects()).filter((row) => row.id === project.id);
   if (!loaded) throw new Error("Failed to load the project");
+  noteUsageSoon("projects_created", null);
   return loaded;
 }
 
@@ -465,6 +467,9 @@ export async function createProjectUpdate(input: { projectId: string; authorId?:
     body: row.bodyMd.slice(0, 240),
     eventId: `project-update:${row.id}`,
   }).catch(() => undefined);
+  if (input.authorId) {
+    await notifyMentions({ body: row.bodyMd, actorId: input.authorId, projectId: input.projectId, eventId: `project-update:${row.id}:mention` }).catch(() => undefined);
+  }
   await emitProjectEvent({ projectId: input.projectId, type: "project.update_created", actorId: input.authorId });
   if (!loaded || loaded.id !== row.id) {
     return { id: row.id, projectId: row.projectId, authorId: row.authorId, authorName: null, health: row.health, bodyMd: row.bodyMd, createdAt: row.createdAt.toISOString() };

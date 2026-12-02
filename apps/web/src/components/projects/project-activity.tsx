@@ -4,7 +4,9 @@ import { createProjectUpdateAction } from "@/lib/actions";
 import type { ProjectDetail, ProjectStatusRecord } from "@cline/db";
 import { cn } from "@cline/ui";
 import { CalendarDays, Pencil, Plus, Sparkles, Tag, UserRound, Users } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { MentionText } from "@/components/mentions/mention-text";
+import { useMentionInput } from "@/components/mentions/use-mention-input";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Initials, formatLinearDate, shortDate } from "@/components/linear/chrome";
 import { DiamondGlyph, HEALTH_LABEL, HealthGlyph, PRIORITY_LABEL, PriorityGlyph, ProjectGlyph, StatusRing } from "@/components/linear/glyphs";
 import { Picker } from "@/components/linear/picker";
@@ -76,7 +78,9 @@ export function ProjectActivity({
                     <span>·</span>
                     <span>{shortDate(item.at)}</span>
                   </div>
-                  <p className="mt-2 whitespace-pre-wrap leading-relaxed text-foreground/90">{item.update.bodyMd}</p>
+                  <p className="mt-2 whitespace-pre-wrap leading-relaxed text-foreground/90">
+                    <MentionText text={item.update.bodyMd} />
+                  </p>
                 </li>
               ) : (
                 <li key={item.id} className="flex min-h-8 items-center gap-2.5 py-1 text-muted-foreground">
@@ -153,6 +157,8 @@ function Composer({ project, activity, viewer }: { project: ProjectDetail; activ
   const { run, pending } = useProjectRunner();
   const [focused, setFocused] = useState(false);
   const [body, setBody] = useState("");
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+  const mention = useMentionInput({ areaRef, value: body, setValue: setBody });
   const [health, setHealth] = useState(project.health === "none" ? "on_track" : project.health);
   const since = project.updates[0]?.createdAt ?? null;
   const changed = useMemo(() => {
@@ -228,13 +234,19 @@ function Composer({ project, activity, viewer }: { project: ProjectDetail; activ
           onSelect={setHealth}
         />
       </div>
-      <textarea
-        value={body}
-        onChange={(event) => setBody(event.target.value)}
-        placeholder="Write a project update..."
-        rows={3}
-        className="mt-2 block w-full resize-none bg-transparent px-4 text-[14px] leading-relaxed outline-none [field-sizing:content] placeholder:text-muted-foreground/60"
-      />
+      <div className="relative">
+        {mention.picker}
+        <textarea
+          ref={areaRef}
+          {...mention.handlers}
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          onKeyDown={(event) => void mention.onKeyDown(event)}
+          placeholder="Write a project update..."
+          rows={3}
+          className="mt-2 block w-full resize-none bg-transparent px-4 text-[14px] leading-relaxed outline-none [field-sizing:content] placeholder:text-muted-foreground/60"
+        />
+      </div>
       <div className="mx-4 mt-2 rounded-lg border border-border/60 px-3 py-2.5 text-[12px]">
         {rows.map((row) => (
           <div key={row.label} className="flex h-6 items-center gap-2">

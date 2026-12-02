@@ -244,7 +244,8 @@ export async function snoozeNotification(id: string, userId: string, until: Date
 export function mentionHandles(body: string): string[] {
   const found = new Set<string>();
   for (const match of body.matchAll(/@([A-Za-z0-9._%+-]+(?:@[A-Za-z0-9.-]+\.[A-Za-z]{2,})?)/g)) {
-    if (match[1]) found.add(match[1].toLowerCase());
+    const handle = match[1]?.replace(/[._%+-]+$/, "");
+    if (handle) found.add(handle.toLowerCase());
   }
   return [...found];
 }
@@ -363,7 +364,7 @@ export async function notifyProjectAudience(input: {
   );
 }
 
-export async function notifyMentions(input: { body: string; actorId: string; issueId?: string | null; docId?: string | null; eventId?: string | null }): Promise<string[]> {
+export async function notifyMentions(input: { body: string; actorId: string; issueId?: string | null; docId?: string | null; projectId?: string | null; eventId?: string | null }): Promise<string[]> {
   const ids = await mentionUserIds(input.body, input.actorId);
   if (ids.length === 0) return [];
   if (input.issueId) {
@@ -383,9 +384,10 @@ export async function notifyMentions(input: { body: string; actorId: string; iss
       userId,
       type: "mention" as const,
       actorId: input.actorId,
+      projectId: input.projectId ?? null,
       eventId: input.eventId ?? null,
       isPriority: true,
-      payload: { title: "You were mentioned", body: input.body.slice(0, 240), docId: input.docId ?? null },
+      payload: { title: "You were mentioned", body: input.body.slice(0, 240), docId: input.docId ?? null, ...(input.projectId ? { url: `/projects/${input.projectId}` } : {}) },
     })),
   );
 }

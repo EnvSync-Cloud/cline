@@ -1,8 +1,9 @@
 import { getAccountSession } from "@/lib/auth";
+import { MentionMembersProvider } from "@/components/mentions/mention-provider";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 import { AppShell } from "@/components/shell/app-shell";
 import { devAuthEnabled } from "@cline/config";
-import { findUserById, getPreferences, getWorkspaceSettings, listCustomEmojis, listTeamTree, migrate, unreadCount } from "@cline/db";
+import { findUserById, getPreferences, getWorkspaceSettings, listCustomEmojis, listMembers, listTeamTree, migrate, unreadCount } from "@cline/db";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -15,6 +16,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
   let teams: Awaited<ReturnType<typeof listTeamTree>> = [];
   let preferences: Awaited<ReturnType<typeof getPreferences>> | null = null;
   let emojis: Awaited<ReturnType<typeof listCustomEmojis>> = [];
+  let mentionMembers: { id: string; name: string | null; email: string; avatarUrl: string | null }[] = [];
   let avatarUrl: string | null = null;
   let inboxUnread = 0;
   try {
@@ -26,6 +28,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
       teams = await listTeamTree({ id: session.user.id, role: session.user.role });
       preferences = await getPreferences(session.user.id);
       emojis = await listCustomEmojis();
+      mentionMembers = (await listMembers()).filter((member) => member.status === "active").map((member) => ({ id: member.id, name: member.name, email: member.email, avatarUrl: member.avatarUrl }));
       avatarUrl = account?.avatarUrl ?? null;
       inboxUnread = await unreadCount(session.user.id);
     }
@@ -47,6 +50,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
   return (
     <Suspense fallback={<div className="min-h-screen bg-background" />}>
       <PreferencesProvider initial={preferences ?? { userId: session.user.id, displayNameMode: "full", firstDayOfWeek: 1, defaultHomeView: "my_issues", convertEmoticons: true, commentSendKey: "cmd_enter", fontSize: "default", pointerCursors: false, underlineLinks: false, disableAnimated: false, theme: "dark", diagramStyle: "mermaid", uiState: {}, updatedAt: new Date(0).toISOString() }} emojis={emojis}>
+        <MentionMembersProvider members={mentionMembers}>
         <AppShell
           email={session.user.email}
           name={session.user.name}
@@ -60,6 +64,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
         >
           {children}
         </AppShell>
+        </MentionMembersProvider>
       </PreferencesProvider>
     </Suspense>
   );

@@ -3,13 +3,14 @@
 import { Diagram } from "@/components/markdown/diagram";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { convertEmoticons } from "@cline/helpers/emoticons";
-import { cn, EmojiText } from "@cline/ui";
+import { MentionText } from "@/components/mentions/mention-text";
+import { cn } from "@cline/ui";
 import { cloneElement, isValidElement, type ComponentProps, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 function withEmoji(children: ReactNode): ReactNode {
-  if (typeof children === "string") return <EmojiText text={children} />;
+  if (typeof children === "string") return <MentionText text={children} />;
   if (Array.isArray(children)) return children.map((child, index) => <span key={index}>{withEmoji(child)}</span>);
   if (isValidElement<{ children?: ReactNode }>(children) && children.props.children !== undefined) {
     return cloneElement(children, undefined, withEmoji(children.props.children));

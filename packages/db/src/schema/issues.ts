@@ -23,6 +23,7 @@ export const issues = pgTable("issues", {
   id: uuid("id").primaryKey().defaultRandom(),
   number: serial("number").notNull().unique(),
   title: text("title").notNull(),
+  description: text("description").notNull().default(""),
   descriptionDocId: uuid("description_doc_id").references(() => docs.id, { onDelete: "set null" }),
   state: workflowStateEnum("state").notNull().default("Backlog"),
   priority: text("priority").notNull().default("none"),
@@ -50,3 +51,12 @@ export const issueLabels = pgTable(
     pk: primaryKey({ columns: [table.issueId, table.labelId] }),
   }),
 );
+
+export const issueComments = pgTable("issue_comments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  issueId: uuid("issue_id").notNull().references(() => issues.id, { onDelete: "cascade" }),
+  authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});

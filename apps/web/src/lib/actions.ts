@@ -108,6 +108,7 @@ export async function updateIssueAction(input: {
   assigneeId?: string | null;
   points?: number | null;
   priority?: string | null;
+  description?: string;
   boardId?: string | null;
   teamId?: string | null;
   projectId?: string | null;

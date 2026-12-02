@@ -50,7 +50,8 @@ import {
   setIssueLabelsAction,
   updateIssueAction,
 } from "@/lib/actions";
-import { BlockSuiteWrapper } from "@/components/editor/blocksuite-wrapper";
+import { IssueComments } from "./issue-comments";
+import { IssueDescription } from "./issue-description";
 
 const STATE_ICON: Record<WorkflowState, { icon: LucideIcon; className: string }> = {
   Backlog: { icon: CircleDashed, className: "text-zinc-400" },
@@ -1061,13 +1062,8 @@ function IssueForm({
           />
         </div>
       </div>
-      <div className="min-h-64 overflow-hidden rounded-md border border-border">
-        {issue.descriptionDocId ? (
-          <BlockSuiteWrapper docId={issue.descriptionDocId} ownerType="issue" ownerId={issue.id} />
-        ) : (
-          <p className="p-3 text-xs text-muted-foreground">This issue has no description.</p>
-        )}
-      </div>
+      <IssueDescription issue={issue} onChange={onChange} />
+      <IssueComments issueId={issue.id} />
     </div>
   );
 }

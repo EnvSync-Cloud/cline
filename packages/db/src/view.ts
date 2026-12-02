@@ -19,6 +19,7 @@ export type BoardIssue = {
   assigneeName: string | null;
   assigneeEmail: string | null;
   priority: string;
+  description: string;
   descriptionDocId: string | null;
   boardId: string | null;
   teamId: string | null;
@@ -27,6 +28,17 @@ export type BoardIssue = {
   projectId: string | null;
   projectName: string | null;
   labels: BoardLabel[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type IssueCommentRecord = {
+  id: string;
+  issueId: string;
+  authorId: string | null;
+  authorName: string | null;
+  authorEmail: string | null;
+  body: string;
   createdAt: string;
   updatedAt: string;
 };

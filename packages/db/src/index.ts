@@ -8,6 +8,7 @@ export * from "./queries/docs.js";
 export * from "./queries/media.js";
 export * from "./queries/access.js";
 export * from "./queries/comments.js";
+export * from "./queries/issue-comments.js";
 export * from "./queries/search.js";
 export * from "./queries/publish.js";
 export * from "./migrate.js";

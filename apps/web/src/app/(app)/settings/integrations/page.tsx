@@ -1,7 +1,7 @@
 import { SettingsShell } from "@/components/settings/settings-kit";
 import { listIntegrations, listProjectWebhooks } from "@cline/db";
-import { analyticsStatus } from "@cline/integrations";
-import { BarChart3, CalendarDays, ChevronRight, Github, MessageCircle, Plug, Slack } from "lucide-react";
+import { analyticsStatus, otelStatus } from "@cline/integrations";
+import { Activity, BarChart3, CalendarDays, ChevronRight, Github, MessageCircle, Plug, Slack } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -40,7 +40,11 @@ function IntegrationRow({ href, label, description, icon, tint, status, connecte
 }
 
 export default async function IntegrationsPage() {
-  const [integrations, hooks] = await Promise.all([listIntegrations(), listProjectWebhooks()]);
+  const [integrations, hooks, otel] = await Promise.all([
+    listIntegrations(),
+    listProjectWebhooks(),
+    otelStatus().catch(() => ({ configured: false, baseUrl: "", hasAuth: false })),
+  ]);
   const posthog = analyticsStatus();
   const byProvider = new Map(integrations.map((item) => [item.provider, item]));
   return (
@@ -65,6 +69,15 @@ export default async function IntegrationsPage() {
             tint="#5e6ad2"
             status={posthog.queryConfigured ? "Connected" : "Not connected"}
             connected={posthog.queryConfigured}
+          />
+          <IntegrationRow
+            href="/settings/integrations/opentelemetry"
+            label="OpenTelemetry"
+            description="Query Jaeger, Tempo, or SigNoz traces from inside Cline"
+            icon={<Activity className="h-[18px] w-[18px]" />}
+            tint="#a5b4fc"
+            status={otel.configured ? "Connected" : "Not configured"}
+            connected={otel.configured}
           />
           {CARDS.map((card) => {
             const row = byProvider.get(card.provider);

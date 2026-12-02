@@ -1,7 +1,9 @@
+import { displayIssueKey } from "@cline/config";
 import type { ReleaseStatus } from "@cline/config/constants";
 import { RELEASE_STATUSES } from "@cline/config/constants";
-import { and, asc, eq, inArray } from "drizzle-orm";
-import { getDb } from "../client.js";
+import { RELEASE_ENVIRONMENTS, classifyDeployEnvironment, currentReleaseEnvironment, type ReleaseEnvironment } from "@cline/helpers";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { asRows, getDb } from "../client.js";
 import { issues } from "../schema/issues.js";
 import { releaseIssues, releases } from "../schema/releases.js";
 import { resolveWorkflow } from "./workflows.js";
@@ -194,4 +196,108 @@ export async function markReleaseReleased(releaseId: string, input: { releaseDat
   const loaded = await getRelease(releaseId);
   if (!loaded) throw new Error("Release not found.");
   return loaded;
+}
+
+export type ReleaseTreeEvent = {
+  id: string;
+  environment: ReleaseEnvironment;
+  status: string;
+  at: string;
+  trigger: string;
+  scriptName: string | null;
+  issueId: string | null;
+  issueKey: string | null;
+  issueTitle: string | null;
+};
+
+export type ReleaseTreeIssue = { id: string; key: string; title: string };
+
+export type ReleaseTree = {
+  releaseId: string;
+  name: string;
+  version: string;
+  status: string;
+  current: ReleaseEnvironment | null;
+  environments: { id: ReleaseEnvironment; label: string; events: ReleaseTreeEvent[] }[];
+  issues: ReleaseTreeIssue[];
+};
+
+const ENV_LABEL: Record<ReleaseEnvironment, string> = { dev: "Dev", staging: "Staging", prod: "Prod" };
+
+function payloadText(payload: unknown, key: string, child: string): string {
+  if (!payload || typeof payload !== "object") return "";
+  const parent = (payload as Record<string, unknown>)[key];
+  if (!parent || typeof parent !== "object") return "";
+  const value = (parent as Record<string, unknown>)[child];
+  return typeof value === "string" ? value : "";
+}
+
+/** Environments are derived from deploy run records. No extra schema. */
+export async function getReleaseTree(releaseId: string): Promise<ReleaseTree | null> {
+  const release = await getRelease(releaseId);
+  if (!release) return null;
+  const issueRows = asRows<{ id: string; number: number; title: string; team_number: number | null; team_key: string | null }>(await getDb().execute(sql`
+    SELECT i.id, i.number, i.title, i.team_number, t.key AS team_key
+    FROM issues i
+    LEFT JOIN teams t ON t.id = i.team_id
+    WHERE i.release_id = ${releaseId}::uuid
+       OR i.id IN (SELECT issue_id FROM release_issues WHERE release_id = ${releaseId}::uuid)
+    ORDER BY i.number
+  `));
+  const linked: ReleaseTreeIssue[] = issueRows.map((row) => ({
+    id: row.id,
+    key: displayIssueKey({ number: row.number, teamKey: row.team_key, teamNumber: row.team_number }),
+    title: row.title,
+  }));
+  const byId = new Map(linked.map((issue) => [issue.id, issue]));
+  const ids = linked.map((issue) => issue.id);
+  const issueFilter = ids.length > 0 ? sql`OR r.issue_id IN (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})` : sql``;
+  const runs = asRows<{
+    id: string;
+    status: string;
+    trigger: string;
+    stdout: string;
+    started_at: Date | string;
+    issue_id: string | null;
+    script_name: string | null;
+    payload: unknown;
+  }>(await getDb().execute(sql`
+    SELECT r.id, r.status, r.trigger, r.stdout, r.started_at, r.issue_id, s.name AS script_name, r.payload
+    FROM deploy_runs r
+    LEFT JOIN deploy_scripts s ON s.id = r.script_id
+    WHERE r.payload #>> '{release,id}' = ${releaseId}
+       OR r.payload #>> '{issue,releaseId}' = ${releaseId}
+       ${issueFilter}
+    ORDER BY r.started_at ASC
+    LIMIT 200
+  `));
+  const events: ReleaseTreeEvent[] = runs.map((run) => {
+    const issue = run.issue_id ? byId.get(run.issue_id) : undefined;
+    const at = run.started_at instanceof Date ? run.started_at.toISOString() : String(run.started_at);
+    return {
+      id: run.id,
+      environment: classifyDeployEnvironment({
+        stateName: payloadText(run.payload, "workflowState", "name"),
+        category: payloadText(run.payload, "workflowState", "category"),
+        scriptName: run.script_name,
+        stdout: run.stdout,
+      }),
+      status: run.status,
+      at,
+      trigger: run.trigger,
+      scriptName: run.script_name,
+      issueId: run.issue_id,
+      issueKey: issue?.key ?? null,
+      issueTitle: issue?.title ?? null,
+    };
+  });
+  return {
+    releaseId: release.id,
+    name: release.name,
+    version: release.version,
+    status: release.status,
+    current: currentReleaseEnvironment(events),
+    environments: RELEASE_ENVIRONMENTS.map((id) => ({ id, label: ENV_LABEL[id], events: events.filter((event) => event.environment === id) })),
+    issues: linked,
+  };
 }

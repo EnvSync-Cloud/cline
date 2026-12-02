@@ -94,6 +94,7 @@ const GROUPS: { label: string; icon: LucideIcon; admin?: boolean; items: NavItem
       ["/settings/integrations", "All integrations", Puzzle],
       ["/settings/integrations/mcp", "MCP", Plug, "claude cursor ai client mcp server"],
       ["/settings/integrations/github", "GitHub", Github],
+      ["/settings/integrations/opentelemetry", "OpenTelemetry", Activity],
       ["/settings/integrations/posthog", "PostHog", BarChart3, "analytics hogql"],
     ]
   },

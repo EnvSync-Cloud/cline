@@ -69,6 +69,7 @@ export { runDigestJob, registerDigestRunner } from "./jobs/digest.js";
 export { runRepoSyncJob, registerRepoSyncRunner } from "./jobs/repo-sync.js";
 export { runUsageJob } from "./jobs/usage.js";
 export * from "./queries/usage.js";
+export * from "./queries/otel.js";
 export * from "./queries/export.js";
 export * from "./queries/imports.js";
 export * from "./migrate.js";

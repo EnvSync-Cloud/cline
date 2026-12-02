@@ -1,7 +1,8 @@
 "use client";
 
 import { addReleaseIssuesAction, createReleaseAction, markReleaseReleasedAction, pushReleaseTagAction, removeReleaseIssueAction, updateReleaseAction } from "@/lib/actions";
-import type { ReleaseRecord } from "@cline/db";
+import type { ReleaseRecord, ReleaseTree } from "@cline/db";
+import { ReleaseTreeView } from "@/components/releases/release-tree";
 import { Button, Input, Textarea, toast } from "@cline/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,7 +10,7 @@ import { useState } from "react";
 
 const field = "h-8 rounded-md border border-border bg-card px-2 text-xs";
 
-export function ReleaseList({ releases }: { releases: ReleaseRecord[] }) {
+export function ReleaseList({ releases, trees = {} }: { releases: ReleaseRecord[]; trees?: Record<string, ReleaseTree | null> }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [version, setVersion] = useState("");
@@ -45,6 +46,7 @@ export function ReleaseList({ releases }: { releases: ReleaseRecord[] }) {
               {release.status}
               {release.tagName ? ` · ${release.tagName}` : ""} · {release.issueIds.length} issues
             </p>
+            {trees[release.id] ? <div className="mt-2"><ReleaseTreeView tree={trees[release.id] as ReleaseTree} compact /></div> : null}
           </li>
         ))}
       </ul>

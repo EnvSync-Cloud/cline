@@ -17,6 +17,7 @@ import { migration0015 } from "./sql/0015_security_connectors.js";
 import { migration0016 } from "./sql/0016_api_oauth_agents.js";
 import { migration0017 } from "./sql/0017_usage_export_import.js";
 import { migration0018 } from "./sql/0018_remove_sprints.js";
+import { migration0019 } from "./sql/0019_otel_query.js";
 
 const MIGRATIONS = [
   { id: "0001_init", sql: migration0001 },
@@ -37,6 +38,7 @@ const MIGRATIONS = [
   { id: "0016_api_oauth_agents", sql: migration0016 },
   { id: "0017_usage_export_import", sql: migration0017 },
   { id: "0018_remove_sprints", sql: migration0018 },
+  { id: "0019_otel_query", sql: migration0019 },
 ];
 
 let skippedSearch = false;

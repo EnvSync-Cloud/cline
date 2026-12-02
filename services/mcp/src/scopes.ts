@@ -52,6 +52,20 @@ export const ADMIN_TOOLS = new Set([
   "list_webhook_deliveries",
   "list_oauth_authorizations",
   "revoke_oauth_authorization",
+  "get_usage",
+  "list_usage_limits",
+  "set_usage_limit",
+  "start_workspace_export",
+  "get_workspace_export",
+  "list_workspace_exports",
+  "preview_import",
+  "run_import",
+  "list_import_jobs",
+  "get_import_job",
+  "get_otel_config",
+  "set_otel_config",
+  "list_otel_services",
+  "list_otel_traces",
 ]);
 
 function neededScope(name: string): "read" | "write" | "admin" | "connectors" | "media" {

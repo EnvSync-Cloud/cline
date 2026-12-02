@@ -3,12 +3,14 @@ import { migration0001 } from "./sql/0001_init.js";
 import { migration0002 } from "./sql/0002_search.js";
 import { migration0003 } from "./sql/0003_workspace.js";
 import { migration0004 } from "./sql/0004_icons.js";
+import { migration0005 } from "./sql/0005_priority.js";
 
 const MIGRATIONS = [
   { id: "0001_init", sql: migration0001 },
   { id: "0002_search", sql: migration0002 },
   { id: "0003_workspace", sql: migration0003 },
   { id: "0004_icons", sql: migration0004 },
+  { id: "0005_priority", sql: migration0005 },
 ];
 
 let skippedSearch = false;

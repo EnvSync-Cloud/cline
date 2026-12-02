@@ -59,6 +59,8 @@ function toIssue(
     points: number | null;
     assigneeId: string | null;
     assigneeName: string | null;
+    assigneeEmail: string | null;
+    priority: string;
     descriptionDocId: string | null;
     boardId: string | null;
     teamId: string | null;
@@ -82,6 +84,8 @@ function toIssue(
     points: row.points,
     assigneeId: row.assigneeId,
     assigneeName: row.assigneeName,
+    assigneeEmail: row.assigneeEmail,
+    priority: row.priority || "none",
     descriptionDocId: row.descriptionDocId,
     boardId: row.boardId,
     teamId: row.teamId,
@@ -115,6 +119,8 @@ async function selectIssues(db: QueryExecutor, filter: IssueFilter = {}) {
       points: issues.points,
       assigneeId: issues.assigneeId,
       assigneeName: users.name,
+      assigneeEmail: users.email,
+      priority: issues.priority,
       descriptionDocId: issues.descriptionDocId,
       boardId: issues.boardId,
       teamId: issues.teamId,
@@ -225,6 +231,7 @@ export async function createIssue(input: {
   cycleId?: string | null;
   assigneeId?: string | null;
   points?: number | null;
+  priority?: string | null;
   labelIds?: string[];
   createdBy?: string | null;
   source?: string | null;
@@ -260,6 +267,7 @@ export async function createIssue(input: {
         cycleId: input.cycleId ?? null,
         assigneeId: input.assigneeId ?? null,
         points: input.points ?? null,
+        priority: input.priority || "none",
         createdBy: input.createdBy ?? null,
         source: input.source ?? null,
         externalKey: input.externalKey ?? null,
@@ -286,6 +294,7 @@ export async function updateIssue(input: {
   cycleId?: string | null;
   assigneeId?: string | null;
   points?: number | null;
+  priority?: string | null;
   rank?: string;
   boardId?: string | null;
   teamId?: string | null;
@@ -298,6 +307,7 @@ export async function updateIssue(input: {
   if (input.cycleId !== undefined) patch.cycleId = input.cycleId;
   if (input.assigneeId !== undefined) patch.assigneeId = input.assigneeId;
   if (input.points !== undefined) patch.points = input.points;
+  if (input.priority !== undefined) patch.priority = input.priority || "none";
   if (input.rank !== undefined) patch.rank = input.rank;
   if (input.boardId !== undefined) patch.boardId = input.boardId;
   if (input.teamId !== undefined) patch.teamId = input.teamId;

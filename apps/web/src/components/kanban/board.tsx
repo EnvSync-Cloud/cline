@@ -3,8 +3,38 @@
 import { WORKFLOW_STATES, issueKey, type WorkflowState } from "@cline/config/constants";
 import { generateKeyBetween } from "@cline/helpers/fractional-index";
 import { BOARD_SHORTCUTS, registerShortcut } from "@cline/helpers/keyboard";
-import { Button, CommandPalette, Drawer, Kanban, KanbanBoard as DiceBoard, KanbanColumn, KanbanItem, KanbanOverlay, type CommandItem } from "@cline/ui";
+import {
+  Avatar,
+  AvatarFallback,
+  Badge,
+  Button,
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem as CommandRow,
+  CommandList,
+  CommandPalette,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Drawer,
+  Kanban,
+  KanbanBoard as DiceBoard,
+  KanbanColumn,
+  KanbanItem,
+  KanbanOverlay,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  cn,
+  type PaletteCommand,
+} from "@cline/ui";
 import type { BoardData, BoardIssue, BoardItem, BoardLabel, ProjectItem, TeamItem } from "@cline/db";
+import { ArrowRight, ChevronDown, Circle, CircleCheck, CircleDashed, CircleDot, Minus, Plus, SignalHigh, SignalLow, SignalMedium, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -20,12 +50,27 @@ import {
 } from "@/lib/actions";
 import { BlockSuiteWrapper } from "@/components/editor/blocksuite-wrapper";
 
-const STATE_DOT: Record<WorkflowState, string> = {
-  Backlog: "bg-zinc-500",
-  Todo: "bg-blue-400",
-  "In Progress": "bg-amber-400",
-  Done: "bg-emerald-400",
+const STATE_ICON: Record<WorkflowState, { icon: LucideIcon; className: string }> = {
+  Backlog: { icon: CircleDashed, className: "text-zinc-400" },
+  Todo: { icon: Circle, className: "text-blue-400" },
+  "In Progress": { icon: CircleDot, className: "text-amber-400" },
+  Done: { icon: CircleCheck, className: "text-emerald-400" },
 };
+
+const PRIORITY_ICON: Record<string, { icon: LucideIcon; className: string }> = {
+  urgent: { icon: TriangleAlert, className: "text-orange-400" },
+  high: { icon: SignalHigh, className: "text-red-400" },
+  medium: { icon: SignalMedium, className: "text-amber-300" },
+  low: { icon: SignalLow, className: "text-blue-300" },
+  none: { icon: Minus, className: "text-muted-foreground" },
+};
+
+function personInitials(name: string | null, email: string | null): string {
+  const source = (name || email || "").trim();
+  if (!source) return "–";
+  const parts = source.split(/[\s@._-]+/).filter(Boolean);
+  return (`${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}` || source.slice(0, 1)).toUpperCase();
+}
 
 function groupIssues(issues: BoardIssue[]): Record<WorkflowState, BoardIssue[]> {
   const columns = {
@@ -62,6 +107,8 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   const [labelFilter, setLabelFilter] = useState("all");
   const [error, setError] = useState<string | null>(null);
   const [published, setPublished] = useState<string | null>(null);
+  const [boardDialog, setBoardDialog] = useState(false);
+  const [viewDialog, setViewDialog] = useState(false);
   const dragged = useRef(false);
   const issuesRef = useRef(issues);
   issuesRef.current = issues;
@@ -207,7 +254,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
     };
   });
 
-  const commands: CommandItem[] = [
+  const commands: PaletteCommand[] = [
     { id: "new", label: "New issue", shortcut: "C", group: "Issues", onSelect: () => void createIn("Backlog") },
     { id: "docs", label: "Go to docs", group: "Navigate", onSelect: () => router.push("/docs") },
     ...WORKFLOW_STATES.map((state) => ({
@@ -233,61 +280,28 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   return (
     <section className="flex min-h-screen flex-col">
       <header className="flex h-12 items-center justify-between gap-3 border-b border-border px-4">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h1 className="text-sm font-medium">{initial.focus.title}</h1>
-          <select
-            aria-label="Board"
+          <FilterPill
+            label="Board"
             value={initial.focus.boardId ?? ""}
-            onChange={(event) => {
-              const value = event.target.value;
-              if (value === "__new") {
-                const name = window.prompt("Board name");
-                if (!name) return;
-                void createBoardAction({ name, teamId: initial.focus.teamId }).then((board) => {
-                  router.push(`/?board=${board.id}`);
-                  router.refresh();
-                });
-                return;
-              }
-              router.push(value ? `/?board=${value}` : "/");
-            }}
-            className="h-7 rounded-md border border-border bg-card px-2 text-xs text-muted-foreground"
-          >
-            <option value="">All boards</option>
-            {initial.boards.map((board) => (
-              <option key={board.id} value={board.id}>
-                {board.name}
-              </option>
-            ))}
-            <option value="__new">New board…</option>
-          </select>
-          <select
-            aria-label="Filter by cycle"
+            options={[{ value: "", label: "All boards" }, ...initial.boards.map((board) => ({ value: board.id, label: board.name }))]}
+            onSelect={(value) => router.push(value ? `/?board=${value}` : "/")}
+            onCreate={() => setBoardDialog(true)}
+            createLabel="New board"
+          />
+          <FilterPill
+            label="Cycle"
             value={cycleFilter}
-            onChange={(event) => setCycleFilter(event.target.value)}
-            className="h-7 rounded-md border border-border bg-card px-2 text-xs text-muted-foreground"
-          >
-            <option value="all">All cycles</option>
-            <option value="none">No cycle</option>
-            {cycles.map((cycle) => (
-              <option key={cycle.id} value={cycle.id}>
-                {cycle.name}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Filter by label"
+            options={[{ value: "all", label: "All cycles" }, { value: "none", label: "No cycle" }, ...cycles.map((cycle) => ({ value: cycle.id, label: cycle.name }))]}
+            onSelect={setCycleFilter}
+          />
+          <FilterPill
+            label="Label"
             value={labelFilter}
-            onChange={(event) => setLabelFilter(event.target.value)}
-            className="h-7 rounded-md border border-border bg-card px-2 text-xs text-muted-foreground"
-          >
-            <option value="all">All labels</option>
-            {labels.map((label) => (
-              <option key={label.id} value={label.id}>
-                {label.name}
-              </option>
-            ))}
-          </select>
+            options={[{ value: "all", label: "All labels" }, ...labels.map((label) => ({ value: label.id, label: label.name, color: label.color }))]}
+            onSelect={setLabelFilter}
+          />
         </div>
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="sm" onClick={() => setPaletteOpen(true)}>
@@ -303,24 +317,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
           >
             Publish
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              const name = window.prompt("View name");
-              if (!name) return;
-              void createViewAction({
-                name,
-                boardId: initial.focus.boardId,
-                teamId: initial.focus.teamId,
-                projectId: initial.focus.projectId,
-                assigneeId: initial.focus.assigneeId,
-              }).then((view) => {
-                router.push(`/?view=${view.id}`);
-                router.refresh();
-              });
-            }}
-          >
+          <Button size="sm" variant="outline" onClick={() => setViewDialog(true)}>
             Save view
           </Button>
           <Button size="sm" onClick={() => void createIn("Backlog")}>
@@ -354,57 +351,96 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
           }}
         >
           <DiceBoard className="grid h-full auto-rows-fr grid-cols-4 items-start gap-3">
-            {WORKFLOW_STATES.map((state) => (
-              <KanbanColumn key={state} value={state} className="min-h-[70vh] bg-card/70">
-                <div className="mb-1 flex items-center justify-between px-1">
-                  <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                    <span className={`h-2 w-2 rounded-full ${STATE_DOT[state]}`} />
-                    {state}
+            {WORKFLOW_STATES.map((state) => {
+              const status = STATE_ICON[state];
+              const StatusIcon = status.icon;
+              return (
+                <KanbanColumn key={state} value={state} className="min-h-[70vh] border-border/70 bg-muted/30 dark:bg-sidebar">
+                  <div className="mb-1 flex items-center justify-between px-0.5">
+                    <div className="flex items-center gap-1.5 text-xs font-medium">
+                      <StatusIcon className={cn("h-3.5 w-3.5", status.className)} />
+                      <span>{state}</span>
+                      <Badge variant="outline">{columns[state].length}</Badge>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Add ${state} issue`}
+                      onClick={() => void createIn(state)}
+                      className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
                   </div>
-                  <span className="text-[11px] text-muted-foreground">{columns[state].length}</span>
-                </div>
-                <div className="flex flex-col gap-2">
-                  {columns[state].map((issue) => (
-                    <KanbanItem key={issue.id} value={issue.id} asHandle>
-                      <article
-                        onClick={() => {
-                          if (dragged.current) return;
-                          setSelectedId(issue.id);
-                          setOpen(true);
-                        }}
-                        className={`cursor-pointer rounded-md border bg-background px-3 py-2 shadow-sm ${selectedId === issue.id ? "border-primary/70" : "border-border"}`}
-                      >
-                        <div className="mb-1 font-mono text-[10px] text-muted-foreground">{displayKey(issue)}</div>
-                        <h2 className="text-sm leading-snug">{issue.title}</h2>
-                        <div className="mt-2 flex flex-wrap items-center gap-1">
-                          {issue.projectName ? (
-                            <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] text-secondary-foreground">{issue.projectName}</span>
-                          ) : null}
-                          {issue.labels.map((label) => (
-                            <span key={label.id} className="rounded-full px-1.5 py-0.5 text-[10px]" style={{ background: `${label.color}22`, color: label.color }}>
-                              {label.name}
-                            </span>
-                          ))}
-                          {issue.points !== null ? <span className="text-[10px] text-muted-foreground">{issue.points} pts</span> : null}
-                          {issue.cycleName ? <span className="text-[10px] text-muted-foreground">{issue.cycleName}</span> : null}
-                        </div>
-                      </article>
-                    </KanbanItem>
-                  ))}
-                </div>
-              </KanbanColumn>
-            ))}
+                  <div className="flex flex-col gap-2">
+                    {columns[state].map((issue) => (
+                      <KanbanItem key={issue.id} value={issue.id} asHandle>
+                        <IssueCard
+                          issue={issue}
+                          selected={selectedId === issue.id}
+                          onOpen={() => {
+                            if (dragged.current) return;
+                            setSelectedId(issue.id);
+                            setOpen(true);
+                          }}
+                          onAdvance={() => {
+                            const index = WORKFLOW_STATES.indexOf(issue.state);
+                            const next = WORKFLOW_STATES[(index + 1) % WORKFLOW_STATES.length] ?? "Todo";
+                            void setState(issue.id, next);
+                          }}
+                        />
+                      </KanbanItem>
+                    ))}
+                  </div>
+                </KanbanColumn>
+              );
+            })}
           </DiceBoard>
           <KanbanOverlay>
             {({ value }) => {
               const issue = issues.find((item) => item.id === value);
               if (!issue) return null;
-              return <div className="rounded-md border border-border bg-background px-3 py-2 text-sm shadow-lg">{issue.title}</div>;
+              return (
+                <div className="w-[260px]">
+                  <IssueCard issue={issue} selected={selectedId === issue.id} />
+                </div>
+              );
             }}
           </KanbanOverlay>
         </Kanban>
       </div>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} commands={commands} />
+      <TextDialog
+        open={boardDialog}
+        onOpenChange={setBoardDialog}
+        title="New board"
+        description="Boards group a team's issues. Ordering stays on the existing fractional ranks."
+        label="Board name"
+        confirm="Create board"
+        onConfirm={async (name) => {
+          const board = await createBoardAction({ name, teamId: initial.focus.teamId });
+          router.push(`/?board=${board.id}`);
+          router.refresh();
+        }}
+      />
+      <TextDialog
+        open={viewDialog}
+        onOpenChange={setViewDialog}
+        title="Save view"
+        description="Saves the current board, team, project, and assignee focus."
+        label="View name"
+        confirm="Save"
+        onConfirm={async (name) => {
+          const view = await createViewAction({
+            name,
+            boardId: initial.focus.boardId,
+            teamId: initial.focus.teamId,
+            projectId: initial.focus.projectId,
+            assigneeId: initial.focus.assigneeId,
+          });
+          router.push(`/?view=${view.id}`);
+          router.refresh();
+        }}
+      />
       <Drawer open={open} onOpenChange={setOpen} title={selected ? displayKey(selected) : "Issue"} description={selected?.title}>
         {selected ? (
           <IssueForm
@@ -430,6 +466,208 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
         ) : null}
       </Drawer>
     </section>
+  );
+}
+
+function IssueCard({
+  issue,
+  selected,
+  onOpen,
+  onAdvance,
+}: {
+  issue: BoardIssue;
+  selected: boolean;
+  onOpen?: () => void;
+  onAdvance?: () => void;
+}) {
+  const priority = PRIORITY_ICON[issue.priority] ?? PRIORITY_ICON.none!;
+  const PriorityIcon = priority.icon;
+  return (
+    <article
+      data-issue-id={issue.id}
+      onClick={onOpen}
+      className={cn(
+        "rounded-md border bg-background px-2.5 py-2 shadow-sm",
+        onOpen && "group cursor-pointer",
+        selected ? "border-primary/60 bg-accent shadow-[inset_2px_0_0_0_hsl(var(--primary))] ring-1 ring-primary/45" : "border-border hover:bg-accent/40",
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-[10px] tracking-tight text-muted-foreground">{displayKey(issue)}</span>
+        {onAdvance ? (
+          <button
+            type="button"
+            aria-label="Advance status"
+            className="invisible rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground group-hover:visible"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              onAdvance();
+            }}
+          >
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
+      </div>
+      <h2 className="mt-0.5 line-clamp-2 text-[13px] font-medium leading-snug">{issue.title}</h2>
+      <div className="mt-2 flex items-center gap-1.5">
+        <PriorityIcon className={cn("h-3.5 w-3.5 shrink-0", priority.className)} aria-label={`Priority ${issue.priority}`} />
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+          {issue.labels.slice(0, 3).map((label) => (
+            <span key={label.id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-1.5 py-0.5 text-[10px] text-secondary-foreground">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: label.color }} />
+              <span className="truncate">{label.name}</span>
+            </span>
+          ))}
+          {issue.cycleName ? <Badge variant="outline">{issue.cycleName}</Badge> : null}
+        </div>
+        <Avatar className="h-5 w-5" title={issue.assigneeName || issue.assigneeEmail || "Unassigned"}>
+          <AvatarFallback>{personInitials(issue.assigneeName, issue.assigneeEmail)}</AvatarFallback>
+        </Avatar>
+      </div>
+    </article>
+  );
+}
+
+function FilterPill({
+  label,
+  value,
+  options,
+  onSelect,
+  onCreate,
+  createLabel,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string; color?: string }[];
+  onSelect: (value: string) => void;
+  onCreate?: () => void;
+  createLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = options.find((option) => option.value === value);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
+          <span className="text-muted-foreground">{label}</span>
+          <span className="max-w-32 truncate text-foreground">{current?.label ?? "Any"}</span>
+          <ChevronDown className="h-3 w-3" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-56 p-0">
+        <Command>
+          <CommandInput placeholder={`Filter ${label.toLowerCase()}`} />
+          <CommandList>
+            <CommandEmpty>No matches</CommandEmpty>
+            <CommandGroup>
+              {options.map((option) => (
+                <CommandRow
+                  key={option.value || "all"}
+                  value={option.label}
+                  onSelect={() => {
+                    onSelect(option.value);
+                    setOpen(false);
+                  }}
+                >
+                  {option.color ? <span className="h-2 w-2 rounded-full" style={{ background: option.color }} /> : null}
+                  <span className="truncate">{option.label}</span>
+                  {option.value === value ? <span className="ml-auto text-[10px] text-muted-foreground">Current</span> : null}
+                </CommandRow>
+              ))}
+            </CommandGroup>
+          </CommandList>
+          {onCreate ? (
+            <button
+              type="button"
+              className="flex w-full items-center gap-2 border-t border-border px-3 py-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+              onClick={() => {
+                setOpen(false);
+                onCreate();
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {createLabel}
+            </button>
+          ) : null}
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function TextDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  label,
+  confirm,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description: string;
+  label: string;
+  confirm: string;
+  onConfirm: (value: string) => Promise<void>;
+}) {
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setValue("");
+    setError(null);
+  }, [open]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const name = value.trim();
+            if (!name) return;
+            setPending(true);
+            setError(null);
+            void onConfirm(name)
+              .then(() => onOpenChange(false))
+              .catch((cause: unknown) => {
+                setError(cause instanceof Error ? cause.message : "Could not save");
+              })
+              .finally(() => setPending(false));
+          }}
+        >
+          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+            {label}
+            <input
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              required
+              autoFocus
+              className="h-8 rounded-md border border-border bg-card px-2 text-sm text-foreground outline-none focus:ring-1 focus:ring-ring"
+            />
+          </label>
+          {error ? <p className="text-xs text-red-300">{error}</p> : null}
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {confirm}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

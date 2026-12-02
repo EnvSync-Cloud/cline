@@ -92,6 +92,7 @@ export async function updateIssueAction(input: {
   cycleId?: string | null;
   assigneeId?: string | null;
   points?: number | null;
+  priority?: string | null;
   boardId?: string | null;
   teamId?: string | null;
   projectId?: string | null;

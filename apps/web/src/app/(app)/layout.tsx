@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/shell/app-shell";
 import { getSession } from "@/lib/auth";
+import { Suspense } from "react";
 
 export const dynamic = "force-dynamic";
 
@@ -29,8 +30,19 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
     redirect("/login");
   }
   return (
-    <AppShell email={session.user.email} userId={session.user.id} teams={workspace?.teams ?? []} boards={workspace?.boards ?? []} views={workspace?.views ?? []}>
-      {children}
-    </AppShell>
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+      <AppShell
+        email={session.user.email}
+        name={session.user.name}
+        userId={session.user.id}
+        teams={workspace?.teams ?? []}
+        boards={workspace?.boards ?? []}
+        views={workspace?.views ?? []}
+        projects={workspace?.projects ?? []}
+        teamCounts={workspace?.teamCounts ?? {}}
+      >
+        {children}
+      </AppShell>
+    </Suspense>
   );
 }

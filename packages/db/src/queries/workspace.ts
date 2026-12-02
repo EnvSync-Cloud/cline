@@ -81,9 +81,27 @@ export async function listViews(): Promise<ViewItem[]> {
   }));
 }
 
+export async function listTeamIssueCounts(): Promise<Record<string, number>> {
+  const rows = await getDb()
+    .select({ teamId: issues.teamId, total: count() })
+    .from(issues)
+    .groupBy(issues.teamId);
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    if (row.teamId) counts[row.teamId] = Number(row.total);
+  }
+  return counts;
+}
+
 export async function listWorkspace(teamId?: string | null) {
-  const [teamRows, boardRows, projectRows, viewRows] = await Promise.all([listTeams(), listBoards(), listProjects(teamId), listViews()]);
-  return { teams: teamRows, boards: boardRows, projects: projectRows, views: viewRows };
+  const [teamRows, boardRows, projectRows, viewRows, teamCounts] = await Promise.all([
+    listTeams(),
+    listBoards(),
+    listProjects(teamId),
+    listViews(),
+    listTeamIssueCounts(),
+  ]);
+  return { teams: teamRows, boards: boardRows, projects: projectRows, views: viewRows, teamCounts };
 }
 
 export async function createTeam(input: { name: string; key: string; color?: string }): Promise<TeamItem> {

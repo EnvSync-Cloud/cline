@@ -17,6 +17,8 @@ export type BoardIssue = {
   points: number | null;
   assigneeId: string | null;
   assigneeName: string | null;
+  assigneeEmail: string | null;
+  priority: string;
   descriptionDocId: string | null;
   boardId: string | null;
   teamId: string | null;

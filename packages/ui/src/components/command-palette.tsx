@@ -3,7 +3,7 @@
 import { Command } from "cmdk";
 import { cn } from "../cn";
 
-export type CommandItem = {
+export type PaletteCommand = {
   id: string;
   label: string;
   group?: string;
@@ -14,12 +14,12 @@ export type CommandItem = {
 type CommandPaletteProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  commands: CommandItem[];
+  commands: PaletteCommand[];
   placeholder?: string;
 };
 
 export function CommandPalette({ open, onOpenChange, commands, placeholder = "Type a command or search…" }: CommandPaletteProps) {
-  const groups = new Map<string, CommandItem[]>();
+  const groups = new Map<string, PaletteCommand[]>();
   for (const command of commands) {
     const group = command.group ?? "Commands";
     const list = groups.get(group) ?? [];

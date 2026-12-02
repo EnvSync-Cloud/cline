@@ -4,6 +4,12 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  * {
+    border-color: hsl(var(--border));
+  }
+}
+
 html,
 body {
   margin: 0;
@@ -13,12 +19,8 @@ body {
 }
 
 body {
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    Segoe UI,
-    sans-serif;
+  font-family: var(--font-sans), Inter, ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.011em;
 }
 
 [data-sheet][data-state="open"] {

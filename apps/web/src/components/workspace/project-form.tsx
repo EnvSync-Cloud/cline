@@ -1,7 +1,7 @@
 "use client";
 
 import type { MemberItem, TeamItem } from "@cline/db";
-import { Button } from "@cline/ui";
+import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@cline/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createProjectAction } from "@/lib/actions";
@@ -11,8 +11,8 @@ export function ProjectForm({ teams, members }: { teams: TeamItem[]; members: Me
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [summary, setSummary] = useState("");
-  const [teamId, setTeamId] = useState(teams[0]?.id ?? "");
-  const [leadId, setLeadId] = useState("");
+  const [teamId, setTeamId] = useState(teams[0]?.id ?? "none");
+  const [leadId, setLeadId] = useState("none");
   const [pending, setPending] = useState(false);
 
   if (!open) {
@@ -29,7 +29,12 @@ export function ProjectForm({ teams, members }: { teams: TeamItem[]; members: Me
       onSubmit={(event) => {
         event.preventDefault();
         setPending(true);
-        void createProjectAction({ name, summary, teamId: teamId || null, leadId: leadId || null })
+        void createProjectAction({
+          name,
+          summary,
+          teamId: teamId === "none" ? null : teamId,
+          leadId: leadId === "none" ? null : leadId,
+        })
           .then(() => {
             setName("");
             setSummary("");
@@ -41,22 +46,32 @@ export function ProjectForm({ teams, members }: { teams: TeamItem[]; members: Me
     >
       <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Project name" className="h-8 rounded-md border border-border bg-card px-2 text-xs" required />
       <input value={summary} onChange={(event) => setSummary(event.target.value)} placeholder="Summary" className="h-8 rounded-md border border-border bg-card px-2 text-xs" />
-      <select value={teamId} onChange={(event) => setTeamId(event.target.value)} className="h-8 rounded-md border border-border bg-card px-2 text-xs">
-        <option value="">No team</option>
-        {teams.map((team) => (
-          <option key={team.id} value={team.id}>
-            {team.name}
-          </option>
-        ))}
-      </select>
-      <select value={leadId} onChange={(event) => setLeadId(event.target.value)} className="h-8 rounded-md border border-border bg-card px-2 text-xs">
-        <option value="">No lead</option>
-        {members.map((member) => (
-          <option key={member.id} value={member.id}>
-            {member.name || member.email}
-          </option>
-        ))}
-      </select>
+      <Select value={teamId} onValueChange={setTeamId}>
+        <SelectTrigger className="w-36" aria-label="Team">
+          <SelectValue placeholder="Team" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="none">No team</SelectItem>
+          {teams.map((team) => (
+            <SelectItem key={team.id} value={team.id}>
+              {team.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select value={leadId} onValueChange={setLeadId}>
+        <SelectTrigger className="w-40" aria-label="Lead">
+          <SelectValue placeholder="Lead" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="none">No lead</SelectItem>
+          {members.map((member) => (
+            <SelectItem key={member.id} value={member.id}>
+              {member.name || member.email}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <Button size="sm" type="submit" disabled={pending}>
         Create
       </Button>

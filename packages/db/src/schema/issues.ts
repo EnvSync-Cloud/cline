@@ -25,6 +25,7 @@ export const issues = pgTable("issues", {
   title: text("title").notNull(),
   descriptionDocId: uuid("description_doc_id").references(() => docs.id, { onDelete: "set null" }),
   state: workflowStateEnum("state").notNull().default("Backlog"),
+  priority: text("priority").notNull().default("none"),
   rank: text("rank").notNull(),
   cycleId: uuid("cycle_id").references(() => cycles.id, { onDelete: "set null" }),
   assigneeId: uuid("assignee_id").references(() => users.id, { onDelete: "set null" }),

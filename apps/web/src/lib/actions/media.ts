@@ -3,12 +3,19 @@
 import { MEDIA_OWNER_TYPES } from "@cline/config";
 import { getMediaUsage, listMedia, markMediaDeleted, orphanedMediaIds } from "@cline/db";
 import { deleteStoredObject } from "@cline/integrations";
+import { thumbnailObjectKey } from "@/lib/media-thumbnails";
 import { z } from "zod";
 import { actor, audit } from "../action-context";
 
 async function removeObject(objectKey: string) {
   try {
-    return await deleteStoredObject(objectKey);
+    const stored = await deleteStoredObject(objectKey);
+    try {
+      await deleteStoredObject(thumbnailObjectKey(objectKey));
+    } catch {
+      // Best-effort thumbnail cleanup; the original delete already succeeded.
+    }
+    return stored;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not delete the file from storage";
     throw new Error(message);

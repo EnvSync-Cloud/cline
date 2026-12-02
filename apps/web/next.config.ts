@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
     "@cline/cache",
     "@cline/config",
     "@cline/integrations",
+    "sharp",
   ],
   webpack: (config, { isServer, nextRuntime }) => {
     if (isServer && nextRuntime !== "edge") {

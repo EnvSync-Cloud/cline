@@ -1,4 +1,5 @@
 import { getSession } from "@/lib/auth";
+import { storeMediaThumbnail } from "@/lib/media-thumbnails";
 import { findMediaById } from "@cline/db";
 import { validateWorkspaceImage } from "@cline/helpers";
 import { BLOB_KEY_PREFIX, uploadStoredObject } from "@cline/integrations";
@@ -68,6 +69,13 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
       contentType: media.contentType,
       body,
     });
+    if (media.contentType.startsWith("image/")) {
+      try {
+        await storeMediaThumbnail(media.objectKey, body);
+      } catch {
+        // Thumbnail generation must never fail the original upload.
+      }
+    }
     return new NextResponse(null, { status: 200 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not store the upload";

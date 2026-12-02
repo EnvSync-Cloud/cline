@@ -1,9 +1,11 @@
 "use client";
 
 import { deleteMediaAction, deleteOrphanedMediaAction, listMediaAction } from "@/lib/actions";
+import { usePreferences } from "@/components/providers/preferences-provider";
+import { SettingsPage, SettingsSwitch, settingsButtonClass, settingsDangerButtonClass, settingsInputClass } from "@/components/settings/settings-card";
 import { MEDIA_OWNER_TYPES } from "@cline/config";
-import { useEffect, useState } from "react";
-import { SettingsPage, settingsButtonClass, settingsDangerButtonClass, settingsInputClass } from "@/components/settings/settings-card";
+import { FileText } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
 type MediaRow = Awaited<ReturnType<typeof listMediaAction>>[number];
 
@@ -14,13 +16,86 @@ function sizeLabel(bytes: number | null) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function isImageMime(mime: string) {
+  return mime.toLowerCase().startsWith("image/");
+}
+
+function isAnimatedMime(mime: string) {
+  return /^(image\/gif|image\/apng|image\/webp)$/i.test(mime);
+}
+
+function FileGlyph() {
+  return <FileText className="h-4 w-4 text-muted-foreground" aria-hidden />;
+}
+
+function ThumbFrame({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-secondary/40">
+      {children}
+    </span>
+  );
+}
+
+function MediaThumb({
+  id,
+  mime,
+  src,
+  fallbackSrc,
+  className,
+}: {
+  id: string;
+  mime: string;
+  src: string;
+  fallbackSrc?: string;
+  className?: string;
+}) {
+  const [current, setCurrent] = useState(src);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setCurrent(src);
+    setFailed(false);
+  }, [src, id]);
+
+  if (!isImageMime(mime) || failed) {
+    return (
+      <ThumbFrame>
+        <FileGlyph />
+      </ThumbFrame>
+    );
+  }
+
+  return (
+    <ThumbFrame>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={current}
+        alt=""
+        loading="lazy"
+        data-media-thumb={id}
+        className={className ?? "h-full w-full object-cover"}
+        onError={() => {
+          if (fallbackSrc && current !== fallbackSrc) {
+            setCurrent(fallbackSrc);
+            return;
+          }
+          setFailed(true);
+        }}
+      />
+    </ThumbFrame>
+  );
+}
+
 export function MediaManager({ admin }: { admin: boolean }) {
+  const { preferences } = usePreferences();
   const [rows, setRows] = useState<MediaRow[]>([]);
   const [mime, setMime] = useState("");
   const [ownerType, setOwnerType] = useState("");
   const [orphaned, setOrphaned] = useState(false);
+  const [showThumbnails, setShowThumbnails] = useState(true);
   const [selected, setSelected] = useState<MediaRow | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const disableAnimated = preferences.disableAnimated;
 
   async function reload() {
     const next = await listMediaAction({
@@ -50,6 +125,12 @@ export function MediaManager({ admin }: { admin: boolean }) {
       setError(cause instanceof Error ? cause.message : "Could not delete the file");
     }
   }
+
+  const previewSrc = selected
+    ? disableAnimated && isAnimatedMime(selected.mime)
+      ? `/api/media/${selected.id}?thumb=1`
+      : `/api/media/${selected.id}`
+    : "";
 
   return (
     <SettingsPage title="Media" description="Files stored for issues, documents, and the workspace. Deleting a linked file removes the object and later views say the file was removed.">
@@ -85,6 +166,10 @@ export function MediaManager({ admin }: { admin: boolean }) {
             Delete orphaned
           </button>
         ) : null}
+        <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[12px] text-muted-foreground">
+          Show thumbnails
+          <SettingsSwitch checked={showThumbnails} onCheckedChange={setShowThumbnails} label="Show thumbnails" />
+        </label>
       </div>
       <div className="overflow-hidden rounded-lg border border-white/[0.07]">
         <table className="w-full text-left text-[13px]">
@@ -100,7 +185,19 @@ export function MediaManager({ admin }: { admin: boolean }) {
           <tbody>
             {rows.map((row) => (
               <tr key={row.id} className="cursor-pointer border-t border-white/[0.06] hover:bg-white/[0.03]" onClick={() => setSelected(row)}>
-                <td className="max-w-[220px] truncate px-3 py-2">{row.name}</td>
+                <td className="max-w-[260px] px-3 py-2">
+                  <div className="flex items-center gap-2.5">
+                    {showThumbnails ? (
+                      <MediaThumb
+                        id={row.id}
+                        mime={row.mime}
+                        src={`/api/media/${row.id}?thumb=1`}
+                        fallbackSrc={`/api/media/${row.id}`}
+                      />
+                    ) : null}
+                    <span className="truncate">{row.name}</span>
+                  </div>
+                </td>
                 <td className="px-3 py-2 text-muted-foreground">{sizeLabel(row.sizeBytes)}</td>
                 <td className="px-3 py-2 text-muted-foreground">{row.mime || row.ownerType}</td>
                 <td className="px-3 py-2 text-muted-foreground">{row.uploaderName || "—"}</td>
@@ -123,9 +220,14 @@ export function MediaManager({ admin }: { admin: boolean }) {
           <p className="mt-1 text-[12px] text-muted-foreground">
             {selected.mime} · {sizeLabel(selected.sizeBytes)} · {new Date(selected.createdAt).toLocaleString()}
           </p>
-          {selected.mime.startsWith("image/") && !selected.deletedAt ? (
+          {isImageMime(selected.mime) && !selected.deletedAt ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={`/api/media/${selected.id}`} alt="" className="mt-3 max-h-40 rounded-md" />
+            <img
+              src={previewSrc}
+              alt=""
+              data-media-preview={selected.id}
+              className="mt-3 max-h-40 rounded-md border border-border bg-secondary/40 object-contain"
+            />
           ) : null}
           <ul className="mt-3 flex flex-wrap gap-1.5">
             {selected.links.map((link) => (

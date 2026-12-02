@@ -15,6 +15,9 @@ export * from "./r2.js";
 export * from "./oidc.js";
 export * from "./fanout.js";
 export { installPhase5 } from "./phase5.js";
+export { attemptWebhookDelivery, dispatchAgentEvent, installPhase7, runWebhookJob } from "./webhooks.js";
 import { installPhase5 } from "./phase5.js";
+import { installPhase7 } from "./webhooks.js";
 
 installPhase5();
+installPhase7();

@@ -39,6 +39,16 @@ export const ADMIN_TOOLS = new Set([
   "update_public_roadmap",
   "set_security_policy",
   "revoke_all_sessions",
+  "create_oauth_app",
+  "update_oauth_app",
+  "rotate_oauth_secret",
+  "rotate_webhook_secret",
+  "set_oauth_app_enabled",
+  "list_oauth_apps",
+  "get_oauth_app",
+  "list_webhook_deliveries",
+  "list_oauth_authorizations",
+  "revoke_oauth_authorization",
 ]);
 
 function neededScope(name: string): "read" | "write" | "admin" | "connectors" | "media" {
@@ -55,6 +65,21 @@ export function assertToolScope(name: string) {
   try {
     actor = currentActor();
   } catch {
+    return;
+  }
+  if (actor.isAgent) {
+    if (ADMIN_TOOLS.has(name) || name === "delegate_issue" || name === "undelegate_issue" || name === "update_issue" || name === "create_issue") {
+      throw new Error("This agent cannot call that tool.");
+    }
+    const readLike = /^(list_|get_|unread_|search_|count_|preview_)/.test(name);
+    if (!readLike && name !== "post_agent_comment" && name !== "set_agent_issue_state") {
+      throw new Error("This agent cannot call that tool.");
+    }
+    const granted = new Set(actor.scopes ?? []);
+    const canRead = granted.has("read") || granted.has("write") || granted.has("comments:create");
+    if (readLike && !canRead) throw new Error("This agent cannot call that tool.");
+    if (name === "post_agent_comment" && !granted.has("comments:create") && !granted.has("write")) throw new Error("This agent cannot call that tool.");
+    if (name === "set_agent_issue_state" && !granted.has("write")) throw new Error("This agent cannot call that tool.");
     return;
   }
   const scopes = actor.scopes;

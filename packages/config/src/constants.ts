@@ -332,6 +332,29 @@ export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 export const API_KEY_SCOPES = ["read", "write", "admin", "connectors", "media"] as const;
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
 
+/** OAuth app registration scopes. `app:*` are app capabilities, not access-token grants. */
+export const OAUTH_SCOPES = ["read", "write", "issues:create", "comments:create", "admin", "app:assignable", "app:mentionable"] as const;
+export type OAuthScope = (typeof OAUTH_SCOPES)[number];
+
+export const OAUTH_TOKEN_SCOPES = ["read", "write", "issues:create", "comments:create", "admin"] as const;
+export type OAuthTokenScope = (typeof OAUTH_TOKEN_SCOPES)[number];
+
+export const OAUTH_APP_CAPABILITIES = ["app:assignable", "app:mentionable"] as const;
+
+/** Ceiling for tokens issued to an `is_agent` app. `write` means non-terminal state changes only. */
+export const AGENT_TOKEN_SCOPES = ["read", "comments:create", "write"] as const;
+
+export const AGENT_COMMENT_KINDS = ["comment", "thought", "question", "response"] as const;
+export type AgentCommentKind = (typeof AGENT_COMMENT_KINDS)[number];
+
+export const API_VERSION = "v1";
+export const API_RATE_LIMIT = 120;
+export const API_RATE_WINDOW_SECONDS = 60;
+export const OAUTH_CODE_TTL_SECONDS = 60;
+export const OAUTH_ACCESS_TTL_SECONDS = 60 * 60;
+export const OAUTH_REFRESH_TTL_SECONDS = 60 * 60 * 24 * 30;
+export const WEBHOOK_RETRY_LIMIT = 5;
+
 export const MCP_TRANSPORTS = ["streamable_http", "sse"] as const;
 export type McpTransport = (typeof MCP_TRANSPORTS)[number];
 

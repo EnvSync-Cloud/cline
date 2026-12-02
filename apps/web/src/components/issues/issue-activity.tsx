@@ -107,11 +107,15 @@ export function IssueActivity({ items, viewerName }: { items: IssueFeedItem[]; v
         {items.map((item) => {
           const name = nameOf({ name: item.actorName, email: item.actorEmail });
           if (item.comment) {
+            const agentName = item.comment.authorAppName;
+            const display = agentName || name;
             return (
               <li key={item.id} className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-3.5 py-3">
                 <div className="flex items-center gap-2 text-[13px]">
-                  <UserDot name={name} className="h-5 w-5 text-[9px]" />
-                  <span className="font-medium">{name}</span>
+                  <UserDot name={display} className="h-5 w-5 text-[9px]" />
+                  <span className="font-medium">{display}</span>
+                  {agentName ? <span className="rounded-full bg-[#5e6ad2]/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[#a5b4fc]">Agent</span> : null}
+                  {item.comment.kind !== "comment" ? <span className="text-[10px] uppercase text-muted-foreground">{item.comment.kind}</span> : null}
                   <time className="text-muted-foreground" dateTime={item.createdAt} title={new Date(item.createdAt).toLocaleString()}>
                     {relative(item.createdAt)}
                   </time>

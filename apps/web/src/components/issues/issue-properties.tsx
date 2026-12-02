@@ -1,7 +1,7 @@
 "use client";
 
 import { usePreferences } from "@/components/providers/preferences-provider";
-import { loadIssueDeliveryAction, runDeployAction, setIssueLabelsAction, setIssueMilestoneAction, setIssueProjectsAction, setIssueReleaseAction, setIssueSprintAction, setRoadmapVisibilityAction, transitionIssueAction, updateIssueAction } from "@/lib/actions";
+import { listAssignableAgentsAction, loadIssueDeliveryAction, runDeployAction, setIssueDelegateAction, setIssueLabelsAction, setIssueMilestoneAction, setIssueProjectsAction, setIssueReleaseAction, setIssueSprintAction, setRoadmapVisibilityAction, transitionIssueAction, updateIssueAction } from "@/lib/actions";
 import { WORKFLOW_STATES, type WorkflowState } from "@cline/config/constants";
 import type { BoardIssue, BoardLabel, CycleItem, IssueProjectLink, IssueRelationRecord, IssueResourceRecord, IssueTimeEntryRecord, MemberItem, ProjectItem, TeamItem } from "@cline/db";
 import type { EstimateScale } from "@cline/config/constants";
@@ -106,6 +106,7 @@ export function IssueProperties({
   const [error, setError] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const [delivery, setDelivery] = useState<Awaited<ReturnType<typeof loadIssueDeliveryAction>>>(null);
+  const [agents, setAgents] = useState<{ id: string; name: string }[]>([]);
   const [releaseFor, setReleaseFor] = useState<string | null>(null);
   const [releaseDate, setReleaseDate] = useState(issue.releaseDate?.slice(0, 10) ?? "");
   useEffect(() => {
@@ -119,6 +120,17 @@ export function IssueProperties({
       cancelled = true;
     };
   }, [issue.id, issue.workflowStateId, issue.projectId, issue.teamId, issue.sprintId, issue.releaseId]);
+  useEffect(() => {
+    let cancelled = false;
+    void listAssignableAgentsAction()
+      .then((rows) => {
+        if (!cancelled) setAgents(rows);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const nameOf = (member: { name: string | null; email: string } | undefined) => member?.name || member?.email || "No assignee";
   const statusName = issue.workflowStateName || issue.state;
   const primaryLink = projectLinks.find((link) => link.isPrimary) ?? projectLinks[0];
@@ -221,12 +233,18 @@ export function IssueProperties({
     },
     {
       key: "delegate",
-      filled: false,
+      filled: Boolean(issue.delegateAppId),
       node: (
-        <div title="Agents arrive in Phase 7" className={cn(ROW, "cursor-default text-muted-foreground hover:bg-transparent")}>
-          <Bot className="h-3.5 w-3.5" />
-          Delegate
-        </div>
+        <Menu
+          label="Delegate"
+          icon={<Bot className="h-3.5 w-3.5 text-muted-foreground" />}
+          value={issue.delegateAppName ?? "Delegate"}
+          muted={!issue.delegateAppId}
+          placeholder="Delegate to an agent..."
+          options={[none("No agent", <Bot className="h-3.5 w-3.5" />), ...agents.map((agent) => ({ id: agent.id, label: agent.name, icon: <Bot className="h-3.5 w-3.5" /> }))]}
+          selected={[issue.delegateAppId ?? NONE]}
+          onSelect={(id) => void setIssueDelegateAction(issue.id, id === NONE ? null : id).then((saved) => { onIssue(saved); onRefresh(); }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Could not delegate the issue"))}
+        />
       ),
     },
   ];

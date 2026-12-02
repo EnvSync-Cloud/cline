@@ -8,9 +8,13 @@ export type McpActor = {
   email: string;
   role: "admin" | "member";
   status: string;
-  /** Null means unrestricted (session, workspace key, stdio). A personal API key carries its scopes. */
+  /** Null means unrestricted (session, workspace key, stdio). A personal API key or OAuth token carries its scopes. */
   scopes: string[] | null;
   apiKeyId?: string;
+  appId?: string | null;
+  authorizationId?: string | null;
+  actorType?: "user" | "app";
+  isAgent?: boolean;
 };
 
 const storage = new AsyncLocalStorage<McpActor>();
@@ -36,6 +40,7 @@ export function requireUser(): McpActor {
 
 export function requireAdmin(): McpActor {
   const actor = currentActor();
+  if (actor.isAgent) throw new Error("Agents cannot perform admin actions.");
   if (actor.role !== "admin") throw new Error("Only an admin can do that.");
   return actor;
 }

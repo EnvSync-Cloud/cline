@@ -17,6 +17,7 @@ export async function recordIssueActivity(
   input: {
     issueId: string;
     actorId?: string | null;
+    actorAppId?: string | null;
     type: ActivityType;
     fromValue?: unknown;
     toValue?: unknown;
@@ -25,6 +26,7 @@ export async function recordIssueActivity(
   await db.insert(issueActivity).values({
     issueId: input.issueId,
     actorId: input.actorId ?? null,
+    actorAppId: input.actorAppId ?? null,
     type: input.type,
     fromValue: pack(input.fromValue),
     toValue: pack(input.toValue),
@@ -44,6 +46,7 @@ export type IssueActivityRecord = {
   id: string;
   issueId: string;
   actorId: string | null;
+  actorAppId: string | null;
   actorName: string | null;
   actorEmail: string | null;
   type: ActivityType;
@@ -58,6 +61,7 @@ export async function listIssueActivity(issueId: string): Promise<IssueActivityR
       id: issueActivity.id,
       issueId: issueActivity.issueId,
       actorId: issueActivity.actorId,
+      actorAppId: issueActivity.actorAppId,
       actorName: users.name,
       actorEmail: users.email,
       type: issueActivity.type,

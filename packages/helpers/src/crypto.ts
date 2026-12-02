@@ -39,6 +39,18 @@ export function generateApiKey(): { token: string; prefix: string; hash: string 
   return { token, prefix, hash: hashToken(token) };
 }
 
+const PKCE_VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
+
+/** S256 challenge, base64url without padding. */
+export function pkceS256(verifier: string): string {
+  return createHash("sha256").update(verifier).digest("base64url");
+}
+
+export function verifyPkceS256(verifier: string, challenge: string): boolean {
+  if (!PKCE_VERIFIER.test(verifier) || !challenge) return false;
+  return constantTimeEqual(pkceS256(verifier), challenge);
+}
+
 /** Compare two strings without leaking length. Hashes both sides first. */
 export function constantTimeEqual(left: string, right: string): boolean {
   const a = createHash("sha256").update(left).digest();

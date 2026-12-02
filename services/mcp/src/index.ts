@@ -4,6 +4,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { displayIssueKey, getEnv, WORKFLOW_STATES, type WorkflowState } from "@cline/config";
 import {
+  authenticateOAuthAccessToken,
   authenticatePersonalApiKey,
   createIssue,
   createPage,
@@ -24,6 +25,7 @@ import { registerIssueTools } from "./issue-tools.js";
 import { registerPhase4Tools } from "./phase4-tools.js";
 import { registerPhase5Tools } from "./phase5-tools.js";
 import { registerPhase6Tools } from "./phase6-tools.js";
+import { registerPhase7Tools } from "./phase7-tools.js";
 import { registerPreferenceTools } from "./preferences-tools.js";
 import { assertToolScope } from "./scopes.js";
 
@@ -263,6 +265,7 @@ function createMcpServer() {
   registerPhase5Tools(server);
   registerPreferenceTools(server);
   registerPhase6Tools(server);
+  registerPhase7Tools(server);
   return server;
 }
 
@@ -291,6 +294,25 @@ async function authorize(request: IncomingMessage): Promise<Gate> {
     return {
       ok: true,
       pat: { id: found.user.id, email: found.user.email, role: found.user.role, status: found.user.status, scopes: found.scopes, apiKeyId: found.keyId },
+    };
+  }
+  if (bearer.startsWith("cln_oat_")) {
+    const found = await authenticateOAuthAccessToken(bearer);
+    if (!found || !ipAllowed) return { ok: false };
+    if (found.user.role !== "admin" && found.user.role !== "member") return { ok: false };
+    return {
+      ok: true,
+      pat: {
+        id: found.user.id,
+        email: found.user.email,
+        role: found.user.role,
+        status: found.user.status,
+        scopes: found.scopes,
+        appId: found.appId,
+        authorizationId: found.authorizationId,
+        actorType: found.actor,
+        isAgent: found.isAgent,
+      },
     };
   }
   if (!apiKey && allow.length === 0) return { ok: false };

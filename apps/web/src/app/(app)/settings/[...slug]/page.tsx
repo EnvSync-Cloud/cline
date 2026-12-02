@@ -7,8 +7,6 @@ export const dynamic = "force-dynamic";
 const PHASES: Record<string, [string, number]> = {
   integrations: ["Integrations", 5],
   "integrations/github": ["GitHub", 5],
-  "administration/api": ["API", 7],
-  "administration/applications": ["Applications", 7],
   "administration/usage": ["Usage & limits", 8],
   "administration/import-export": ["Import & export", 8],
 };

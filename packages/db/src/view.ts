@@ -43,6 +43,10 @@ export type BoardIssue = {
   releaseName: string | null;
   releaseDate: string | null;
   publicOnRoadmap: boolean;
+  delegateAppId: string | null;
+  delegateAppName: string | null;
+  delegatedBy: string | null;
+  delegatedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -53,6 +57,9 @@ export type IssueCommentRecord = {
   authorId: string | null;
   authorName: string | null;
   authorEmail: string | null;
+  authorAppId: string | null;
+  authorAppName: string | null;
+  kind: string;
   body: string;
   createdAt: string;
   updatedAt: string;

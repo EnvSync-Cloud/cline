@@ -191,3 +191,17 @@ export {
   testConnectorAction,
 } from "./connectors";
 export { deleteMediaAction, deleteOrphanedMediaAction, listMediaAction } from "./media";
+export {
+  approveOAuthAction,
+  createOAuthAppAction,
+  denyOAuthAction,
+  listMyAuthorizationsAction,
+  listOAuthAppsAction,
+  listWebhookDeliveriesAction,
+  revokeMyAuthorizationAction,
+  rotateOAuthClientSecretAction,
+  rotateWebhookSecretAction,
+  setOAuthAppEnabledAction,
+  updateOAuthAppAction,
+} from "./oauth";
+export { listAssignableAgentsAction, setIssueDelegateAction } from "./agents";

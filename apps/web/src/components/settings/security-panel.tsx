@@ -15,6 +15,7 @@ import { cn, toast } from "@cline/ui";
 import { Copy, Fingerprint, KeyRound, Laptop, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import { AuthorizedApps } from "./authorized-apps";
 import { SettingsPage, settingsButtonClass, settingsInputClass, settingsPrimaryButtonClass } from "./settings-card";
 import { PropertyPill, RowMenu, SettingsList, relativeDate, settingsGhostButtonClass } from "./settings-kit";
 
@@ -260,7 +261,7 @@ export function SecurityPanel() {
       </Section>
 
       <Section title="Authorized applications" description="Third-party apps you have granted access to your account.">
-        <Empty text="No authorized applications" />
+        <AuthorizedApps />
       </Section>
     </SettingsPage>
   );

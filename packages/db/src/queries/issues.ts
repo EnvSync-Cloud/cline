@@ -1,10 +1,11 @@
 import type { WorkflowState } from "@cline/config";
 import { categoryToLegacyState, displayIssueKey, ISSUE_KEY_PREFIX, LEGACY_STATE_TO_CATEGORY, parseIssueKey, WORKFLOW_STATES } from "@cline/config/constants";
 import { assertEstimate, canTransition, generateKeyBetween, normalizeViewFilter, pickStateForLegacy, pointsForEstimate, wouldParentCycle } from "@cline/helpers";
-import { and, asc, desc, eq, exists, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { getDb, type Database } from "../client.js";
-import { emitIssueMutation, type IssueMutationOrigin } from "../hooks.js";
+import { emitIssueMutation, emitMentionScan, type IssueMutationOrigin } from "../hooks.js";
 import { cycles, issueLabels, issueProjects, issues, labels, users } from "../schema/index.js";
+import { oauthApps } from "../schema/oauth.js";
 import { docs } from "../schema/docs.js";
 import { releases } from "../schema/releases.js";
 import { sprints } from "../schema/sprints.js";
@@ -58,6 +59,8 @@ export type IssueFilter = {
   cycleId?: string | null;
   sprintId?: string | null;
   includeTrashed?: boolean;
+  delegated?: boolean;
+  delegateAppId?: string | null;
   extraSql?: SQL;
 };
 
@@ -104,6 +107,10 @@ function toIssue(
     releaseName: string | null;
     releaseDate: string | null;
     publicOnRoadmap: boolean;
+    delegateAppId: string | null;
+    delegateAppName: string | null;
+    delegatedBy: string | null;
+    delegatedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
   },
@@ -146,6 +153,10 @@ function toIssue(
     releaseName: row.releaseName,
     releaseDate: row.releaseDate,
     publicOnRoadmap: row.publicOnRoadmap,
+    delegateAppId: row.delegateAppId,
+    delegateAppName: row.delegateAppName,
+    delegatedBy: row.delegatedBy,
+    delegatedAt: row.delegatedAt ? row.delegatedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -162,6 +173,8 @@ async function selectIssues(db: QueryExecutor, filter: IssueFilter = {}) {
   if (filter.cycleId) conditions.push(eq(issues.cycleId, filter.cycleId));
   if (filter.sprintId) conditions.push(eq(issues.sprintId, filter.sprintId));
   if (!filter.includeTrashed && !filter.id) conditions.push(isNull(issues.trashedAt));
+  if (filter.delegated) conditions.push(isNotNull(issues.delegateAppId));
+  if (filter.delegateAppId) conditions.push(eq(issues.delegateAppId, filter.delegateAppId));
   if (filter.extraSql) conditions.push(filter.extraSql);
   if (filter.projectId) {
     conditions.push(
@@ -213,10 +226,15 @@ async function selectIssues(db: QueryExecutor, filter: IssueFilter = {}) {
       releaseName: releases.name,
       releaseDate: issues.releaseDate,
       publicOnRoadmap: issues.publicOnRoadmap,
+      delegateAppId: issues.delegateAppId,
+      delegateAppName: oauthApps.name,
+      delegatedBy: issues.delegatedBy,
+      delegatedAt: issues.delegatedAt,
       createdAt: issues.createdAt,
       updatedAt: issues.updatedAt,
     })
     .from(issues)
+    .leftJoin(oauthApps, eq(issues.delegateAppId, oauthApps.id))
     .leftJoin(cycles, eq(issues.cycleId, cycles.id))
     .leftJoin(users, eq(issues.assigneeId, users.id))
     .leftJoin(teams, eq(issues.teamId, teams.id))
@@ -472,6 +490,9 @@ export async function createIssue(input: {
     return issue.id;
   });
   await notifyIssue(issueId);
+  if (input.description?.includes("@")) {
+    await emitMentionScan({ issueId, body: input.description, actorId: input.actorId ?? input.createdBy ?? null, source: "description" });
+  }
   const created = await getIssueById(issueId);
   if (!created) throw new Error("Failed to load the new issue");
   return created;
@@ -608,8 +629,15 @@ export async function updateIssue(input: {
       await notifyIssueAudience({ issueId: loaded.id, actorId: input.actorId, type: "team_update", title: `Updated · ${loaded.title}` }).catch(() => undefined);
     }
   }
+  if (loaded && input.description !== undefined && events.some((event) => event.type === "description")) {
+    await emitMentionScan({ issueId: loaded.id, body: input.description, actorId: input.actorId ?? null, source: "description" });
+  }
   if (loaded) await emitIssueMutation(loaded.id, "user");
   return loaded;
+}
+
+export async function listIssues(filter: IssueFilter = {}): Promise<BoardIssue[]> {
+  return selectIssues(getDb(), filter);
 }
 
 export async function moveIssue(input: {

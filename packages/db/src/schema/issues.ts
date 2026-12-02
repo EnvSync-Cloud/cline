@@ -48,6 +48,9 @@ export const issues = pgTable("issues", {
   releaseId: uuid("release_id"),
   sprintId: uuid("sprint_id"),
   publicOnRoadmap: boolean("public_on_roadmap").notNull().default(false),
+  delegateAppId: uuid("delegate_app_id"),
+  delegatedBy: uuid("delegated_by").references(() => users.id, { onDelete: "set null" }),
+  delegatedAt: timestamp("delegated_at", { withTimezone: true, mode: "date" }),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 });
@@ -67,6 +70,8 @@ export const issueComments = pgTable("issue_comments", {
   id: uuid("id").primaryKey().defaultRandom(),
   issueId: uuid("issue_id").notNull().references(() => issues.id, { onDelete: "cascade" }),
   authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+  authorAppId: uuid("author_app_id"),
+  kind: text("kind").notNull().default("comment"),
   body: text("body").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),

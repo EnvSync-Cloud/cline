@@ -27,6 +27,32 @@ function baseCookie(maxAge: number) {
   };
 }
 
+const RETURN_COOKIE = "cline_return_to";
+
+function safeReturnPath(value: string | undefined | null): string | null {
+  if (!value) return null;
+  let decoded = value;
+  if (!decoded.startsWith("/")) {
+    try {
+      decoded = decodeURIComponent(value);
+    } catch {
+      return null;
+    }
+  }
+  const pathOnly = decoded.split("?")[0] ?? "";
+  if (!pathOnly.startsWith("/oauth/") || pathOnly.startsWith("//") || pathOnly.includes("://") || decoded.includes("\\") || decoded.length > 1800) return null;
+  return decoded;
+}
+
+function cookieValue(header: string, name: string): string | null {
+  for (const part of header.split(";")) {
+    const trimmed = part.trim();
+    if (!trimmed.startsWith(`${name}=`)) continue;
+    return trimmed.slice(name.length + 1);
+  }
+  return null;
+}
+
 function publicOrigin(request: Request): string {
   const requestUrl = new URL(request.url);
   const forwarded = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "";
@@ -77,13 +103,14 @@ async function devLogin(request: Request) {
   const issued = await issueSession(user.id, request.headers);
   const origin = publicOrigin(request);
   const referer = request.headers.get("referer");
-  let nextPath = "/";
-  if (referer) {
+  let nextPath = safeReturnPath(cookieValue(request.headers.get("cookie") ?? "", RETURN_COOKIE)) ?? "/";
+  if (nextPath === "/" && referer) {
     const target = new URL(referer);
     if (target.origin === origin && !target.pathname.startsWith("/api/auth")) nextPath = `${target.pathname}${target.search}`;
   }
   const response = NextResponse.redirect(new URL(nextPath, origin));
   response.cookies.set(SESSION_COOKIE, issued.token, baseCookie(issued.maxAge));
+  response.cookies.delete(RETURN_COOKIE);
   return response;
 }
 
@@ -143,12 +170,14 @@ async function finishLogin(request: Request) {
     }
     const issued = await issueSession(user.id, request.headers);
     await recordAudit({ actorId: user.id, action: "auth.login", entityType: "user", entityId: user.id, metadata: { email: user.email } });
-    const response = redirectTo(request, "/");
+    const nextPath = safeReturnPath(jar.get(RETURN_COOKIE)?.value) ?? "/";
+    const response = redirectTo(request, nextPath);
     response.cookies.set(SESSION_COOKIE, issued.token, baseCookie(issued.maxAge));
     response.cookies.delete(OIDC_STATE_COOKIE);
     response.cookies.delete(OIDC_VERIFIER_COOKIE);
     response.cookies.delete(INVITE_COOKIE);
     response.cookies.delete(INVITE_LINK_COOKIE);
+    response.cookies.delete(RETURN_COOKIE);
     return response;
   } catch (error) {
     console.error("[auth] callback failed", error instanceof Error ? error.message : error);

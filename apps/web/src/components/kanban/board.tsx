@@ -33,18 +33,20 @@ import {
   cn,
   type PaletteCommand,
 } from "@cline/ui";
-import type { BoardData, BoardIssue, BoardItem, BoardLabel, ProjectItem, TeamItem } from "@cline/db";
-import { ArrowRight, ChevronDown, Circle, CircleCheck, CircleDashed, CircleDot, Minus, Plus, SignalHigh, SignalLow, SignalMedium, TriangleAlert, type LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import type { BoardData, BoardIssue, BoardItem, BoardLabel, ProjectItem, SearchHit, TeamItem } from "@cline/db";
+import { ArrowRight, ChevronDown, Circle, CircleCheck, CircleDashed, CircleDot, FileText, FolderKanban, Hash, Minus, Plus, Repeat, Search, SignalHigh, SignalLow, SignalMedium, SquareKanban, Tag, TriangleAlert, UserRound, Users, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   createBoardAction,
   createCycleAction,
   createIssueAction,
   createLabelAction,
   createViewAction,
+  getIssueAction,
   moveIssueAction,
   publishBoardAction,
+  searchWorkspaceAction,
   setIssueLabelsAction,
   updateIssueAction,
 } from "@/lib/actions";
@@ -86,10 +88,6 @@ function groupIssues(issues: BoardIssue[]): Record<WorkflowState, BoardIssue[]> 
   return columns;
 }
 
-function flatten(columns: Record<WorkflowState, BoardIssue[]>): BoardIssue[] {
-  return WORKFLOW_STATES.flatMap((state) => columns[state]);
-}
-
 function displayKey(issue: BoardIssue): string {
   return issue.teamKey ? `${issue.teamKey}-${issue.number}` : issueKey(issue.number);
 }
@@ -109,6 +107,11 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   const [published, setPublished] = useState<string | null>(null);
   const [boardDialog, setBoardDialog] = useState(false);
   const [viewDialog, setViewDialog] = useState(false);
+  const [spotlightId, setSpotlightId] = useState<string | null>(null);
+  const [paletteQuery, setPaletteQuery] = useState("");
+  const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
+  const [searching, setSearching] = useState(false);
+  const issueParam = useSearchParams().get("issue");
   const dragged = useRef(false);
   const issuesRef = useRef(issues);
   issuesRef.current = issues;
@@ -129,16 +132,25 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   const visible = useMemo(
     () =>
       issues.filter((issue) => {
+        if (issue.id === spotlightId) return true;
         if (cycleFilter === "none" && issue.cycleId) return false;
         if (cycleFilter !== "all" && cycleFilter !== "none" && issue.cycleId !== cycleFilter) return false;
         if (labelFilter !== "all" && !issue.labels.some((label) => label.id === labelFilter)) return false;
         return true;
       }),
-    [issues, cycleFilter, labelFilter],
+    [issues, cycleFilter, labelFilter, spotlightId],
   );
   const columns = useMemo(() => groupIssues(visible), [visible]);
-  const ordered = useMemo(() => flatten(columns), [columns]);
   const selected = issues.find((issue) => issue.id === selectedId) ?? null;
+
+  function revealIssue(id: string) {
+    setSpotlightId(id);
+    setSelectedId(id);
+    setOpen(true);
+    window.requestAnimationFrame(() => {
+      document.querySelector(`[data-issue-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
+    });
+  }
 
   async function persistMove(id: string, state: WorkflowState, beforeId: string | null, afterId: string | null, optimistic: BoardIssue[], previous: BoardIssue[]) {
     setIssues(optimistic);
@@ -205,33 +217,119 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   }
 
   useEffect(() => {
+    if (!issueParam) return;
+    let cancelled = false;
+    const existing = issuesRef.current.find((issue) => issue.id === issueParam);
+    if (existing) {
+      setSpotlightId(issueParam);
+      setSelectedId(issueParam);
+      setOpen(true);
+      return;
+    }
+    void getIssueAction(issueParam).then((issue) => {
+      if (cancelled || !issue) return;
+      setIssues((current) => (current.some((item) => item.id === issue.id) ? current : [issue, ...current]));
+      setSpotlightId(issue.id);
+      setSelectedId(issue.id);
+      setOpen(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [issueParam]);
+
+  useEffect(() => {
+    if (!paletteOpen) return;
+    const query = paletteQuery.trim();
+    if (!query) {
+      setSearchHits([]);
+      setSearching(false);
+      return;
+    }
+    let stale = false;
+    setSearching(true);
+    const handle = window.setTimeout(() => {
+      void searchWorkspaceAction(query)
+        .then((hits) => {
+          if (!stale) setSearchHits(hits);
+        })
+        .catch(() => {
+          if (!stale) setSearchHits([]);
+        })
+        .finally(() => {
+          if (!stale) setSearching(false);
+        });
+    }, 160);
+    return () => {
+      stale = true;
+      window.clearTimeout(handle);
+    };
+  }, [paletteOpen, paletteQuery]);
+
+  useEffect(() => {
+    function blocked(ignoreSheet = false) {
+      const dialogs = document.querySelectorAll("[role='dialog']");
+      for (const dialog of dialogs) {
+        if (ignoreSheet && dialog.hasAttribute("data-sheet")) continue;
+        return true;
+      }
+      return false;
+    }
+    function moveInColumn(delta: number) {
+      let columnState: WorkflowState | null = null;
+      let index = -1;
+      for (const state of WORKFLOW_STATES) {
+        const found = columns[state].findIndex((issue) => issue.id === selectedId);
+        if (found >= 0) {
+          columnState = state;
+          index = found;
+          break;
+        }
+      }
+      if (!columnState) {
+        if (delta < 0) return;
+        for (const state of WORKFLOW_STATES) {
+          const first = columns[state][0];
+          if (!first) continue;
+          setSelectedId(first.id);
+          document.querySelector(`[data-issue-id="${CSS.escape(first.id)}"]`)?.scrollIntoView({ block: "nearest" });
+          return;
+        }
+        return;
+      }
+      const next = columns[columnState][index + delta];
+      if (!next) return;
+      setSelectedId(next.id);
+      document.querySelector(`[data-issue-id="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: "nearest" });
+    }
     const cleanups = [
       registerShortcut(BOARD_SHORTCUTS.palette, (event) => {
         event.preventDefault();
         setPaletteOpen((value) => !value);
       }),
       registerShortcut(BOARD_SHORTCUTS.create, (event) => {
-        if (paletteOpen) return;
+        if (blocked()) return;
         event.preventDefault();
         const state = issuesRef.current.find((issue) => issue.id === selectedId)?.state ?? "Backlog";
         void createIn(state);
       }),
       registerShortcut(BOARD_SHORTCUTS.down, (event) => {
-        if (paletteOpen) return;
+        if (blocked()) return;
         event.preventDefault();
-        const index = ordered.findIndex((issue) => issue.id === selectedId);
-        const next = ordered[Math.min(ordered.length - 1, index + 1)];
-        if (next) setSelectedId(next.id);
+        moveInColumn(1);
       }),
       registerShortcut(BOARD_SHORTCUTS.up, (event) => {
-        if (paletteOpen) return;
+        if (blocked()) return;
         event.preventDefault();
-        const index = Math.max(0, ordered.findIndex((issue) => issue.id === selectedId));
-        const next = ordered[Math.max(0, index - 1)];
-        if (next) setSelectedId(next.id);
+        moveInColumn(-1);
+      }),
+      registerShortcut("enter", (event) => {
+        if (blocked() || !selectedId) return;
+        event.preventDefault();
+        setOpen(true);
       }),
       registerShortcut(BOARD_SHORTCUTS.status, (event) => {
-        if (paletteOpen || !selectedId) return;
+        if (blocked(true) || !selectedId) return;
         event.preventDefault();
         const current = issuesRef.current.find((issue) => issue.id === selectedId);
         if (!current) return;
@@ -243,7 +341,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
     WORKFLOW_STATES.forEach((state, index) => {
       cleanups.push(
         registerShortcut(String(index + 1), (event) => {
-          if (paletteOpen || !selectedId) return;
+          if (blocked(true) || !selectedId) return;
           event.preventDefault();
           void setState(selectedId, state);
         }),
@@ -254,28 +352,50 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
     };
   });
 
-  const commands: PaletteCommand[] = [
-    { id: "new", label: "New issue", shortcut: "C", group: "Issues", onSelect: () => void createIn("Backlog") },
-    { id: "docs", label: "Go to docs", group: "Navigate", onSelect: () => router.push("/docs") },
-    ...WORKFLOW_STATES.map((state) => ({
-      id: `state-${state}`,
-      label: selected ? `Set ${displayKey(selected)} to ${state}` : `Create in ${state}`,
-      group: "Status",
-      onSelect: () => {
-        if (selected) void setState(selected.id, state);
-        else void createIn(state);
-      },
-    })),
-    ...issues.map((issue) => ({
-      id: issue.id,
-      label: `${displayKey(issue)} ${issue.title}`,
-      group: "Jump",
-      onSelect: () => {
-        setSelectedId(issue.id);
-        setOpen(true);
-      },
-    })),
+  const actionCommands: PaletteCommand[] = [
+    { id: "new", label: "New issue", shortcut: "C", group: "Issues", icon: <Plus className="h-3.5 w-3.5" />, onSelect: () => void createIn("Backlog") },
+    { id: "docs", label: "Go to documents", group: "Navigate", icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => router.push("/docs") },
+    { id: "search-page", label: "Open search", group: "Navigate", icon: <Search className="h-3.5 w-3.5" />, onSelect: () => router.push("/search") },
+    ...WORKFLOW_STATES.map((state) => {
+      const status = STATE_ICON[state];
+      const StatusIcon = status.icon;
+      return {
+        id: `state-${state}`,
+        label: selected ? `Set ${displayKey(selected)} to ${state}` : `Create in ${state}`,
+        shortcut: String(WORKFLOW_STATES.indexOf(state) + 1),
+        group: "Status",
+        icon: <StatusIcon className={cn("h-3.5 w-3.5", status.className)} />,
+        onSelect: () => {
+          if (selected) void setState(selected.id, state);
+          else void createIn(state);
+        },
+      };
+    }),
   ];
+  const searchCommands: PaletteCommand[] = searchHits.map((hit) => ({
+    id: `${hit.kind}-${hit.id}`,
+    label: hit.title,
+    hint: hit.kind === "issue" ? (hit.key ?? "Issue") : "Doc",
+    group: hit.kind === "issue" ? "Issues" : "Documents",
+    icon: hit.kind === "issue" ? <Circle className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />,
+    onSelect: () => {
+      if (hit.kind === "doc") {
+        router.push(`/docs/${hit.id}`);
+        return;
+      }
+      const existing = issuesRef.current.find((issue) => issue.id === hit.id);
+      if (existing) {
+        revealIssue(existing.id);
+        return;
+      }
+      void getIssueAction(hit.id).then((issue) => {
+        if (!issue) return;
+        setIssues((current) => (current.some((item) => item.id === issue.id) ? current : [issue, ...current]));
+        revealIssue(issue.id);
+      });
+    },
+  }));
+  const commands = paletteQuery.trim() ? searchCommands : actionCommands;
 
   return (
     <section className="flex min-h-screen flex-col">
@@ -408,7 +528,18 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
           </KanbanOverlay>
         </Kanban>
       </div>
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} commands={commands} />
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={(next) => {
+          setPaletteOpen(next);
+          if (!next) setPaletteQuery("");
+        }}
+        commands={commands}
+        onQueryChange={setPaletteQuery}
+        shouldFilter={!paletteQuery.trim()}
+        loading={searching}
+        placeholder="Search issues, docs, and commands"
+      />
       <TextDialog
         open={boardDialog}
         onOpenChange={setBoardDialog}
@@ -441,7 +572,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
           router.refresh();
         }}
       />
-      <Drawer open={open} onOpenChange={setOpen} title={selected ? displayKey(selected) : "Issue"} description={selected?.title}>
+      <Drawer open={open} onOpenChange={setOpen} title={selected ? displayKey(selected) : "Issue"} className="max-w-2xl">
         {selected ? (
           <IssueForm
             issue={selected}
@@ -701,185 +832,338 @@ function IssueForm({
     setPoints(issue.points?.toString() ?? "");
   }, [issue.id, issue.title, issue.points]);
 
+  async function commit(patch: {
+    title?: string;
+    state?: WorkflowState;
+    cycleId?: string | null;
+    assigneeId?: string | null;
+    points?: number | null;
+    priority?: string | null;
+    boardId?: string | null;
+    teamId?: string | null;
+    projectId?: string | null;
+  }) {
+    const saved = await updateIssueAction({ id: issue.id, ...patch });
+    if (saved) onChange(saved);
+  }
+
+  const priority = PRIORITY_ICON[issue.priority] ?? PRIORITY_ICON.none!;
+  const PriorityIcon = priority.icon;
+  const status = STATE_ICON[issue.state];
+  const StatusIcon = status.icon;
+
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="flex flex-col gap-4 px-5 py-4">
       <input
         autoFocus
         value={title}
         onChange={(event) => setTitle(event.target.value)}
         onBlur={() => {
-          if (title.trim() && title !== issue.title) {
-            void updateIssueAction({ id: issue.id, title: title.trim() }).then((saved) => saved && onChange(saved));
-          }
+          if (title.trim() && title !== issue.title) void commit({ title: title.trim() });
         }}
-        className="w-full bg-transparent text-lg font-medium outline-none"
+        className="w-full bg-transparent text-xl font-medium tracking-tight outline-none"
       />
-      <div className="grid grid-cols-2 gap-3 text-xs">
-        <label className="flex flex-col gap-1 text-muted-foreground">
-          State
-          <select
-            value={issue.state}
-            onChange={(event) => {
-              void updateIssueAction({ id: issue.id, state: event.target.value as WorkflowState }).then((saved) => saved && onChange(saved));
-            }}
-            className="h-8 rounded-md border border-border bg-card px-2 text-foreground"
-          >
-            {WORKFLOW_STATES.map((state) => (
-              <option key={state}>{state}</option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-muted-foreground">
-          Cycle
-          <select
-            value={issue.cycleId ?? ""}
-            onChange={async (event) => {
-              const value = event.target.value;
-              if (value === "__new") {
-                const name = window.prompt("Cycle name");
-                if (!name) return;
+      <div className="flex flex-col">
+        <PropertyMenu icon={<StatusIcon className={cn("h-3.5 w-3.5", status.className)} />} label="Status" value={issue.state}>
+          {(close) => (
+            <OptionList
+              placeholder="Set status"
+              options={WORKFLOW_STATES.map((state) => {
+                const item = STATE_ICON[state];
+                const Icon = item.icon;
+                return { id: state, label: state, icon: <Icon className={cn("h-3.5 w-3.5", item.className)} /> };
+              })}
+              onPick={(state) => {
+                close();
+                void commit({ state: state as WorkflowState });
+              }}
+            />
+          )}
+        </PropertyMenu>
+        <PropertyMenu
+          icon={<PriorityIcon className={cn("h-3.5 w-3.5", priority.className)} />}
+          label="Priority"
+          value={<span className="capitalize">{issue.priority === "none" ? "No priority" : issue.priority}</span>}
+        >
+          {(close) => (
+            <OptionList
+              placeholder="Set priority"
+              options={["urgent", "high", "medium", "low", "none"].map((value) => {
+                const item = PRIORITY_ICON[value] ?? PRIORITY_ICON.none!;
+                const Icon = item.icon;
+                return {
+                  id: value,
+                  label: value === "none" ? "No priority" : value[0]!.toUpperCase() + value.slice(1),
+                  icon: <Icon className={cn("h-3.5 w-3.5", item.className)} />,
+                };
+              })}
+              onPick={(value) => {
+                close();
+                void commit({ priority: value });
+              }}
+            />
+          )}
+        </PropertyMenu>
+        <PropertyMenu
+          icon={<UserRound className="h-3.5 w-3.5" />}
+          label="Assignee"
+          value={
+            issue.assigneeId ? (
+              <span className="inline-flex items-center gap-1.5">
+                <Avatar className="h-4 w-4">
+                  <AvatarFallback>{personInitials(issue.assigneeName, issue.assigneeEmail)}</AvatarFallback>
+                </Avatar>
+                {issue.assigneeName || issue.assigneeEmail}
+              </span>
+            ) : (
+              <Muted>Unassigned</Muted>
+            )
+          }
+        >
+          {(close) => (
+            <OptionList
+              placeholder="Assign"
+              options={[
+                { id: "", label: "Unassigned" },
+                ...members.map((member) => ({
+                  id: member.id,
+                  label: member.name || member.email,
+                  icon: (
+                    <Avatar className="h-4 w-4">
+                      <AvatarFallback>{personInitials(member.name, member.email)}</AvatarFallback>
+                    </Avatar>
+                  ),
+                })),
+              ]}
+              onPick={(id) => {
+                close();
+                void commit({ assigneeId: id || null });
+              }}
+            />
+          )}
+        </PropertyMenu>
+        <PropertyMenu icon={<Repeat className="h-3.5 w-3.5" />} label="Cycle" value={issue.cycleName ?? <Muted>No cycle</Muted>}>
+          {(close) => (
+            <CreateOptionList
+              placeholder="Set cycle"
+              createLabel="New cycle"
+              options={[{ id: "", label: "No cycle" }, ...cycles.map((cycle) => ({ id: cycle.id, label: cycle.name }))]}
+              onPick={(id) => {
+                close();
+                void commit({ cycleId: id || null });
+              }}
+              onCreate={async (name) => {
                 const id = await onCycle(name);
-                const saved = await updateIssueAction({ id: issue.id, cycleId: id });
-                if (saved) onChange({ ...saved, cycleName: name });
-                return;
-              }
-              const saved = await updateIssueAction({ id: issue.id, cycleId: value || null });
-              if (saved) onChange(saved);
-            }}
-            className="h-8 rounded-md border border-border bg-card px-2 text-foreground"
-          >
-            <option value="">No cycle</option>
-            {cycles.map((cycle) => (
-              <option key={cycle.id} value={cycle.id}>
-                {cycle.name}
-              </option>
-            ))}
-            <option value="__new">New cycle…</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-muted-foreground">
-          Board
-          <select
-            value={issue.boardId ?? ""}
-            onChange={(event) => {
-              const boardId = event.target.value || null;
-              const board = boards.find((item) => item.id === boardId);
-              void updateIssueAction({ id: issue.id, boardId, teamId: board?.teamId ?? issue.teamId }).then((saved) => saved && onChange(saved));
-            }}
-            className="h-8 rounded-md border border-border bg-card px-2 text-foreground"
-          >
-            <option value="">No board</option>
-            {boards.map((board) => (
-              <option key={board.id} value={board.id}>
-                {board.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-muted-foreground">
-          Team
-          <select
-            value={issue.teamId ?? ""}
-            onChange={(event) => {
-              void updateIssueAction({ id: issue.id, teamId: event.target.value || null }).then((saved) => saved && onChange(saved));
-            }}
-            className="h-8 rounded-md border border-border bg-card px-2 text-foreground"
-          >
-            <option value="">No team</option>
-            {teams.map((team) => (
-              <option key={team.id} value={team.id}>
-                {team.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-muted-foreground">
-          Project
-          <select
-            value={issue.projectId ?? ""}
-            onChange={(event) => {
-              void updateIssueAction({ id: issue.id, projectId: event.target.value || null }).then((saved) => saved && onChange(saved));
-            }}
-            className="h-8 rounded-md border border-border bg-card px-2 text-foreground"
-          >
-            <option value="">No project</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-muted-foreground">
-          Assignee
-          <select
-            value={issue.assigneeId ?? ""}
-            onChange={(event) => {
-              void updateIssueAction({ id: issue.id, assigneeId: event.target.value || null }).then((saved) => saved && onChange(saved));
-            }}
-            className="h-8 rounded-md border border-border bg-card px-2 text-foreground"
-          >
-            <option value="">Unassigned</option>
-            {members.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.name || member.email}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-muted-foreground">
-          Points
+                await commit({ cycleId: id });
+                close();
+              }}
+            />
+          )}
+        </PropertyMenu>
+        <PropertyMenu
+          icon={<Tag className="h-3.5 w-3.5" />}
+          label="Labels"
+          value={
+            issue.labels.length ? (
+              <span className="flex flex-wrap gap-1">
+                {issue.labels.map((label) => (
+                  <span key={label.id} className="inline-flex items-center gap-1 rounded-full bg-secondary px-1.5 py-0.5 text-[10px]">
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ background: label.color }} />
+                    {label.name}
+                  </span>
+                ))}
+              </span>
+            ) : (
+              <Muted>No labels</Muted>
+            )
+          }
+        >
+          {() => (
+            <CreateOptionList
+              placeholder="Labels"
+              createLabel="New label"
+              options={labels.map((label) => ({
+                id: label.id,
+                label: label.name,
+                icon: <span className="h-2 w-2 rounded-full" style={{ background: label.color }} />,
+                active: issue.labels.some((item) => item.id === label.id),
+              }))}
+              onPick={(id) => {
+                const active = issue.labels.some((item) => item.id === id);
+                const next = active ? issue.labels.filter((item) => item.id !== id) : [...issue.labels, ...labels.filter((item) => item.id === id)];
+                void setIssueLabelsAction(
+                  issue.id,
+                  next.map((item) => item.id),
+                ).then((saved) => saved && onChange(saved));
+              }}
+              onCreate={async (name) => {
+                const label = await onLabel(name);
+                const saved = await setIssueLabelsAction(issue.id, [...issue.labels.map((item) => item.id), label.id]);
+                if (saved) onChange(saved);
+              }}
+            />
+          )}
+        </PropertyMenu>
+        <PropertyMenu icon={<FolderKanban className="h-3.5 w-3.5" />} label="Project" value={issue.projectName ?? <Muted>No project</Muted>}>
+          {(close) => (
+            <OptionList
+              placeholder="Set project"
+              options={[{ id: "", label: "No project" }, ...projects.map((project) => ({ id: project.id, label: project.name }))]}
+              onPick={(id) => {
+                close();
+                void commit({ projectId: id || null });
+              }}
+            />
+          )}
+        </PropertyMenu>
+        <PropertyMenu icon={<Users className="h-3.5 w-3.5" />} label="Team" value={issue.teamName ?? <Muted>No team</Muted>}>
+          {(close) => (
+            <OptionList
+              placeholder="Set team"
+              options={[{ id: "", label: "No team" }, ...teams.map((team) => ({ id: team.id, label: team.name }))]}
+              onPick={(id) => {
+                close();
+                void commit({ teamId: id || null });
+              }}
+            />
+          )}
+        </PropertyMenu>
+        <PropertyMenu icon={<SquareKanban className="h-3.5 w-3.5" />} label="Board" value={boards.find((board) => board.id === issue.boardId)?.name ?? <Muted>No board</Muted>}>
+          {(close) => (
+            <OptionList
+              placeholder="Set board"
+              options={[{ id: "", label: "No board" }, ...boards.map((board) => ({ id: board.id, label: board.name }))]}
+              onPick={(id) => {
+                close();
+                const board = boards.find((item) => item.id === id);
+                void commit({ boardId: id || null, teamId: board?.teamId ?? issue.teamId });
+              }}
+            />
+          )}
+        </PropertyMenu>
+        <div className="flex items-center gap-2 py-0.5">
+          <div className="flex w-28 shrink-0 items-center gap-2 text-xs text-muted-foreground">
+            <Hash className="h-3.5 w-3.5" />
+            Points
+          </div>
           <input
             value={points}
+            inputMode="numeric"
             onChange={(event) => setPoints(event.target.value)}
             onBlur={() => {
               const parsed = points.trim() === "" ? null : Number(points);
               if (parsed !== null && Number.isNaN(parsed)) return;
-              void updateIssueAction({ id: issue.id, points: parsed }).then((saved) => saved && onChange(saved));
+              if (parsed === issue.points) return;
+              void commit({ points: parsed });
             }}
-            className="h-8 rounded-md border border-border bg-card px-2 text-foreground"
+            placeholder="Empty"
+            className="h-7 w-24 rounded-md bg-transparent px-2 text-xs outline-none hover:bg-accent focus:bg-accent"
           />
-        </label>
-      </div>
-      <div>
-        <div className="mb-2 text-xs text-muted-foreground">Labels</div>
-        <div className="flex flex-wrap gap-1.5">
-          {labels.map((label) => {
-            const active = issue.labels.some((item) => item.id === label.id);
-            return (
-              <button
-                key={label.id}
-                type="button"
-                onClick={() => {
-                  const next = active ? issue.labels.filter((item) => item.id !== label.id) : [...issue.labels, label];
-                  void setIssueLabelsAction(issue.id, next.map((item) => item.id)).then((saved) => saved && onChange(saved));
-                }}
-                className={`rounded-full border px-2 py-0.5 text-[11px] ${active ? "border-transparent" : "border-border text-muted-foreground"}`}
-                style={active ? { background: `${label.color}22`, color: label.color } : undefined}
-              >
-                {label.name}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            className="rounded-full border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground"
-            onClick={() => {
-              const name = window.prompt("Label name");
-              if (!name) return;
-              void onLabel(name).then(async (label) => {
-                const saved = await setIssueLabelsAction(issue.id, [...issue.labels.map((item) => item.id), label.id]);
-                if (saved) onChange(saved);
-              });
-            }}
-          >
-            New label
-          </button>
         </div>
       </div>
-      {issue.descriptionDocId ? (
-        <BlockSuiteWrapper docId={issue.descriptionDocId} ownerType="issue" ownerId={issue.id} />
-      ) : null}
+      <div className="min-h-64 overflow-hidden rounded-md border border-border">
+        {issue.descriptionDocId ? (
+          <BlockSuiteWrapper docId={issue.descriptionDocId} ownerType="issue" ownerId={issue.id} />
+        ) : (
+          <p className="p-3 text-xs text-muted-foreground">This issue has no description.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Muted({ children }: { children: ReactNode }) {
+  return <span className="text-muted-foreground">{children}</span>;
+}
+
+function PropertyMenu({ icon, label, value, children }: { icon: ReactNode; label: string; value: ReactNode; children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex items-start gap-2 py-0.5">
+      <div className="flex h-7 w-28 shrink-0 items-center gap-2 text-xs text-muted-foreground">
+        {icon}
+        {label}
+      </div>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button type="button" className="inline-flex min-h-7 max-w-full items-center rounded-md px-2 py-1 text-left text-xs hover:bg-accent">
+            {value}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent className="w-64 p-0">{children(() => setOpen(false))}</PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+function OptionList({
+  options,
+  onPick,
+  placeholder,
+}: {
+  options: { id: string; label: string; icon?: ReactNode; active?: boolean }[];
+  onPick: (id: string) => void;
+  placeholder: string;
+}) {
+  return (
+    <Command>
+      <CommandInput placeholder={placeholder} />
+      <CommandList>
+        <CommandEmpty>No matches</CommandEmpty>
+        <CommandGroup>
+          {options.map((option) => (
+            <CommandRow key={option.id || "none"} value={`${option.label} ${option.id}`} onSelect={() => onPick(option.id)}>
+              {option.icon}
+              <span className="truncate">{option.label}</span>
+              {option.active ? <span className="ml-auto text-[10px] text-muted-foreground">On</span> : null}
+            </CommandRow>
+          ))}
+        </CommandGroup>
+      </CommandList>
+    </Command>
+  );
+}
+
+function CreateOptionList({
+  options,
+  onPick,
+  onCreate,
+  placeholder,
+  createLabel,
+}: {
+  options: { id: string; label: string; icon?: ReactNode; active?: boolean }[];
+  onPick: (id: string) => void;
+  onCreate: (name: string) => Promise<void>;
+  placeholder: string;
+  createLabel: string;
+}) {
+  const [name, setName] = useState("");
+  const [pending, setPending] = useState(false);
+  return (
+    <div>
+      <OptionList options={options} onPick={onPick} placeholder={placeholder} />
+      <form
+        className="flex items-center gap-1 border-t border-border p-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const next = name.trim();
+          if (!next || pending) return;
+          setPending(true);
+          void onCreate(next)
+            .then(() => setName(""))
+            .finally(() => setPending(false));
+        }}
+      >
+        <input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder={createLabel}
+          className="h-7 min-w-0 flex-1 rounded-md border border-border bg-card px-2 text-xs outline-none focus:ring-1 focus:ring-ring"
+        />
+        <Button type="submit" size="sm" disabled={pending || !name.trim()}>
+          Add
+        </Button>
+      </form>
     </div>
   );
 }

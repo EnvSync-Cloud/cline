@@ -9,6 +9,7 @@ export type SearchHit = {
   snippet: string;
   kind: "doc" | "issue";
   score: number;
+  key?: string | null;
 };
 
 function escapeLike(value: string) {
@@ -78,22 +79,75 @@ async function fallbackSearch(query: string, userId: string): Promise<SearchHit[
   return [...docs, ...(await searchIssues(query))];
 }
 
-async function searchIssues(query: string): Promise<SearchHit[]> {
+function issueHit(row: Record<string, unknown>, score = 0): SearchHit {
+  const teamKey = text(row, "team_key");
+  return {
+    id: text(row, "id"),
+    title: text(row, "title"),
+    snippet: "",
+    kind: "issue",
+    score,
+    key: `${teamKey || "CLN"}-${text(row, "number")}`,
+  };
+}
+
+async function searchIssuesLike(query: string): Promise<SearchHit[]> {
   const pattern = `%${escapeLike(query)}%`;
   const result = await getDb().execute(sql`
-    select id::text as id, title, number
-    from issues
-    where title ilike ${pattern} or ('CLN-' || number::text) ilike ${pattern}
-    order by number desc
+    select i.id::text as id, i.title, i.number::text as number, t.key as team_key
+    from issues i
+    left join teams t on t.id = i.team_id
+    where i.title ilike ${pattern}
+       or (coalesce(t.key, 'CLN') || '-' || i.number::text) ilike ${pattern}
+    order by i.number desc
     limit 15
   `);
-  return rowsOf(result).map((row) => ({
-    id: text(row, "id"),
-    title: `CLN-${text(row, "number")} ${text(row, "title")}`,
-    snippet: "",
-    kind: "issue" as const,
-    score: 0,
-  }));
+  return rowsOf(result).map((row) => issueHit(row));
+}
+
+async function searchIssuesByKey(query: string): Promise<SearchHit[]> {
+  const pattern = `%${escapeLike(query)}%`;
+  const result = await getDb().execute(sql`
+    select i.id::text as id, i.title, i.number::text as number, t.key as team_key
+    from issues i
+    left join teams t on t.id = i.team_id
+    where (coalesce(t.key, 'CLN') || '-' || i.number::text) ilike ${pattern}
+    order by i.number desc
+    limit 15
+  `);
+  return rowsOf(result).map((row) => issueHit(row));
+}
+
+function mergeHits(primary: SearchHit[], extra: SearchHit[]): SearchHit[] {
+  const seen = new Set(primary.map((hit) => hit.id));
+  const merged = [...primary];
+  for (const hit of extra) {
+    if (seen.has(hit.id)) continue;
+    seen.add(hit.id);
+    merged.push(hit);
+  }
+  return merged.slice(0, 15);
+}
+
+async function searchIssues(query: string): Promise<SearchHit[]> {
+  try {
+    const result = await getDb().execute(sql`
+      select i.id::text as id, i.title, i.number::text as number, t.key as team_key, pdb.score(i.id) as score
+      from issues i
+      left join teams t on t.id = i.team_id
+      where i.title ||| ${query}
+      order by score desc, i.number desc
+      limit 15
+    `);
+    const ranked = rowsOf(result).map((row) => issueHit(row, Number(row.score) || 0));
+    if (ranked.length > 0) {
+      const keyed = await searchIssuesByKey(query).catch(() => []);
+      return mergeHits(ranked, keyed);
+    }
+  } catch {
+    // ParadeDB is optional. ILIKE covers title and team keys.
+  }
+  return searchIssuesLike(query);
 }
 
 function text(row: Record<string, unknown>, key: string) {

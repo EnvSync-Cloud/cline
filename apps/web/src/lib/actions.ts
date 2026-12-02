@@ -15,6 +15,7 @@ import {
   createView,
   effectiveDocRole,
   getBoardData,
+  getIssueById,
   listFolderPermissions,
   moveIssue,
   publishBoardSnapshot,
@@ -27,6 +28,7 @@ import {
   setFolderIcon,
   setFolderPermission,
   setFolderRestricted,
+  searchWorkspace,
   setIssueLabels,
   unpublishDoc,
   updateDoc,
@@ -54,6 +56,16 @@ async function audit(action: string, entityType: string, entityId: string | null
 
 export async function loadBoard() {
   return getBoardData();
+}
+
+export async function getIssueAction(id: string) {
+  await actorId();
+  return getIssueById(id);
+}
+
+export async function searchWorkspaceAction(query: string) {
+  const userId = await actorId();
+  return searchWorkspace(query, userId);
 }
 
 export async function createIssueAction(input: {

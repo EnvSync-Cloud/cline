@@ -44,7 +44,9 @@ import { useEffect, useState, type ReactNode } from "react";
 
 const SHORTCUTS = [
   ["C", "New issue"],
-  ["J / K", "Move selection"],
+  ["J / K", "Move in column"],
+  ["Enter", "Open selected issue"],
+  ["Esc", "Close dialogs"],
   ["S", "Cycle status"],
   ["1 – 4", "Set status"],
   ["⌘ K", "Command palette"],

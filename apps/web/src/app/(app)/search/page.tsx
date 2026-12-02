@@ -23,8 +23,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         {q.trim() && hits.length === 0 ? <li className="text-sm text-muted-foreground">No matches.</li> : null}
         {hits.map((hit) => (
           <li key={`${hit.kind}-${hit.id}`} className="rounded-md border border-border px-3 py-2">
-            <Link href={hit.kind === "doc" ? `/docs/${hit.id}` : `/?issue=${hit.id}`} className="text-sm hover:underline">
-              {hit.title}
+            <Link href={hit.kind === "doc" ? `/docs/${hit.id}` : `/?issue=${hit.id}`} className="flex items-baseline gap-2 text-sm hover:underline">
+              {hit.key ? <span className="font-mono text-[11px] text-muted-foreground">{hit.key}</span> : null}
+              <span>{hit.title}</span>
             </Link>
             {hit.snippet ? <p className="mt-1 text-xs text-muted-foreground">{hit.snippet}</p> : null}
           </li>

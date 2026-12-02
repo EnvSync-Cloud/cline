@@ -39,15 +39,19 @@ export type ProviderPanelProps = {
     lastTestMessage: string | null;
     lastTestOk: boolean | null;
   };
+  extraSection?: "trigger-rules" | "discord" | null;
+  triggerRules?: { event: string; taskId: string; filter?: string }[];
+  discordHooks?: { id: string; projectId: string | null; enabled: boolean; events: string[] }[];
 };
 
-export function IntegrationProviderPanel({ slug, label, description, docsUrl, fields, capabilities, webhook, initial }: ProviderPanelProps) {
+export function IntegrationProviderPanel({ slug, label, description, docsUrl, fields, capabilities, webhook, initial, extraSection, triggerRules, discordHooks }: ProviderPanelProps) {
   const [connected, setConnected] = useState(initial.connected);
   const [masked, setMasked] = useState(initial.masked);
   const [values, setValues] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(initial.lastTestMessage);
   const [ok, setOk] = useState<boolean | null>(initial.lastTestOk);
   const [busy, setBusy] = useState<string | null>(null);
+  const [rulesText, setRulesText] = useState(() => JSON.stringify(triggerRules ?? [], null, 2));
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
@@ -200,6 +204,83 @@ export function IntegrationProviderPanel({ slug, label, description, docsUrl, fi
       ) : (
         <p className="text-[13px] text-[#8a8b91]">This integration is configured on its dedicated page.</p>
       )}
+
+      {extraSection === "trigger-rules" ? (
+        <section className="rounded-[8px] border border-[#24252a] bg-[#17181b] p-4">
+          <h2 className="mb-2 text-[13px] font-medium text-[#e6e6e8]">Event rules</h2>
+          <p className="mb-2 text-[12px] text-[#8a8b91]">JSON list of {"{ event, taskId, filter? }"}. event is issue.created, issue.completed, or issue.assigned. filter is matched against the issue title.</p>
+          <textarea value={rulesText} onChange={(event) => setRulesText(event.target.value)} rows={8} className={`${settingsInputClass} w-full font-mono text-[12px]`} />
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => {
+              setBusy("rules");
+              void (async () => {
+                try {
+                  const rules = JSON.parse(rulesText) as unknown;
+                  await call("/api/integrations/triggerdev/rules", { rules });
+                  setOk(true);
+                  setMessage("Event rules saved.");
+                } catch (error) {
+                  setOk(false);
+                  setMessage(error instanceof Error ? error.message : "Could not save rules.");
+                } finally {
+                  setBusy(null);
+                }
+              })();
+            }}
+            className="mt-3 h-8 rounded-md bg-[#5e6ad2] px-3 text-[13px] text-white disabled:opacity-50"
+          >
+            Save rules
+          </button>
+        </section>
+      ) : null}
+
+      {extraSection === "discord" ? (
+        <section className="rounded-[8px] border border-[#24252a] bg-[#17181b] p-4">
+          <h2 className="mb-2 text-[13px] font-medium text-[#e6e6e8]">Project webhooks</h2>
+          <p className="mb-2 text-[12px] text-[#8a8b91]">
+            Existing project update webhooks stay on{" "}
+            <a href="/settings/projects/updates" className="text-[#a5b4fc] hover:underline">
+              Settings → Projects → Updates
+            </a>
+            . URLs are not shown here. Inbound Discord interactions are not supported.
+          </p>
+          <ul className="mb-3 flex flex-col gap-1">
+            {(discordHooks ?? []).length === 0 ? <li className="text-[12px] text-[#6b6c72]">No project webhooks yet.</li> : null}
+            {(discordHooks ?? []).map((hook) => (
+              <li key={hook.id} className="text-[12px] text-[#c4c4c8]">
+                <a href="/settings/projects/updates" className="text-[#a5b4fc] hover:underline">
+                  {hook.projectId ?? "workspace"} · {hook.enabled ? "enabled" : "disabled"}
+                </a>
+                <span className="text-[#6b6c72]"> · {hook.events.join(", ")}</span>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            disabled={busy !== null || !connected}
+            onClick={() => {
+              setBusy("discord-test");
+              void (async () => {
+                try {
+                  const result = await call("/api/integrations/discord/test-message");
+                  setOk(Boolean(result.ok));
+                  setMessage(result.message ?? "Sent.");
+                } catch (error) {
+                  setOk(false);
+                  setMessage(error instanceof Error ? error.message : "Test message failed.");
+                } finally {
+                  setBusy(null);
+                }
+              })();
+            }}
+            className="h-8 rounded-md border border-[#2b2c31] px-3 text-[13px] text-[#e6e6e8] disabled:opacity-50"
+          >
+            Send test message
+          </button>
+        </section>
+      ) : null}
 
       {webhook ? (
         <section className="rounded-[8px] border border-[#24252a] bg-[#17181b] p-4">

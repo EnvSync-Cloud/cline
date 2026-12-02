@@ -56,4 +56,9 @@ export { listMonitors, muteMonitor, datadogCaseUrl } from "./providers/datadog.j
 export { runSumoSearchJob } from "./providers/sumo-logic.js";
 export { syncIssuesToSheet, createClineSpreadsheet, refreshSheetsAccessToken } from "./providers/google-sheets.js";
 export { createIssueFromSentryUrl, sentryIssueIdFromUrl } from "./providers/sentry.js";
+export { createIssueFromZendeskTicket } from "./providers/zendesk.js";
+export { triggerTask, parseTriggerRules, runTriggerRules } from "./providers/triggerdev.js";
+export { sendDiscordTest, discordProjectHooks, installDiscordOutbound } from "./providers/discord.js";
 export { warpDeepLink, warpMcpConfig } from "./providers/warp.js";
+export { previewJamUrl } from "./providers/jam.js";
+export { previewLoomUrl, loomShareId, loomEmbedSrc } from "./providers/loom.js";

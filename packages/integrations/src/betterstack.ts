@@ -1,12 +1,52 @@
 import { getEnv } from "@cline/config";
-import { createIssue, createNotifications, ensureLabel, findIssueByExternalKey, listMembers, notifyIssueAudience, recordInboxEvent, setIssueLabels } from "@cline/db";
+import { createIssue, createNotifications, ensureLabel, findIssueByExternalKey, listMembers, listRepos, notifyIssueAudience, recordInboxEvent, saveRepo, setIssueLabels, upsertExternalLink } from "@cline/db";
 import { sha256Hex, verifyHmacSha256 } from "@cline/helpers";
 import { recordAudit } from "./fanout.js";
 
-export async function verifyBetterStackSignature(payload: string | Buffer, signature: string): Promise<boolean> {
-  const secret = getEnv().BETTERSTACK_WEBHOOK_SECRET;
+/** DB-stored secret wins when passed; otherwise BETTERSTACK_WEBHOOK_SECRET. */
+export async function verifyBetterStackSignature(payload: string | Buffer, signature: string, secretOverride?: string | null): Promise<boolean> {
+  const secret = (secretOverride && secretOverride.trim()) || getEnv().BETTERSTACK_WEBHOOK_SECRET;
   if (!secret) return false;
   return verifyHmacSha256(payload, signature, secret);
+}
+
+const API = "https://uptime.betterstack.com/api/v2";
+
+async function betterStackApi(token: string, path: string, init: RequestInit = {}): Promise<Response> {
+  const url = new URL(path.replace(/^\//, ""), `${API}/`);
+  if (url.hostname !== "uptime.betterstack.com") throw new Error("Better Stack host is not allowed.");
+  return fetch(url, {
+    ...init,
+    signal: AbortSignal.timeout(12_000),
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      ...(init.headers ?? {}),
+    },
+  });
+}
+
+export async function listBetterStackIncidents(token: string): Promise<{ id: string; name: string; status: string; url: string | null }[]> {
+  const response = await betterStackApi(token, "incidents?per_page=25");
+  if (!response.ok) throw new Error(`Better Stack incidents failed (${response.status}).`);
+  const body = (await response.json()) as { data?: { id?: string; attributes?: Record<string, unknown> }[] };
+  return (body.data ?? []).map((row) => ({
+    id: String(row.id ?? ""),
+    name: String(row.attributes?.name ?? row.attributes?.cause ?? row.id ?? ""),
+    status: String(row.attributes?.status ?? ""),
+    url: typeof row.attributes?.url === "string" ? row.attributes.url : null,
+  }));
+}
+
+export async function acknowledgeBetterStackIncident(token: string, id: string): Promise<void> {
+  const response = await betterStackApi(token, `incidents/${encodeURIComponent(id)}/acknowledge`, { method: "POST", body: "{}" });
+  if (!response.ok) throw new Error(`Better Stack acknowledge failed (${response.status}).`);
+}
+
+export async function resolveBetterStackIncident(token: string, id: string): Promise<void> {
+  const response = await betterStackApi(token, `incidents/${encodeURIComponent(id)}/resolve`, { method: "POST", body: "{}" });
+  if (!response.ok) throw new Error(`Better Stack resolve failed (${response.status}).`);
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -50,6 +90,9 @@ export async function mapIncidentToIssue(payload: unknown, raw = JSON.stringify(
     entityId: issue.id,
     metadata: { source: "betterstack", externalKey, url: incident.url },
   });
+  const fullName = "ext/betterstack";
+  const repo = (await listRepos()).find((row) => row.fullName === fullName) ?? (await saveRepo({ fullName, defaultBranch: "main", syncEnabled: false }));
+  await upsertExternalLink({ issueId: issue.id, repoId: repo.id, kind: "incident", externalId: incident.id, url: incident.url, title: incident.title });
   await recordInboxEvent({
     source: "betterstack",
     eventType: "incident",

@@ -1,7 +1,7 @@
 import { IntegrationProviderPanel } from "@/components/settings/integration-provider-panel";
 import { SettingsShell } from "@/components/settings/settings-kit";
-import { getProviderStatus, parseIntegrationProvider } from "@cline/db";
-import { getProvider, webhookUrl } from "@cline/integrations";
+import { getProviderConnection, getProviderStatus, parseIntegrationProvider } from "@cline/db";
+import { discordProjectHooks, getProvider, parseTriggerRules, webhookUrl } from "@cline/integrations";
 import { notFound, redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +13,9 @@ export default async function IntegrationProviderPage({ params }: { params: Prom
   if (definition.dedicatedPage) redirect(definition.dedicatedPage);
   const id = parseIntegrationProvider(definition.id);
   const status = id ? await getProviderStatus(id) : null;
+  const connection = id ? await getProviderConnection(id) : null;
+  const triggerRules = definition.slug === "triggerdev" ? parseTriggerRules(connection?.meta ?? {}) : [];
+  const discordHooks = definition.slug === "discord" ? await discordProjectHooks() : [];
   return (
     <SettingsShell title={definition.label} description={definition.description} back={{ label: "Integrations", href: "/settings/integrations" }}>
       <IntegrationProviderPanel
@@ -42,6 +45,9 @@ export default async function IntegrationProviderPage({ params }: { params: Prom
           lastTestMessage: status?.lastTestMessage ?? null,
           lastTestOk: status?.lastTestOk ?? null,
         }}
+        extraSection={definition.slug === "triggerdev" ? "trigger-rules" : definition.slug === "discord" ? "discord" : null}
+        triggerRules={triggerRules}
+        discordHooks={discordHooks}
       />
     </SettingsShell>
   );

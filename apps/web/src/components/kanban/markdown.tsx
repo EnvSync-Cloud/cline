@@ -18,6 +18,23 @@ function withEmoji(children: ReactNode): ReactNode {
   return children;
 }
 
+function loomEmbedFromHref(href: string | undefined): string | null {
+  if (!href) return null;
+  try {
+    const parsed = new URL(href);
+    if (parsed.protocol !== "https:") return null;
+    const host = parsed.hostname.toLowerCase();
+    if (host !== "www.loom.com" && host !== "loom.com") return null;
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    if (parts[0] !== "share") return null;
+    const id = parts[1] ?? "";
+    if (!/^[A-Za-z0-9]{8,64}$/.test(id)) return null;
+    return `https://www.loom.com/embed/${id}`;
+  } catch {
+    return null;
+  }
+}
+
 const components: Components = {
   h1: ({ children, ...props }) => <h1 className="mb-2 mt-4 text-lg font-semibold tracking-tight first:mt-0" {...props}>{withEmoji(children)}</h1>,
   h2: ({ children, ...props }) => <h2 className="mb-2 mt-4 text-base font-semibold tracking-tight first:mt-0" {...props}>{withEmoji(children)}</h2>,
@@ -27,11 +44,21 @@ const components: Components = {
   ul: (props) => <ul className="my-2 list-disc space-y-1 pl-5" {...props} />,
   ol: (props) => <ol className="my-2 list-decimal space-y-1 pl-5" {...props} />,
   li: ({ children, ...props }) => <li className="leading-relaxed marker:text-muted-foreground" {...props}>{withEmoji(children)}</li>,
-  a: ({ href, children, ...props }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="text-primary underline underline-offset-2 hover:opacity-80" {...props}>
-      {withEmoji(children)}
-    </a>
-  ),
+  a: ({ href, children, ...props }) => {
+    const loom = loomEmbedFromHref(href);
+    if (loom) {
+      return (
+        <span className="my-2 block">
+          <iframe title="Loom" src={loom} className="aspect-video w-full max-w-xl rounded-md border border-border" allow="fullscreen" allowFullScreen />
+        </span>
+      );
+    }
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="text-primary underline underline-offset-2 hover:opacity-80" {...props}>
+        {withEmoji(children)}
+      </a>
+    );
+  },
   blockquote: ({ children, ...props }) => <blockquote className="my-2 border-l-2 border-border pl-3 text-muted-foreground" {...props}>{withEmoji(children)}</blockquote>,
   hr: () => <hr className="my-3 border-border" />,
   pre: ({ children }) => {

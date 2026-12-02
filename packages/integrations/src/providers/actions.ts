@@ -43,6 +43,9 @@ export async function connectProvider(providerId: IntegrationProvider, fields: R
   }
   if (provider.dedicatedPage && provider.fields.length === 0) throw new Error(`Configure ${provider.label} on its settings page.`);
   const { secrets, meta } = splitFields(provider, fields);
+  const previous = await getProviderConnection(provider.id);
+  const storedMeta: Record<string, unknown> = { ...meta };
+  if (previous?.meta.rules !== undefined) storedMeta.rules = previous.meta.rules;
   const pasted = provider.webhook?.userProvidedSecret ? (fields.webhookSigningSecret ?? secrets.webhookSigningSecret ?? "").trim() : "";
   if (provider.webhook?.userProvidedSecret && !pasted) throw new Error("Paste the vendor webhook signing secret.");
   const webhookSecret = provider.webhook ? (pasted || newWebhookSecret()) : null;
@@ -50,7 +53,7 @@ export async function connectProvider(providerId: IntegrationProvider, fields: R
     provider: provider.id,
     scope: "workspace",
     secrets,
-    meta,
+    meta: storedMeta,
     webhookSecret,
     externalLogin: externalLogin ?? null,
   });
@@ -93,7 +96,24 @@ export async function rotateProviderWebhookSecret(providerId: IntegrationProvide
 export async function providerCatalog() {
   const statuses = await listProviderStatuses();
   const byId = new Map(statuses.map((status) => [status.provider, status]));
-  return listProviders().map((provider) => ({
+  const { analyticsStatus } = await import("../posthog.js");
+  const posthog = analyticsStatus();
+  return listProviders().map((provider) => {
+    const stored = byId.get(provider.id) ?? null;
+    const status = provider.id === "posthog"
+      ? {
+          provider: "posthog" as const,
+          connected: posthog.queryConfigured || posthog.clientConfigured,
+          status: posthog.queryConfigured || posthog.clientConfigured ? "connected" : "disconnected",
+          externalLogin: posthog.projectId,
+          masked: {},
+          meta: { source: "env", missing: posthog.missing },
+          lastTestedAt: stored?.lastTestedAt ?? null,
+          lastTestOk: stored?.lastTestOk ?? null,
+          lastTestMessage: stored?.lastTestMessage ?? (posthog.queryConfigured ? "Configured from environment." : null),
+        }
+      : stored;
+    return {
     id: provider.id,
     slug: provider.slug,
     label: provider.label,
@@ -105,6 +125,7 @@ export async function providerCatalog() {
     capabilities: provider.capabilities,
     webhook: provider.webhook ? { header: provider.webhook.header, signature: provider.webhook.signature, events: provider.webhook.events, instructions: provider.webhook.instructions, url: webhookUrl(provider.slug), userProvidedSecret: Boolean(provider.webhook.userProvidedSecret) } : null,
     dedicatedPage: provider.dedicatedPage ?? null,
-    status: byId.get(provider.id) ?? null,
-  }));
+    status,
+  };
+  });
 }

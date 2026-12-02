@@ -1,8 +1,23 @@
 "use server";
 
-import { getIntegration, getIssueDetail, listConnectorCalls, listConnectorsFor, removeConnector, saveConnector, saveIntegration, setConnectorEnabled, setGithubLogin, setSlackWebhookEnc, slackWebhookConfigured, updateIssue } from "@cline/db";
+import { getIntegration, getIssueDetail, listConnectorCalls, listConnectorsFor, removeConnector, saveConnector, setConnectorEnabled, setSlackWebhookEnc, slackWebhookConfigured, updateIssue } from "@cline/db";
 import { addIssueResource, createIssueComment } from "@cline/db";
-import { assertSafeMcpUrl, calendarConfigured, linkGithubAccount, listUpcomingEvents, refreshCalendarAccess } from "@cline/integrations";
+import {
+  assertSafeMcpUrl,
+  calendarRedirectUri,
+  clearCalendarTokens,
+  getCalendarAccountSummary,
+  getCalendarCredentials,
+  getGithubMemberLink,
+  githubOAuthConfigured,
+  githubOAuthRedirectUri,
+  listUpcomingEvents,
+  refreshCalendarAccess,
+  revokeGoogleToken,
+  saveCalendarCredentials,
+  saveRefreshedCalendarAccess,
+  unlinkGithubAccount,
+} from "@cline/integrations";
 import { decryptSecret, encryptSecret } from "@cline/helpers";
 import { z } from "zod";
 import { actor, audit, requireAdmin } from "../action-context";
@@ -140,32 +155,38 @@ export async function loadAccountConnectionsAction() {
   const user = await actor();
   const [connectors, github, calendar, slack] = await Promise.all([
     listConnectorsFor(user, "user"),
-    getIntegration("github", "user", user.id),
-    getIntegration("google_calendar", "user", user.id),
+    getGithubMemberLink(user.id),
+    getCalendarAccountSummary(user.id),
     slackWebhookConfigured(user.id),
   ]);
   return {
     connectors,
-    githubLogin: github?.externalLogin ?? null,
-    githubConnected: github?.status === "connected",
-    calendarConnected: Boolean(calendar?.accessEnc) && calendar?.status !== "disconnected",
-    calendarConfigured: calendarConfigured(),
+    githubLogin: github.githubLogin,
+    githubConnected: github.linked,
+    githubName: github.name,
+    githubAvatarUrl: github.avatarUrl,
+    githubOAuthConfigured: githubOAuthConfigured(),
+    githubRedirectUri: githubOAuthRedirectUri(),
+    calendarConnected: calendar.connected,
+    calendarConfigured: calendar.hasSecret,
+    calendarEmail: calendar.email,
+    calendarClientId: calendar.clientId,
+    calendarCredentialSource: calendar.source,
+    calendarRedirectUri: calendarRedirectUri(),
     slackConfigured: slack,
   };
 }
 
-export async function connectGithubAccountAction(input: { login: string; token?: string }) {
+export async function saveCalendarCredentialsAction(input: { clientId: string; clientSecret?: string }) {
   const user = await actor();
-  const parsed = z.object({ login: z.string().min(1).max(80), token: z.string().max(400).optional() }).parse(input);
-  const linked = await linkGithubAccount(user.id, parsed.login, parsed.token);
-  await audit("github.account_linked", "user", user.id, { login: linked.login, hasToken: linked.hasToken });
-  return { login: linked.login };
+  const parsed = z.object({ clientId: z.string().min(1).max(300), clientSecret: z.string().max(500).optional() }).parse(input);
+  await saveCalendarCredentials(user.id, parsed.clientId, parsed.clientSecret);
+  await audit("calendar.credentials_saved", "user", user.id);
 }
 
 export async function disconnectGithubAccountAction() {
   const user = await actor();
-  await setGithubLogin(user.id, null);
-  await saveIntegration({ provider: "github", scope: "user", userId: user.id, accessEnc: null, refreshEnc: null, externalLogin: null, status: "disconnected" });
+  await unlinkGithubAccount(user.id);
   await audit("github.account_unlinked", "user", user.id);
 }
 
@@ -178,22 +199,20 @@ export async function listCalendarEventsAction() {
     return await listUpcomingEvents(access);
   } catch (error) {
     if (!row.refreshEnc) throw error instanceof Error ? error : new Error("Could not read Google Calendar.");
-    const refreshed = await refreshCalendarAccess(decryptSecret(row.refreshEnc));
-    await saveIntegration({
-      provider: "google_calendar",
-      scope: "user",
-      userId: user.id,
-      accessEnc: encryptSecret(refreshed.accessToken),
-      status: "connected",
-      meta: { expiresAt: refreshed.expiresAt },
-    });
+    const credentials = await getCalendarCredentials(user.id);
+    if (!credentials) throw new Error("Google Calendar client is not configured.");
+    const refreshed = await refreshCalendarAccess(decryptSecret(row.refreshEnc), credentials);
+    await saveRefreshedCalendarAccess(user.id, refreshed);
     return listUpcomingEvents(refreshed.accessToken);
   }
 }
 
 export async function disconnectCalendarAction() {
   const user = await actor();
-  await saveIntegration({ provider: "google_calendar", scope: "user", userId: user.id, accessEnc: null, refreshEnc: null, status: "disconnected" });
+  const row = await getIntegration("google_calendar", "user", user.id);
+  const token = row?.refreshEnc ?? row?.accessEnc;
+  if (token) await revokeGoogleToken(decryptSecret(token));
+  await clearCalendarTokens(user.id);
   await audit("calendar.disconnected", "user", user.id);
 }
 

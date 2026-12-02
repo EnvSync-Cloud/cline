@@ -12,8 +12,8 @@ const stateCookie = {
 };
 
 /** Redirect back to the GitHub settings page with `?github=<result>`. */
-export function backToGithubSettings(request: Request, result: string, clearState?: GithubStateKind) {
-  const target = new URL(GITHUB_SETTINGS_PATH, request.url);
+export function backToGithubSettings(request: Request, result: string, clearState?: GithubStateKind, path: string = GITHUB_SETTINGS_PATH) {
+  const target = new URL(safeReturnTo(path), request.url);
   target.searchParams.set("github", result);
   const response = NextResponse.redirect(target);
   if (clearState) clearGithubStateCookie(response, clearState);

@@ -8,12 +8,14 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const nonce = readGithubStateCookie(request, "oauth");
+  // Errors return to the page that started the flow (Connected accounts or the GitHub integration page).
+  const returnTo = safeReturnTo(Buffer.from(nonce?.split("~")[1] ?? "", "base64url").toString("utf8"));
   const userId = readGithubState("oauth", url.searchParams.get("state"), nonce);
   const session = await getSession();
-  if (!userId || !session || session.user.id !== userId) return backToGithubSettings(request, "oauth_state_invalid", "oauth");
-  if (url.searchParams.get("error")) return backToGithubSettings(request, "oauth_denied", "oauth");
+  if (!userId || !session || session.user.id !== userId) return backToGithubSettings(request, "oauth_state_invalid", "oauth", returnTo);
+  if (url.searchParams.get("error")) return backToGithubSettings(request, "oauth_denied", "oauth", returnTo);
   const code = url.searchParams.get("code");
-  if (!code) return backToGithubSettings(request, "oauth_missing_code", "oauth");
+  if (!code) return backToGithubSettings(request, "oauth_missing_code", "oauth", returnTo);
   try {
     const tokens = await exchangeGithubOAuthCode(code);
     const profile = await fetchGithubProfile(tokens.accessToken);
@@ -28,7 +30,6 @@ export async function GET(request: Request) {
       scopes: tokens.scopes,
     });
     await recordAudit({ actorId: userId, action: "github.account_linked", entityType: "user", entityId: userId, metadata: { login: profile.login, via: "oauth" } });
-    const returnTo = safeReturnTo(Buffer.from(nonce?.split("~")[1] ?? "", "base64url").toString("utf8"));
     const target = new URL(returnTo, request.url);
     target.searchParams.set("github", "oauth_linked");
     const response = NextResponse.redirect(target);
@@ -36,6 +37,6 @@ export async function GET(request: Request) {
     return response;
   } catch (error) {
     console.error("[github-oauth] callback failed", error instanceof Error ? error.message : "failed");
-    return backToGithubSettings(request, "oauth_failed", "oauth");
+    return backToGithubSettings(request, "oauth_failed", "oauth", returnTo);
   }
 }

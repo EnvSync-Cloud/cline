@@ -1,43 +1,55 @@
-import { listPulse, listTeams } from "@cline/db";
-import Link from "next/link";
+import { PulseFeed, type PulseFeedItem } from "@/components/pulse/pulse-feed";
+import { getSession } from "@/lib/auth";
+import { listMembers, listProjectUpdates, listProjects, listTeamsForUser } from "@cline/db";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export default async function PulsePage({ searchParams }: { searchParams: Promise<{ team?: string }> }) {
-  const query = await searchParams;
-  const teams = await listTeams();
-  const teamId = teams.some((team) => team.id === query.team) ? query.team : null;
-  const items = await listPulse(teamId);
+export default async function PulsePage() {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const [updates, projects, teams, members] = await Promise.all([
+    listProjectUpdates(),
+    listProjects(),
+    listTeamsForUser({ id: session.user.id, role: session.user.role }),
+    listMembers(),
+  ]);
+
+  const memberById = new Map(members.map((member) => [member.id, member]));
+  const projectById = new Map(projects.map((project) => [project.id, project]));
+  const viewer = memberById.get(session.user.id);
+  const viewerTeamIds = viewer?.teams.map((team) => team.id) ?? teams.map((team) => team.id);
+
+  const items: PulseFeedItem[] = updates.map((update) => {
+    const project = projectById.get(update.projectId);
+    const author = update.authorId ? memberById.get(update.authorId) : undefined;
+    return {
+      id: update.id,
+      projectId: update.projectId,
+      projectName: project?.name ?? "Untitled project",
+      projectIcon: project?.icon ?? null,
+      projectColor: project?.color ?? "#5e6ad2",
+      teamId: project?.teamId ?? null,
+      teamIds: project?.teamIds ?? [],
+      authorName: author?.name || author?.email || update.authorName || "Someone",
+      authorAvatarUrl: author?.avatarUrl ?? null,
+      health: update.health,
+      bodyMd: update.bodyMd,
+      createdAt: update.createdAt,
+      issueCount: project?.issueCount ?? 0,
+      leadId: project?.leadId ?? null,
+    };
+  });
+
   return (
-    <section className="min-h-screen">
-      <header className="flex h-12 items-center gap-3 border-b border-border px-4">
-        <h1 className="text-sm font-medium">Pulse</h1>
-        <Link href="/pulse" className={teamId ? "text-xs text-muted-foreground" : "text-xs underline"}>
-          Workspace
-        </Link>
-        {teams.map((team) => (
-          <Link key={team.id} href={`/pulse?team=${team.id}`} className={teamId === team.id ? "text-xs underline" : "text-xs text-muted-foreground"}>
-            {team.key}
-          </Link>
-        ))}
-      </header>
-      <ul className="mx-auto flex max-w-3xl flex-col gap-2 px-6 py-6">
-        {items.length === 0 ? <li className="text-sm text-muted-foreground">No recent activity.</li> : null}
-        {items.map((item) => (
-          <li key={item.id} className="rounded-md border border-border px-3 py-2">
-            {item.href ? (
-              <Link href={item.href} className="text-sm hover:underline">
-                {item.title}
-              </Link>
-            ) : (
-              <p className="text-sm">{item.title}</p>
-            )}
-            <p className="text-xs text-muted-foreground">
-              {item.detail} · {new Date(item.createdAt).toLocaleString()}
-            </p>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <PulseFeed
+      items={items}
+      viewerId={session.user.id}
+      viewerTeamIds={viewerTeamIds}
+      hasProjects={projects.length > 0}
+      teams={teams.map((team) => ({ id: team.id, name: team.name, key: team.key }))}
+      projects={projects.map((project) => ({ id: project.id, name: project.name, teamIds: project.teamIds ?? (project.teamId ? [project.teamId] : []) }))}
+    />
   );
 }

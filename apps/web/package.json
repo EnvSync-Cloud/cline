@@ -25,6 +25,7 @@
     "@dnd-kit/sortable": "10.0.0",
     "@dnd-kit/utilities": "3.2.2",
     "@hocuspocus/provider": "4.9.0",
+    "@simplewebauthn/browser": "^14.0.0",
     "@toeverything/theme": "1.1.13",
     "@twemoji/api": "^17.0.3",
     "lit": "3.3.3",

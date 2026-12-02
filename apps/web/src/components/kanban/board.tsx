@@ -33,7 +33,7 @@ import {
   type PaletteCommand,
 } from "@cline/ui";
 import type { BoardData, BoardIssue, SearchHit } from "@cline/db";
-import { ArrowRight, ChevronDown, Circle, CircleCheck, CircleDashed, CircleDot, FileText, Minus, Plus, Search, SignalHigh, SignalLow, SignalMedium, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ArrowRight, ChevronDown, Circle, CircleCheck, CircleDashed, CircleDot, FileText, Minus, Plug, Plus, Search, SignalHigh, SignalLow, SignalMedium, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { NewIssueDialog } from "@/components/issues/new-issue-dialog";
@@ -396,6 +396,16 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
 
   const actionCommands: PaletteCommand[] = [
     { id: "new", label: "New issue", shortcut: "C", group: "Issues", icon: <Plus className="h-3.5 w-3.5" />, onSelect: () => setComposer(true) },
+    {
+      id: "mcp",
+      label: "Run MCP tool…",
+      group: "Issues",
+      icon: <Plug className="h-3.5 w-3.5" />,
+      onSelect: () => {
+        if (selected) router.push(`/issues/${displayKey(selected)}?mcp=1`);
+        else router.push("/settings/account/connections");
+      },
+    },
     { id: "docs", label: "Go to documents", group: "Navigate", icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => router.push("/docs") },
     { id: "search-page", label: "Open search", group: "Navigate", icon: <Search className="h-3.5 w-3.5" />, onSelect: () => router.push("/search") },
     ...columnDefs.slice(0, 9).map((column, index) => {

@@ -2,7 +2,7 @@ import type { ResourceKind } from "@cline/config/constants";
 import { RESOURCE_KINDS } from "@cline/config/constants";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "../client.js";
-import { issueResources } from "../schema/index.js";
+import { issueResources, mediaObjects } from "../schema/index.js";
 import { notifyIssue, recordIssueActivity } from "./issue-activity.js";
 
 export type IssueResourceRecord = {
@@ -14,19 +14,26 @@ export type IssueResourceRecord = {
   mediaId: string | null;
   createdBy: string | null;
   createdAt: string;
+  removed?: boolean;
 };
 
 export async function listIssueResources(issueId: string): Promise<IssueResourceRecord[]> {
-  const rows = await getDb().select().from(issueResources).where(eq(issueResources.issueId, issueId)).orderBy(asc(issueResources.createdAt));
+  const rows = await getDb()
+    .select({ resource: issueResources, deletedAt: mediaObjects.deletedAt })
+    .from(issueResources)
+    .leftJoin(mediaObjects, eq(issueResources.mediaId, mediaObjects.id))
+    .where(eq(issueResources.issueId, issueId))
+    .orderBy(asc(issueResources.createdAt));
   return rows.map((row) => ({
-    id: row.id,
-    issueId: row.issueId,
-    kind: row.kind,
-    title: row.title,
-    url: row.url,
-    mediaId: row.mediaId,
-    createdBy: row.createdBy,
-    createdAt: row.createdAt.toISOString(),
+    id: row.resource.id,
+    issueId: row.resource.issueId,
+    kind: row.resource.kind,
+    title: row.resource.title,
+    url: row.resource.url,
+    mediaId: row.resource.mediaId,
+    createdBy: row.resource.createdBy,
+    createdAt: row.resource.createdAt.toISOString(),
+    removed: Boolean(row.deletedAt),
   }));
 }
 

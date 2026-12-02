@@ -12,7 +12,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const { id } = await context.params;
   if (!z.string().uuid().safeParse(id).success) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const media = await findMediaById(id);
-  if (!media) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!media || media.deletedAt) return NextResponse.json({ error: "File removed" }, { status: media ? 410 : 404 });
   const url = await createPresignedDownloadUrl(media.objectKey);
   return NextResponse.redirect(url);
 }

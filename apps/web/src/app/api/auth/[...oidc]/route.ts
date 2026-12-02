@@ -5,12 +5,12 @@ import {
   OIDC_STATE_COOKIE,
   OIDC_VERIFIER_COOKIE,
   SESSION_COOKIE,
-  SESSION_TTL_SECONDS,
   devAuthEnabled,
   getEnv,
 } from "@cline/config";
-import { addUserToTeams, assertEmailDomainAllowed, consumeInvite, createInviteRecord, createSession, deleteSessionByToken, ensureDevUser, findInviteByToken, findUserByEmail, findUserBySessionToken, findValidInvite, getWorkspaceSettings, previewInviteLink, redeemInviteLink, upsertOidcUser } from "@cline/db";
-import { generateInviteToken, generateSessionToken } from "@cline/helpers";
+import { addUserToTeams, assertEmailDomainAllowed, consumeInvite, createInviteRecord, deleteSessionByToken, ensureDevUser, findInviteByToken, findUserByEmail, findUserBySessionToken, findValidInvite, getWorkspaceSettings, previewInviteLink, redeemInviteLink, upsertOidcUser } from "@cline/db";
+import { issueSession } from "@/lib/auth";
+import { generateInviteToken } from "@cline/helpers";
 import { assertInviteAllowlist, beginOidcLogin, completeOidcLogin, getOidcConfig, recordAudit, sendInviteEmail, smtpConfigured } from "@cline/integrations";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -74,8 +74,7 @@ async function devLogin(request: Request) {
   if (!devAuthEnabled()) return NextResponse.json({ error: "Development sign-in is disabled" }, { status: 404 });
   const user = await ensureDevUser();
   if (user.status !== "active") return redirectTo(request, "/suspended");
-  const token = generateSessionToken();
-  await createSession(user.id, token, new Date(Date.now() + SESSION_TTL_SECONDS * 1000));
+  const issued = await issueSession(user.id, request.headers);
   const origin = publicOrigin(request);
   const referer = request.headers.get("referer");
   let nextPath = "/";
@@ -84,7 +83,7 @@ async function devLogin(request: Request) {
     if (target.origin === origin && !target.pathname.startsWith("/api/auth")) nextPath = `${target.pathname}${target.search}`;
   }
   const response = NextResponse.redirect(new URL(nextPath, origin));
-  response.cookies.set(SESSION_COOKIE, token, baseCookie(SESSION_TTL_SECONDS));
+  response.cookies.set(SESSION_COOKIE, issued.token, baseCookie(issued.maxAge));
   return response;
 }
 
@@ -142,11 +141,10 @@ async function finishLogin(request: Request) {
       await addUserToTeams(user.id, linkTeams);
       await recordAudit({ actorId: user.id, action: "invite_link.redeemed", entityType: "invite_link", entityId: user.id, metadata: { email: profile.email } });
     }
-    const token = generateSessionToken();
-    await createSession(user.id, token, new Date(Date.now() + SESSION_TTL_SECONDS * 1000));
+    const issued = await issueSession(user.id, request.headers);
     await recordAudit({ actorId: user.id, action: "auth.login", entityType: "user", entityId: user.id, metadata: { email: user.email } });
     const response = redirectTo(request, "/");
-    response.cookies.set(SESSION_COOKIE, token, baseCookie(SESSION_TTL_SECONDS));
+    response.cookies.set(SESSION_COOKIE, issued.token, baseCookie(issued.maxAge));
     response.cookies.delete(OIDC_STATE_COOKIE);
     response.cookies.delete(OIDC_VERIFIER_COOKIE);
     response.cookies.delete(INVITE_COOKIE);

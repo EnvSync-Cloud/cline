@@ -1,4 +1,4 @@
-import { APPROVED_EVENT_TYPES, DOMAIN_POLICIES, type DomainPolicy } from "@cline/config";
+import { APPROVED_EVENT_TYPES, DOMAIN_POLICIES, SESSION_TTL_SECONDS, type DomainPolicy } from "@cline/config";
 import { getPubSub, getRedis, workspaceSettings as workspaceSettingsKey } from "@cline/cache";
 import { emailAllowed, normalizeDomain } from "@cline/helpers";
 import { eq } from "drizzle-orm";
@@ -21,6 +21,8 @@ export type WorkspaceSettingsRecord = {
   repoSyncEnabled: boolean;
   initiativeDefaults: { status: string; health: string };
   releaseDefaults: { status: string };
+  sessionTtlSeconds: number | null;
+  allowMemberApiKeys: boolean;
   updatedAt: string;
 };
 
@@ -38,6 +40,8 @@ const FALLBACK: WorkspaceSettingsRecord = {
   repoSyncEnabled: true,
   initiativeDefaults: { status: "proposed", health: "none" },
   releaseDefaults: { status: "unreleased" },
+  sessionTtlSeconds: null,
+  allowMemberApiKeys: true,
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -67,6 +71,8 @@ function toRecord(row: typeof workspaceSettings.$inferSelect): WorkspaceSettings
     repoSyncEnabled: row.repoSyncEnabled,
     initiativeDefaults: row.initiativeDefaults ?? { status: "proposed", health: "none" },
     releaseDefaults: row.releaseDefaults ?? { status: "unreleased" },
+    sessionTtlSeconds: row.sessionTtlSeconds,
+    allowMemberApiKeys: row.allowMemberApiKeys,
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -199,6 +205,44 @@ export async function updateWorkspaceSettings(patch: WorkspaceSettingsPatch): Pr
     })
     .returning();
   if (!row) throw new Error("Failed to save workspace settings");
+  await invalidateSettings();
+  return toRecord(row);
+}
+
+const MAX_SESSION_TTL = 60 * 60 * 24 * 400;
+
+export async function effectiveSessionTtlSeconds(): Promise<number> {
+  const settings = await getWorkspaceSettings();
+  const value = settings.sessionTtlSeconds;
+  if (value && value >= 300 && value <= MAX_SESSION_TTL) return value;
+  return SESSION_TTL_SECONDS;
+}
+
+export async function updateSecurityPolicy(patch: {
+  sessionTtlSeconds?: number | null;
+  allowMemberApiKeys?: boolean;
+  updatedBy?: string | null;
+}): Promise<WorkspaceSettingsRecord> {
+  const current = await readRow();
+  let sessionTtlSeconds = current.sessionTtlSeconds;
+  if (patch.sessionTtlSeconds !== undefined) {
+    if (patch.sessionTtlSeconds === null) sessionTtlSeconds = null;
+    else if (!Number.isInteger(patch.sessionTtlSeconds) || patch.sessionTtlSeconds < 300 || patch.sessionTtlSeconds > MAX_SESSION_TTL) {
+      throw new Error("Session lifetime must be between 5 minutes and 400 days.");
+    } else sessionTtlSeconds = patch.sessionTtlSeconds;
+  }
+  const allowMemberApiKeys = patch.allowMemberApiKeys ?? current.allowMemberApiKeys;
+  const [row] = await getDb()
+    .update(workspaceSettings)
+    .set({
+      sessionTtlSeconds,
+      allowMemberApiKeys,
+      updatedBy: patch.updatedBy ?? null,
+      updatedAt: new Date(),
+    })
+    .where(eq(workspaceSettings.id, 1))
+    .returning();
+  if (!row) throw new Error("Failed to save security policy");
   await invalidateSettings();
   return toRecord(row);
 }

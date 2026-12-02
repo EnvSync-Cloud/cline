@@ -1,3 +1,4 @@
+import { PasskeyLogin } from "@/components/auth/passkey-login";
 import { devAuthEnabled, getEnv } from "@cline/config";
 import { redirect } from "next/navigation";
 
@@ -26,6 +27,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       ) : (
         <p className="mt-6 text-sm text-muted-foreground">Set OIDC_ISSUER_URL, OIDC_CLIENT_ID, and OIDC_CLIENT_SECRET to enable single sign-on.</p>
       )}
+      <PasskeyLogin />
     </main>
   );
 }

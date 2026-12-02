@@ -56,6 +56,8 @@ export * from "./queries/external-links.js";
 export * from "./queries/project-webhooks.js";
 export * from "./queries/pulse.js";
 export * from "./queries/repo-sync.js";
+export * from "./queries/security.js";
+export * from "./queries/connectors.js";
 export * from "./hooks.js";
 export { runCycleJob } from "./jobs/cycles.js";
 export { runStatsJob } from "./jobs/stats.js";

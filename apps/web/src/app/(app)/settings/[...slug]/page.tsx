@@ -5,13 +5,8 @@ import { getSession } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 
 const PHASES: Record<string, [string, number]> = {
-  "account/security": ["Security & access", 6],
-  "account/connections": ["Connected accounts", 6],
-
   integrations: ["Integrations", 5],
   "integrations/github": ["GitHub", 5],
-  "administration/security": ["Security", 6],
-  "administration/mcp": ["MCP connectors", 6],
   "administration/api": ["API", 7],
   "administration/applications": ["Applications", 7],
   "administration/usage": ["Usage & limits", 8],

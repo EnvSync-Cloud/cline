@@ -31,6 +31,21 @@ export function generateSessionToken(): string {
   return randomBytes(32).toString("base64url");
 }
 
+/** Personal API key. The raw token is shown once. Only `hash` is stored. */
+export function generateApiKey(): { token: string; prefix: string; hash: string } {
+  const prefix = randomBytes(4).toString("hex");
+  const secret = randomBytes(32).toString("base64url");
+  const token = `cln_pat_${prefix}_${secret}`;
+  return { token, prefix, hash: hashToken(token) };
+}
+
+/** Compare two strings without leaking length. Hashes both sides first. */
+export function constantTimeEqual(left: string, right: string): boolean {
+  const a = createHash("sha256").update(left).digest();
+  const b = createHash("sha256").update(right).digest();
+  return timingSafeEqual(a, b);
+}
+
 function secretKey(): Buffer {
   return createHash("sha256").update(authSecret()).digest();
 }

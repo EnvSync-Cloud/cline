@@ -1,5 +1,5 @@
 import { getSession } from "@/lib/auth";
-import { MAX_CUSTOM_EMOJI_BYTES } from "@cline/config";
+import { MAX_CUSTOM_EMOJI_BYTES, MEDIA_OWNER_TYPES } from "@cline/config";
 import { createPresignedUploadUrl, recordAudit } from "@cline/integrations";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -12,7 +12,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const parsed = z
     .object({
       contentType: z.string().min(1),
-      ownerType: z.enum(["doc", "issue", "workspace"]),
+      ownerType: z.enum(MEDIA_OWNER_TYPES),
       ownerId: z.string().min(1),
       byteSize: z.number().int().nonnegative().optional(),
       fileName: z.string().optional(),

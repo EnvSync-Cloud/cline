@@ -294,6 +294,17 @@ export type NotificationSettingsPatch = {
   digestHour?: number;
 };
 
+export async function slackWebhookConfigured(userId: string): Promise<boolean> {
+  await getDb().insert(userNotificationSettings).values({ userId }).onConflictDoNothing();
+  const [row] = await getDb().select({ slackWebhookEnc: userNotificationSettings.slackWebhookEnc }).from(userNotificationSettings).where(eq(userNotificationSettings.userId, userId)).limit(1);
+  return Boolean(row?.slackWebhookEnc);
+}
+
+export async function setSlackWebhookEnc(userId: string, slackWebhookEnc: string | null): Promise<void> {
+  await getDb().insert(userNotificationSettings).values({ userId }).onConflictDoNothing();
+  await getDb().update(userNotificationSettings).set({ slackWebhookEnc, updatedAt: new Date() }).where(eq(userNotificationSettings.userId, userId));
+}
+
 export async function updateNotificationSettings(userId: string, patch: NotificationSettingsPatch): Promise<NotificationSettingsRecord> {
   if (patch.digestHour !== undefined && (!Number.isInteger(patch.digestHour) || patch.digestHour < 0 || patch.digestHour > 23)) {
     throw new Error("Digest hour must be between 0 and 23.");

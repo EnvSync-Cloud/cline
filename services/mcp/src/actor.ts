@@ -8,6 +8,9 @@ export type McpActor = {
   email: string;
   role: "admin" | "member";
   status: string;
+  /** Null means unrestricted (session, workspace key, stdio). A personal API key carries its scopes. */
+  scopes: string[] | null;
+  apiKeyId?: string;
 };
 
 const storage = new AsyncLocalStorage<McpActor>();
@@ -56,7 +59,7 @@ export async function resolveActor(request?: IncomingMessage): Promise<McpActor>
         : await findActiveAdmin();
   if (!user || user.status !== "active") throw new Error("No active user is available for MCP.");
   if (user.role !== "admin" && user.role !== "member") throw new Error("No active user is available for MCP.");
-  return { id: user.id, email: user.email, role: user.role, status: user.status };
+  return { id: user.id, email: user.email, role: user.role, status: user.status, scopes: null };
 }
 
 export async function subjectUserId(requested?: string): Promise<string> {

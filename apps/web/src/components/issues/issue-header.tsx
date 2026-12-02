@@ -4,7 +4,7 @@ import { restoreIssueAction, trashIssueAction } from "@/lib/actions";
 import { displayIssueKey } from "@cline/config/constants";
 import type { BoardIssue } from "@cline/db";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Tooltip, TooltipContent, TooltipTrigger, cn, toast } from "@cline/ui";
-import { ChevronRight, GitBranch, Hash, Link2, MoreHorizontal, Star, Trash2, Undo2 } from "lucide-react";
+import { ChevronRight, GitBranch, Hash, Link2, MoreHorizontal, Plug, Star, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -125,6 +125,10 @@ export function IssueHeader({
                 <DropdownMenuItem className="text-[13px]" onSelect={() => copy(window.location.href, "Link")}>
                   <Link2 className="h-3.5 w-3.5" />
                   Copy link
+                </DropdownMenuItem>
+                <DropdownMenuItem className="text-[13px]" onSelect={() => window.dispatchEvent(new Event("cline:run-mcp"))}>
+                  <Plug className="h-3.5 w-3.5" />
+                  Run MCP tool…
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className={cn("text-[13px]", !issue.trashedAt && "text-red-400 focus:text-red-300")} onSelect={toggleTrash}>

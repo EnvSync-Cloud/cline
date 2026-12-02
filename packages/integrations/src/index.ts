@@ -1,3 +1,7 @@
+export * from "./webauthn.js";
+export * from "./mcp-client.js";
+export * from "./calendar.js";
+export * from "./github-personal.js";
 export * from "./github.js";
 export * from "./github-api.js";
 export * from "./github-auth.js";

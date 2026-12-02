@@ -15,6 +15,7 @@ import { IssueHeader } from "./issue-header";
 import { IssueProperties } from "./issue-properties";
 import { IssueTitle } from "./issue-title";
 import { IssueTime } from "./issue-time";
+import { ToolRunner } from "@/components/connectors/tool-runner";
 import { Resources } from "./resources";
 import { SubIssues } from "./sub-issues";
 
@@ -48,6 +49,7 @@ export function IssueView({
   const [rollup, setRollup] = useState(detail.rollupSeconds);
   const [feed, setFeed] = useState<IssueFeedItem[]>(detail.feed);
   const [composer, setComposer] = useState<"subissues" | "resources" | "time" | null>(null);
+  const [mcpOpen, setMcpOpen] = useState(false);
 
   function apply(next: IssueDetail) {
     setIssue(next.issue);
@@ -70,6 +72,16 @@ export function IssueView({
       if (next) apply(next);
     });
   }
+
+  useEffect(() => {
+    if (embedded) return;
+    if (new URLSearchParams(window.location.search).get("mcp") === "1") setMcpOpen(true);
+    function open() {
+      setMcpOpen(true);
+    }
+    window.addEventListener("cline:run-mcp", open);
+    return () => window.removeEventListener("cline:run-mcp", open);
+  }, [embedded, issue.id]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -111,6 +123,7 @@ export function IssueView({
   return (
     <div className={embedded ? "" : "flex min-h-screen flex-col lg:h-screen lg:overflow-hidden"}>
       <IssueHeader issue={issue} embedded={embedded} onChange={onIssue} />
+      {embedded ? null : <ToolRunner issueId={issue.id} open={mcpOpen} onOpenChange={setMcpOpen} />}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className="min-w-0 flex-1 lg:overflow-y-auto">
           <div className="mx-auto max-w-[740px] px-10 py-10">

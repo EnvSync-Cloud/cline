@@ -1,5 +1,9 @@
-import { PhaseStub } from "@/components/shell/phase-stub";
+import { MediaManager } from "@/components/media/media-manager";
+import { requireUser } from "@/lib/auth";
 
-export default function MediaPage() {
-  return <PhaseStub title="Media" phase={6} />;
+export const dynamic = "force-dynamic";
+
+export default async function MediaPage() {
+  const session = await requireUser();
+  return <MediaManager admin={session.user.role === "admin"} />;
 }

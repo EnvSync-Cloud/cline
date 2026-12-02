@@ -1,5 +1,5 @@
 import { hashToken } from "@cline/helpers";
-import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import { getDb } from "../client.js";
 import { invites, sessions, users } from "../schema/index.js";
 
@@ -9,19 +9,41 @@ export async function findUserBySessionToken(token: string) {
     .select({ user: users, session: sessions })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
-    .where(and(eq(sessions.tokenHash, hashToken(token)), gt(sessions.expiresAt, new Date())))
+    .where(and(eq(sessions.tokenHash, hashToken(token)), gt(sessions.expiresAt, new Date()), isNull(sessions.revokedAt)))
     .limit(1);
   const row = rows[0];
   if (!row) return null;
+  const stale = !row.session.lastActiveAt || Date.now() - row.session.lastActiveAt.getTime() >= 60_000;
+  if (stale) {
+    const cutoff = new Date(Date.now() - 60_000);
+    try {
+      await db
+        .update(sessions)
+        .set({ lastActiveAt: new Date() })
+        .where(and(eq(sessions.id, row.session.id), or(isNull(sessions.lastActiveAt), lt(sessions.lastActiveAt, cutoff))));
+    } catch {
+      /* last-active is best effort */
+    }
+  }
   return { user: row.user, sessionId: row.session.id };
 }
 
-export async function createSession(userId: string, rawToken: string, expiresAt: Date) {
+export type SessionDevice = {
+  userAgent?: string | null;
+  ip?: string | null;
+  deviceLabel?: string | null;
+};
+
+export async function createSession(userId: string, rawToken: string, expiresAt: Date, device?: SessionDevice) {
   const db = getDb();
   await db.insert(sessions).values({
     userId,
     tokenHash: hashToken(rawToken),
     expiresAt,
+    userAgent: device?.userAgent ?? null,
+    ip: device?.ip ?? null,
+    deviceLabel: device?.deviceLabel ?? null,
+    lastActiveAt: new Date(),
   });
 }
 

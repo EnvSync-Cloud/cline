@@ -1,9 +1,10 @@
 import { authSecret, devAuthEnabled, getEnv, SESSION_COOKIE, SESSION_TTL_SECONDS, WS_TOKEN_TTL_SECONDS } from "@cline/config";
 import type { UserStatus } from "@cline/config";
-import { createSession, deleteSessionByToken, ensureDevUser, findUserBySessionToken, touchLastSeen } from "@cline/db";
+import { createSession, deleteSessionByToken, effectiveSessionTtlSeconds, ensureDevUser, findUserBySessionToken, touchLastSeen } from "@cline/db";
 import { generateSessionToken, signWsToken } from "@cline/helpers";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { sessionDeviceFrom } from "./session-device";
 
 export type SessionUser = {
   id: string;
@@ -26,13 +27,13 @@ function toSessionUser(user: { id: string; email: string; name: string | null; r
 }
 
 /** Returns the signed-in account even when access is suspended or removed. */
-export async function getAccountSession(): Promise<{ user: SessionUser } | null> {
+export async function getAccountSession(): Promise<{ user: SessionUser; sessionId: string } | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const found = await findUserBySessionToken(token);
   if (!found) return null;
   if (found.user.status === "active") void touchLastSeen(found.user.id).catch(() => undefined);
-  return { user: toSessionUser(found.user) };
+  return { user: toSessionUser(found.user), sessionId: found.sessionId };
 }
 
 export async function getSession(): Promise<{ user: SessionUser } | null> {
@@ -41,11 +42,16 @@ export async function getSession(): Promise<{ user: SessionUser } | null> {
   return session;
 }
 
-export async function setSessionCookie(userId: string) {
+export async function issueSession(userId: string, headerStore: { get(name: string): string | null }) {
+  const maxAge = await effectiveSessionTtlSeconds();
   const token = generateSessionToken();
-  const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
-  await createSession(userId, token, expiresAt);
-  (await cookies()).set(SESSION_COOKIE, token, cookieOptions);
+  await createSession(userId, token, new Date(Date.now() + maxAge * 1000), sessionDeviceFrom(headerStore));
+  return { token, maxAge };
+}
+
+export async function setSessionCookie(userId: string) {
+  const { token, maxAge } = await issueSession(userId, await headers());
+  (await cookies()).set(SESSION_COOKIE, token, { ...cookieOptions, maxAge });
 }
 
 export async function clearSessionCookie() {
@@ -75,9 +81,7 @@ export async function issueWsToken(userId: string): Promise<string> {
 export async function bootstrapDevSession() {
   if (!devAuthEnabled()) return null;
   const user = await ensureDevUser();
-  const token = generateSessionToken();
-  const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
-  await createSession(user.id, token, expiresAt);
+  const { token } = await issueSession(user.id, await headers());
   return token;
 }
 

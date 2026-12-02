@@ -15,7 +15,7 @@ export type MemberRole = (typeof MEMBER_ROLES)[number];
 export const DOC_KINDS = ["page", "issue_description"] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 
-export const MEDIA_OWNER_TYPES = ["doc", "issue", "workspace"] as const;
+export const MEDIA_OWNER_TYPES = ["doc", "issue", "workspace", "project", "comment", "template", "emoji"] as const;
 export type MediaOwnerType = (typeof MEDIA_OWNER_TYPES)[number];
 
 export const TEAM_VISIBILITY = ["public", "restricted", "private"] as const;
@@ -328,6 +328,18 @@ export const OIDC_STATE_COOKIE = "cline_oidc_state";
 export const OIDC_VERIFIER_COOKIE = "cline_oidc_verifier";
 
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
+
+export const API_KEY_SCOPES = ["read", "write", "admin", "connectors", "media"] as const;
+export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
+
+export const MCP_TRANSPORTS = ["streamable_http", "sse"] as const;
+export type McpTransport = (typeof MCP_TRANSPORTS)[number];
+
+export const MCP_AUTH_TYPES = ["none", "bearer", "header"] as const;
+export type McpAuthType = (typeof MCP_AUTH_TYPES)[number];
+
+export const CONNECTOR_SCOPES = ["workspace", "user"] as const;
+export type ConnectorScope = (typeof CONNECTOR_SCOPES)[number];
 export const WS_TOKEN_TTL_SECONDS = 60 * 5;
 export const INVITE_TTL_SECONDS = 60 * 60 * 24 * 7;
 

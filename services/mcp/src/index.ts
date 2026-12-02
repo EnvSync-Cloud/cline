@@ -4,6 +4,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { displayIssueKey, getEnv, WORKFLOW_STATES, type WorkflowState } from "@cline/config";
 import {
+  authenticatePersonalApiKey,
   createIssue,
   createPage,
   getBoardData,
@@ -15,13 +16,16 @@ import {
   updateDoc,
   updateIssue,
 } from "@cline/db";
+import { constantTimeEqual } from "@cline/helpers";
 import { recordAudit } from "@cline/integrations";
 import { z } from "zod";
-import { bindActor, currentActor, resolveActor, runWithActor } from "./actor.js";
+import { bindActor, currentActor, resolveActor, runWithActor, type McpActor } from "./actor.js";
 import { registerIssueTools } from "./issue-tools.js";
 import { registerPhase4Tools } from "./phase4-tools.js";
 import { registerPhase5Tools } from "./phase5-tools.js";
+import { registerPhase6Tools } from "./phase6-tools.js";
 import { registerPreferenceTools } from "./preferences-tools.js";
+import { assertToolScope } from "./scopes.js";
 
 const stateSchema = z.enum(WORKFLOW_STATES);
 
@@ -46,6 +50,23 @@ function optionalActorId(): string | undefined {
 
 function createMcpServer() {
   const server = new McpServer({ name: "cline", version: "0.0.0" });
+  const register = server.tool.bind(server);
+  server.tool = ((...args: unknown[]) => {
+    const name = String(args[0] ?? "");
+    const index = args.length - 1;
+    const handler = args[index];
+    if (typeof handler === "function") {
+      args[index] = async (...inner: unknown[]) => {
+        try {
+          assertToolScope(name);
+        } catch (error) {
+          return failure(error);
+        }
+        return (handler as (...values: unknown[]) => unknown)(...inner);
+      };
+    }
+    return (register as (...values: unknown[]) => unknown)(...args);
+  }) as typeof server.tool;
 
   server.tool(
     "list_issues",
@@ -241,6 +262,7 @@ function createMcpServer() {
   registerPhase4Tools(server);
   registerPhase5Tools(server);
   registerPreferenceTools(server);
+  registerPhase6Tools(server);
   return server;
 }
 
@@ -252,19 +274,32 @@ function clientIp(request: IncomingMessage): string {
   return candidate.replace(/^::ffff:/, "");
 }
 
-function authorized(request: IncomingMessage): boolean {
+type Gate = { ok: false } | { ok: true; pat: McpActor | null };
+
+async function authorize(request: IncomingMessage): Promise<Gate> {
   const env = getEnv();
   const apiKey = env.MCP_API_KEY;
   const allow = env.MCP_ALLOWED_IPS.split(",").map((item) => item.trim()).filter(Boolean);
-  if (!apiKey && allow.length === 0) return false;
-  if (apiKey) {
-    const header = request.headers.authorization ?? "";
-    const bearer = header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
-    const alt = typeof request.headers["x-api-key"] === "string" ? request.headers["x-api-key"] : "";
-    if (bearer !== apiKey && alt !== apiKey) return false;
+  const header = request.headers.authorization ?? "";
+  const bearer = header.startsWith("Bearer ") ? header.slice("Bearer ".length).trim() : "";
+  const alt = typeof request.headers["x-api-key"] === "string" ? request.headers["x-api-key"].trim() : "";
+  const ipAllowed = allow.length === 0 || allow.includes(clientIp(request));
+  if (bearer.startsWith("cln_pat_")) {
+    const found = await authenticatePersonalApiKey(bearer, clientIp(request) || null);
+    if (!found || !ipAllowed) return { ok: false };
+    if (found.user.role !== "admin" && found.user.role !== "member") return { ok: false };
+    return {
+      ok: true,
+      pat: { id: found.user.id, email: found.user.email, role: found.user.role, status: found.user.status, scopes: found.scopes, apiKeyId: found.keyId },
+    };
   }
-  if (allow.length > 0 && !allow.includes(clientIp(request))) return false;
-  return true;
+  if (!apiKey && allow.length === 0) return { ok: false };
+  if (apiKey) {
+    const presented = bearer || alt;
+    if (!presented || !constantTimeEqual(presented, apiKey)) return { ok: false };
+  }
+  if (!ipAllowed) return { ok: false };
+  return { ok: true, pat: null };
 }
 
 async function readJson(request: IncomingMessage): Promise<unknown> {
@@ -292,7 +327,8 @@ async function startHttp() {
       response.end(JSON.stringify({ error: "Not found" }));
       return;
     }
-    if (!authorized(request)) {
+    const gate = await authorize(request);
+    if (!gate.ok) {
       response.writeHead(401, { "content-type": "application/json" });
       response.end(JSON.stringify({ error: "Unauthorized" }));
       return;
@@ -303,17 +339,19 @@ async function startHttp() {
       void transport.close().catch(() => undefined);
       void mcp.close().catch(() => undefined);
     });
-    let actor: Awaited<ReturnType<typeof resolveActor>> | null = null;
-    const headerId = request.headers["x-cline-user-id"];
-    const headerEmail = request.headers["x-cline-user-email"];
-    const pinned = (typeof headerId === "string" && headerId.trim()) || (typeof headerEmail === "string" && headerEmail.trim());
-    try {
-      actor = await resolveActor(request);
-    } catch (error) {
-      if (pinned) {
-        response.writeHead(401, { "content-type": "application/json" });
-        response.end(JSON.stringify({ error: error instanceof Error ? error.message : "Unauthorized" }));
-        return;
+    let actor: McpActor | null = gate.pat;
+    if (!actor) {
+      const headerId = request.headers["x-cline-user-id"];
+      const headerEmail = request.headers["x-cline-user-email"];
+      const pinned = (typeof headerId === "string" && headerId.trim()) || (typeof headerEmail === "string" && headerEmail.trim());
+      try {
+        actor = await resolveActor(request);
+      } catch (error) {
+        if (pinned) {
+          response.writeHead(401, { "content-type": "application/json" });
+          response.end(JSON.stringify({ error: error instanceof Error ? error.message : "Unauthorized" }));
+          return;
+        }
       }
     }
     try {

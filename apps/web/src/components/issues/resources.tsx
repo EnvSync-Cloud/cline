@@ -47,7 +47,9 @@ export function Resources({
             {resources.map((resource) => (
               <li key={resource.id} className="group -mx-2 flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] hover:bg-white/[0.04]">
                 <ResourceIcon kind={resource.kind} className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                {resource.url ? (
+                {resource.removed ? (
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">File removed</span>
+                ) : resource.url ? (
                   <a href={resource.url} target="_blank" rel="noreferrer" className="flex min-w-0 flex-1 items-center gap-1.5">
                     <span className="truncate">{resource.title || resource.url}</span>
                     <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100" />

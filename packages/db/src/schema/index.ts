@@ -29,3 +29,6 @@ export { inboxEvents, notificationDeliveries, notifications } from "./inbox.js";
 export { announcementReads, announcements } from "./announcements.js";
 export { integrationConnections, projectWebhooks } from "./integrations.js";
 export { externalLinks, repos } from "./repos.js";
+export { authChallenges, passkeys, personalApiKeys } from "./security.js";
+export { mcpConnectors } from "./connectors.js";
+export type { CachedMcpTool } from "./connectors.js";

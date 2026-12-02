@@ -1,0 +1,71 @@
+import type { McpActor } from "./actor.js";
+import { currentActor } from "./actor.js";
+
+/** Admin-only tools. Checked before the name heuristic so `list_deploy_scripts` stays admin. */
+export const ADMIN_TOOLS = new Set([
+  "set_team_estimate_scale",
+  "create_custom_emoji",
+  "delete_custom_emoji",
+  "save_repo",
+  "connect_github",
+  "disconnect_integration",
+  "list_github_remote_repos",
+  "install_repo_webhook",
+  "save_project_webhook",
+  "set_project_webhook_enabled",
+  "test_project_webhook",
+  "run_repo_sync",
+  "push_release_tag",
+  "set_automations",
+  "create_project_status",
+  "update_project_status",
+  "delete_project_status",
+  "create_workflow",
+  "update_workflow",
+  "add_workflow_state",
+  "update_workflow_state",
+  "delete_workflow_state",
+  "set_workflow_transitions",
+  "assign_workflow",
+  "list_deploy_scripts",
+  "get_deploy_script",
+  "create_deploy_script",
+  "update_deploy_script",
+  "delete_deploy_script",
+  "test_deploy_script",
+  "list_deploy_bindings",
+  "bind_deploy_script",
+  "unbind_deploy_script",
+  "update_public_roadmap",
+  "set_security_policy",
+  "revoke_all_sessions",
+]);
+
+function neededScope(name: string): "read" | "write" | "admin" | "connectors" | "media" {
+  if (ADMIN_TOOLS.has(name)) return "admin";
+  if (name.startsWith("connectors_")) return "connectors";
+  if (name.startsWith("media_")) return "media";
+  if (/^(list_|get_|unread_|search_|count_|preview_)/.test(name)) return "read";
+  return "write";
+}
+
+/** Personal API keys are limited. A null scope list is a session, workspace key, or stdio actor. */
+export function assertToolScope(name: string) {
+  let actor: McpActor;
+  try {
+    actor = currentActor();
+  } catch {
+    return;
+  }
+  const scopes = actor.scopes;
+  if (scopes == null) return;
+  const granted = new Set(scopes);
+  if (granted.has("admin")) return;
+  const need = neededScope(name);
+  if (need === "admin") throw new Error("This API key cannot call that tool.");
+  if (need === "read" && (granted.has("read") || granted.has("write"))) return;
+  if (need === "write" && granted.has("write")) return;
+  if (need === "connectors" && (granted.has("connectors") || granted.has("write"))) return;
+  if (need === "media" && (granted.has("media") || granted.has("write"))) return;
+  throw new Error("This API key cannot call that tool.");
+}

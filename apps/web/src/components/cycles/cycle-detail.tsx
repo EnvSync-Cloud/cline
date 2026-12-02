@@ -1,5 +1,6 @@
 "use client";
 
+import { NewIssueDialog } from "@/components/issues/new-issue-dialog";
 import { StatusIcon, statusKind } from "@/components/issues/status-icon";
 import { createIssueAction, setIssueCycleAction } from "@/lib/actions";
 import { displayIssueKey } from "@cline/config/constants";
@@ -18,13 +19,13 @@ import {
   cn,
   toast,
 } from "@cline/ui";
-import { Check, ChevronRight, ChevronsUpDown, ListFilter, MoreHorizontal, PanelRight, Plus, SlidersHorizontal, Star } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ListFilter, MoreHorizontal, PanelRight, Plus, SlidersHorizontal, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CycleRail } from "./cycle-rail";
 import { CycleIcon, PersonDot, TeamSquare } from "./cycle-ui";
-import { cycleTitle, dayOf, shortDay, type DayPoint } from "./cycle-utils";
+import { cycleTitle, dateRange, dayOf, shortDay, statusLabel, type DayPoint } from "./cycle-utils";
 
 type GroupBy = "status" | "assignee" | "priority";
 type Group = { key: string; name: string; icon: ReactNode; issues: BoardIssue[]; order: number };
@@ -33,6 +34,7 @@ const KIND_ORDER = { progress: 0, todo: 1, backlog: 2, done: 3, canceled: 4 } as
 const PRIORITY_ORDER = ["urgent", "high", "medium", "low", "none"];
 const PRIORITY_NAME: Record<string, string> = { urgent: "Urgent", high: "High", medium: "Medium", low: "Low", none: "No priority" };
 const STAR_KEY = "cline:starred-cycles";
+const MENU = "border-[#2a2b31] bg-[#1c1d20] text-[13px]";
 
 function HeaderButton({ label, onClick, active, children }: { label: string; onClick?: () => void; active?: boolean; children: ReactNode }) {
   return (
@@ -169,14 +171,19 @@ export function CycleDetail({
   issues,
   points,
   today,
+  cycles,
+  actorName,
 }: {
   cycle: CycleItem;
   team: { name: string; key: string; color: string } | null;
   issues: BoardIssue[];
   points: DayPoint[];
   today: string;
+  cycles: CycleItem[];
+  actorName: string;
 }) {
   const [railOpen, setRailOpen] = useState(true);
+  const [composer, setComposer] = useState(false);
   const [groupBy, setGroupBy] = useState<GroupBy>("status");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [adding, setAdding] = useState<string | null>(null);
@@ -237,9 +244,21 @@ export function CycleDetail({
 
   const keep = (event: Event) => event.preventDefault();
 
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "c" || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.closest("[role=dialog],[role=menu]"))) return;
+      event.preventDefault();
+      setComposer(true);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <section className="flex h-screen min-w-0 flex-1 flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-1 border-b border-white/[0.06] px-4">
+      <header className="flex h-11 shrink-0 items-center gap-1 border-b border-[#1f2127] px-4">
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
           <Link href={teamHref} className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-muted-foreground hover:bg-white/[0.05] hover:text-foreground">
             {team ? <TeamSquare name={team.name} color={team.color} /> : null}
@@ -250,10 +269,28 @@ export function CycleDetail({
             Cycles
           </Link>
           <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground/60" />
-          <span className="flex items-center gap-1.5 px-1.5 py-1 font-medium text-foreground">
-            <CycleIcon className="text-foreground/80" />
-            {cycleTitle(cycle)}
-          </span>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label="Switch cycle" className="flex items-center gap-1.5 rounded-md px-1.5 py-1 font-medium text-foreground hover:bg-white/[0.05]">
+                <CycleIcon className="text-foreground/80" />
+                {cycleTitle(cycle)}
+                <ChevronDown className="h-3 w-3 text-muted-foreground" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className={cn("max-h-80 w-64 overflow-y-auto", MENU)}>
+              <DropdownMenuLabel>Cycles</DropdownMenuLabel>
+              {cycles.map((item) => (
+                <DropdownMenuItem key={item.id} asChild>
+                  <Link href={`/cycles/${item.id}`} className="flex items-center gap-2">
+                    <CycleIcon />
+                    <span className="min-w-0 flex-1 truncate">{cycleTitle(item)}</span>
+                    <span className="text-[11px] text-muted-foreground">{item.status === "active" ? statusLabel(item.status) : dateRange(item.startsAt, item.endsAt)}</span>
+                    {item.id === cycle.id ? <Check className="h-3.5 w-3.5" /> : null}
+                  </Link>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </nav>
         <HeaderButton label={starred ? "Unfavorite" : "Favorite"} onClick={toggleStar}>
           <Star className={cn("h-3.5 w-3.5", starred && "fill-amber-300 text-amber-300")} />
@@ -264,7 +301,7 @@ export function CycleDetail({
               <MoreHorizontal className="h-3.5 w-3.5" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-48 text-[13px]">
+          <DropdownMenuContent align="start" className={cn("w-48", MENU)}>
             <DropdownMenuItem
               onSelect={() => {
                 void navigator.clipboard?.writeText(window.location.href);
@@ -296,7 +333,7 @@ export function CycleDetail({
                 {filterCount > 0 ? <span className="tabular-nums">{filterCount}</span> : null}
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56 text-[13px]">
+            <DropdownMenuContent align="end" className={cn("w-56", MENU)}>
               <DropdownMenuItem onSelect={(event) => (keep(event), setHideDone(!hideDone))}>
                 <span className="flex-1">Hide completed</span>
                 {hideDone ? <Check className="h-3.5 w-3.5" /> : null}
@@ -349,7 +386,7 @@ export function CycleDetail({
                 <SlidersHorizontal className="h-3.5 w-3.5" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48 text-[13px]">
+            <DropdownMenuContent align="end" className={cn("w-48", MENU)}>
               <DropdownMenuLabel>Grouping</DropdownMenuLabel>
               {(
                 [
@@ -365,7 +402,7 @@ export function CycleDetail({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          <HeaderButton label={railOpen ? "Close sidebar" : "Open sidebar"} onClick={() => setRailOpen(!railOpen)} active={railOpen}>
+          <HeaderButton label={railOpen ? "Hide cycle summary" : "Show cycle summary"} onClick={() => setRailOpen(!railOpen)} active={railOpen}>
             <PanelRight className="h-3.5 w-3.5" />
           </HeaderButton>
         </div>
@@ -374,11 +411,30 @@ export function CycleDetail({
       <div className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 overflow-y-auto">
           {groups.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
-              <ChevronsUpDown className="mb-2 h-5 w-5 text-muted-foreground/50" />
-              <p className="text-[13px] text-foreground">{issues.length === 0 ? "No issues in this cycle" : "No issues match these filters"}</p>
-              <p className="text-[12px] text-muted-foreground">{issues.length === 0 ? "Add issues to this cycle from any issue's Cycle property." : "Clear the filters to see everything."}</p>
-            </div>
+            issues.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+                <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden className="mb-5 text-muted-foreground/70">
+                  <circle cx="24" cy="24" r="21" stroke="currentColor" strokeWidth="2" strokeDasharray="2 5.2" strokeLinecap="round" />
+                  <path d="M20 16.5v15l12-7.5-12-7.5Z" fill="currentColor" />
+                </svg>
+                <h3 className="text-[15px] font-medium text-foreground">{cycleTitle(cycle)}</h3>
+                <p className="mt-2 max-w-[400px] text-[13px] leading-5 text-muted-foreground">Cycles are time-boxed periods of work that help your team focus and ship at a steady pace.</p>
+                <p className="mt-2 max-w-[400px] text-[13px] leading-5 text-muted-foreground">Add issues from the backlog or create new ones here, and unfinished work can roll over automatically when the cycle ends.</p>
+                <button
+                  type="button"
+                  onClick={() => setComposer(true)}
+                  className="mt-5 inline-flex h-7 items-center gap-2 rounded-md bg-[#5e6ad2] pl-3 pr-1.5 text-[13px] font-medium text-white transition-colors hover:bg-[#6c78e0]"
+                >
+                  Create new issue
+                  <kbd className="inline-flex h-4 min-w-4 items-center justify-center rounded bg-white/20 px-1 text-[10px] font-medium leading-none">C</kbd>
+                </button>
+              </div>
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
+                <p className="text-[13px] text-foreground">No issues match these filters</p>
+                <p className="text-[12px] text-muted-foreground">Clear the filters to see everything.</p>
+              </div>
+            )
           ) : (
             groups.map((group) => {
               const isCollapsed = collapsed[group.key] === true;
@@ -421,8 +477,9 @@ export function CycleDetail({
             })
           )}
         </div>
-        {railOpen ? <CycleRail cycle={cycle} issues={issues} points={points} today={today} /> : null}
+        {railOpen ? <CycleRail cycle={cycle} issues={issues} points={points} today={today} cyclesHref={cyclesHref} settingsHref={team ? `/teams/${team.key}/cycles` : null} /> : null}
       </div>
+      <NewIssueDialog open={composer} onOpenChange={setComposer} teamId={cycle.teamId} cycleId={cycle.id} actorName={actorName} />
     </section>
   );
 }

@@ -53,6 +53,7 @@ export function NewIssueDialog({
   teamId: initialTeamId,
   boardId: initialBoardId,
   projectId: initialProjectId,
+  cycleId: initialCycleId,
   state = "Backlog",
   actorName,
 }: {
@@ -61,6 +62,7 @@ export function NewIssueDialog({
   teamId?: string | null;
   boardId?: string | null;
   projectId?: string | null;
+  cycleId?: string | null;
   state?: WorkflowState;
   actorName: string;
 }) {
@@ -82,7 +84,7 @@ export function NewIssueDialog({
   const [projectId, setProjectId] = useState<string | null>(initialProjectId ?? null);
   const [estimate, setEstimate] = useState<number | null>(null);
   const [labelIds, setLabelIds] = useState<string[]>([]);
-  const [cycleId, setCycleId] = useState<string | null>(null);
+  const [cycleId, setCycleId] = useState<string | null>(initialCycleId ?? null);
   const [dueDate, setDueDate] = useState("");
   const [links, setLinks] = useState<{ title: string; url: string }[]>([]);
   const [linkDraft, setLinkDraft] = useState("");
@@ -113,6 +115,7 @@ export function NewIssueDialog({
     if (!open) return;
     setIssueState(state);
     setProjectId(initialProjectId ?? null);
+    setCycleId(initialCycleId ?? null);
     setRepoTouched(false);
     setRepo(null);
     setNotice(null);
@@ -128,7 +131,7 @@ export function NewIssueDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, state, initialProjectId, initialTeamId]);
+  }, [open, state, initialProjectId, initialCycleId, initialTeamId]);
 
   useEffect(() => {
     if (!open) return;
@@ -180,7 +183,7 @@ export function NewIssueDialog({
     setAssigneeId(null);
     setEstimate(null);
     setLabelIds([]);
-    setCycleId(null);
+    setCycleId(initialCycleId ?? null);
     setDueDate("");
     setLinks([]);
     setLinkDraft("");

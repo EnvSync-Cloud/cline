@@ -80,9 +80,9 @@ export function NotificationsForm({
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-8 py-8">
-      <h1 className="text-sm font-medium">Notifications</h1>
-      <p className="mt-1 text-xs text-muted-foreground">Choose a channel per event. Delivery starts in a later phase. Slack webhooks stay hidden until they can be encrypted.</p>
+    <div className="mx-auto w-full max-w-[680px] px-8 py-10">
+      <h1 className="text-[22px] font-semibold tracking-tight text-foreground">Notifications</h1>
+      <p className="mt-1 text-[13px] text-muted-foreground">Choose a channel per event. Delivery starts in a later phase. Slack webhooks stay hidden until they can be encrypted.</p>
       <Table className="mt-6">
         <TableHeader>
           <TableRow>

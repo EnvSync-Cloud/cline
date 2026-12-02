@@ -95,11 +95,11 @@ export function MembersPanel({
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-8 py-8">
+    <div className="mx-auto w-full max-w-[920px] px-8 py-10">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-sm font-medium">Members</h1>
-          <p className="mt-1 text-xs text-muted-foreground">Roles, access, and invites. Removed people stay on historical work.</p>
+          <h1 className="text-[22px] font-semibold tracking-tight text-foreground">Members</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">Roles, access, and invites. Removed people stay on historical work.</p>
         </div>
         <div className="flex gap-2">
           <Button variant="secondary" onClick={() => setLinkOpen(true)}>

@@ -4,8 +4,11 @@ import { createCustomEmojiAction, deleteCustomEmojiAction } from "@/lib/actions"
 import { uploadWorkspaceImage } from "@/lib/upload-image";
 import { MAX_CUSTOM_EMOJI_BYTES } from "@cline/config";
 import type { CustomEmojiRecord } from "@cline/db";
-import { AlertDialog, Button, Input, toast } from "@cline/ui";
-import { useState } from "react";
+import { AlertDialog, cn, toast } from "@cline/ui";
+import { Plus, Trash2, Upload } from "lucide-react";
+import { useRef, useState } from "react";
+import { settingsInputClass, settingsPrimaryButtonClass } from "./settings-card";
+import { RowMenu, SettingsEmpty, SettingsList, SettingsShell, settingsGhostButtonClass } from "./settings-kit";
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : "Could not save.";
@@ -16,6 +19,8 @@ export function EmojiManager({ initial }: { initial: CustomEmojiRecord[] }) {
   const [shortcode, setShortcode] = useState("");
   const [pending, setPending] = useState(false);
   const [removeId, setRemoveId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   async function upload(file: File) {
     if (file.size > MAX_CUSTOM_EMOJI_BYTES) {
@@ -32,6 +37,7 @@ export function EmojiManager({ initial }: { initial: CustomEmojiRecord[] }) {
       const created = await createCustomEmojiAction({ shortcode, mediaId });
       setEmojis((current) => [...current, created].sort((a, b) => a.shortcode.localeCompare(b.shortcode)));
       setShortcode("");
+      setAdding(false);
       toast("Emoji added");
     } catch (error) {
       toast("Could not add the emoji", messageOf(error));
@@ -41,39 +47,63 @@ export function EmojiManager({ initial }: { initial: CustomEmojiRecord[] }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-8 py-8">
-      <h1 className="text-sm font-medium">Emojis</h1>
-      <p className="mt-1 text-xs text-muted-foreground">Workspace emoji stored in R2. Use them as :shortcode: in comments and icons.</p>
-      <form
-        className="mt-6 flex flex-wrap items-end gap-2"
-        onSubmit={(event) => event.preventDefault()}
-      >
-        <label className="text-xs text-muted-foreground">
-          Shortcode
-          <Input value={shortcode} onChange={(event) => setShortcode(event.target.value)} placeholder="party_parrot" className="mt-1 w-48" disabled={pending} />
-        </label>
-        <Input
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
-          className="max-w-xs text-xs"
-          disabled={pending}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) void upload(file);
+    <SettingsShell
+      title="Emojis"
+      description="Custom workspace emoji. Use them as :shortcode: in comments, descriptions and icons."
+      actions={
+        !adding ? (
+          <button type="button" className={settingsPrimaryButtonClass} onClick={() => setAdding(true)}>
+            <Plus /> Add emoji
+          </button>
+        ) : null
+      }
+    >
+      {adding ? (
+        <form
+          className="flex items-center gap-2 rounded-[8px] border border-[#2b2c31] bg-[#1a1b1e] p-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!shortcode.trim()) return;
+            fileRef.current?.click();
           }}
-        />
-      </form>
-      <ul className="mt-6 flex flex-col gap-2">
-        {emojis.length === 0 ? <li className="text-xs text-muted-foreground">No custom emoji yet.</li> : null}
-        {emojis.map((emoji) => (
-          <li key={emoji.id} className="flex items-center gap-3 rounded-md border border-border px-3 py-2">
-            <img src={`/api/media/${emoji.mediaId}`} alt="" className="h-5 w-5" />
-            <span className="min-w-0 flex-1 font-mono text-xs">:{emoji.shortcode}:</span>
-            <Button type="button" variant="ghost" onClick={() => setRemoveId(emoji.id)}>Delete</Button>
-          </li>
-        ))}
-      </ul>
+        >
+          <div className={cn(settingsInputClass, "flex flex-1 items-center gap-0 px-0 focus-within:border-[#5e6ad2]")}>
+            <span className="pl-2.5 text-[#6b6c72]">:</span>
+            <input autoFocus value={shortcode} onChange={(event) => setShortcode(event.target.value.replace(/[^a-z0-9_+-]/gi, "_").toLowerCase())} placeholder="party_parrot" aria-label="Shortcode" disabled={pending} className="h-full min-w-0 flex-1 bg-transparent font-mono text-[12px] outline-none" />
+            <span className="pr-2.5 text-[#6b6c72]">:</span>
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            hidden
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void upload(file);
+            }}
+          />
+          <button type="button" className={settingsGhostButtonClass} onClick={() => setAdding(false)}>
+            Cancel
+          </button>
+          <button type="submit" className={settingsPrimaryButtonClass} disabled={pending || !shortcode.trim()}>
+            <Upload /> {pending ? "Uploading…" : "Upload image"}
+          </button>
+        </form>
+      ) : null}
+      <SettingsList>
+        {emojis.length === 0 ? (
+          <SettingsEmpty title="No custom emoji yet" description="Upload a square image up to 128KB. It becomes available everywhere as :shortcode:." />
+        ) : (
+          emojis.map((emoji) => (
+            <div key={emoji.id} className="group flex h-[44px] items-center gap-3 border-t border-[#1f2127] px-3 first:border-t-0 hover:bg-white/[0.02]">
+              <img src={`/api/media/${emoji.mediaId}`} alt="" className="h-5 w-5 object-contain" />
+              <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-[#e6e6e8]">:{emoji.shortcode}:</span>
+              <RowMenu label={`:${emoji.shortcode}: actions`} actions={[{ label: "Delete", icon: <Trash2 />, danger: true, onSelect: () => setRemoveId(emoji.id) }]} />
+            </div>
+          ))
+        )}
+      </SettingsList>
       <AlertDialog
         open={removeId !== null}
         onOpenChange={(open) => { if (!open) setRemoveId(null); }}
@@ -95,6 +125,6 @@ export function EmojiManager({ initial }: { initial: CustomEmojiRecord[] }) {
             .finally(() => setPending(false));
         }}
       />
-    </div>
+    </SettingsShell>
   );
 }

@@ -19,9 +19,9 @@ const ROWS: [string, string, string][] = [
 export function PermissionsPanel({ admins }: { admins: Pick<MemberRecord, "id" | "email" | "name" | "role" | "status">[] }) {
   const nameOf = useDisplayName();
   return (
-    <div className="mx-auto w-full max-w-3xl px-8 py-8">
-      <h1 className="text-sm font-medium">Permissions</h1>
-      <p className="mt-1 text-xs text-muted-foreground">Admin and member access for this workspace. Transfer ownership by promoting another admin, then demoting yourself when you are not the last admin.</p>
+    <div className="mx-auto w-full max-w-[680px] px-8 py-10">
+      <h1 className="text-[22px] font-semibold tracking-tight text-foreground">Permissions</h1>
+      <p className="mt-1 text-[13px] text-muted-foreground">Admin and member access for this workspace. Transfer ownership by promoting another admin, then demoting yourself when you are not the last admin.</p>
       <Table className="mt-6">
         <TableHeader>
           <TableRow>

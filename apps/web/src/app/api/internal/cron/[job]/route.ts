@@ -1,5 +1,6 @@
+import { captureCycleDiff } from "@/lib/analytics/cycle-diff";
 import { getEnv } from "@cline/config";
-import { runCycleJob, runDigestJob, runRepoSyncJob, runStatsJob, runUsageJob } from "@cline/db";
+import { listTeamCycles, runCycleJob, runDigestJob, runRepoSyncJob, runStatsJob, runUsageJob } from "@cline/db";
 import { installPhase5, runWebhookJob } from "@cline/integrations";
 
 installPhase5();
@@ -11,7 +12,12 @@ async function run(request: Request, context: { params: Promise<{ job: string }>
   const header = request.headers.get("x-cron-secret") || request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
   if (!secret || header !== secret) return new Response("Unauthorized", { status: 401 });
   const { job } = await context.params;
-  if (job === "cycles") return Response.json(await runCycleJob());
+  if (job === "cycles") {
+    const before = await listTeamCycles();
+    const result = await runCycleJob();
+    captureCycleDiff("workspace", before, await listTeamCycles());
+    return Response.json(result);
+  }
   if (job === "stats") return Response.json(await runStatsJob());
   if (job === "digest") return Response.json(await runDigestJob());
   if (job === "repo-sync") return Response.json(await runRepoSyncJob());

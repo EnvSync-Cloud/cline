@@ -1,5 +1,6 @@
 "use client";
 
+import { captureDocEdited } from "@/lib/analytics/client";
 import { publishBlockSelection } from "@/components/docs/doc-events";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { ConfigExtension } from "@blocksuite/block-std";
@@ -273,6 +274,7 @@ export function BlockSuiteEditor({
     let timer = 0;
     let editor: AffineEditorContainer | null = null;
     let stopWatching: (() => void) | null = null;
+    let stopEdit: (() => void) | null = null;
 
     // BlockSuite addresses blobs by the SHA-256 of their bytes and later asks for them by that same id,
     // so the server stores each blob under a key derived from the id (`blobs/<id>`) and serves it back
@@ -363,6 +365,8 @@ export function BlockSuiteEditor({
     const teardown = () => {
       disposed = true;
       window.clearTimeout(timer);
+      stopEdit?.();
+      stopEdit = null;
       stopWatching?.();
       stopWatching = null;
       const element = editor;
@@ -431,6 +435,21 @@ export function BlockSuiteEditor({
         if (disposed || mounted || synced) return;
         setBanner(initialTextRef.current.trim() ? "Offline. Showing the last saved text until sync reconnects." : "Offline. The editor will open when sync reconnects.");
       }, 3500);
+
+      let editTimer = 0;
+      const onDocUpdate = () => {
+        if (disposed || readOnly || !synced || ownerTypeRef.current !== "doc") return;
+        if (!hostRef.current?.contains(document.activeElement)) return;
+        window.clearTimeout(editTimer);
+        editTimer = window.setTimeout(() => {
+          if (!disposed) captureDocEdited(docId);
+        }, 1500);
+      };
+      doc.spaceDoc.on("update", onDocUpdate);
+      stopEdit = () => {
+        window.clearTimeout(editTimer);
+        doc.spaceDoc.off("update", onDocUpdate);
+      };
 
       return teardown;
     } catch (error) {

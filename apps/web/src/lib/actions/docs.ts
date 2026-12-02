@@ -24,6 +24,7 @@ import {
   type DocRecord,
 } from "@cline/db";
 import { revalidatePath } from "next/cache";
+import { captureServerEvent } from "../analytics/server";
 import { getSession } from "../auth";
 import { actorId, audit } from "../action-context";
 
@@ -163,6 +164,7 @@ export async function unpublishDocAction(docId: string) {
 export async function updateDocTitleAction(id: string, title: string) {
   const { userId } = await requireDocRole(id, "editor");
   const doc = await updateDoc({ id, title, updatedBy: userId });
+  captureServerEvent(userId, "doc_edited", { docId: id, field: "title" });
   revalidatePath("/docs");
   revalidatePath(`/docs/${id}`);
   return doc;
@@ -171,6 +173,7 @@ export async function updateDocTitleAction(id: string, title: string) {
 export async function updateDocIconAction(id: string, icon: string | null) {
   const { userId } = await requireDocRole(id, "editor");
   const doc = await updateDoc({ id, icon, updatedBy: userId });
+  captureServerEvent(userId, "doc_edited", { docId: id, field: "icon" });
   revalidatePath("/docs");
   revalidatePath(`/docs/${id}`);
   return doc;
@@ -185,6 +188,7 @@ export async function updateFolderIconAction(id: string, icon: string | null) {
 export async function updateDocScopeAction(id: string, teamId: string | null) {
   const { userId } = await requireDocRole(id, "editor");
   const doc = await updateDoc({ id, teamId, projectId: null, updatedBy: userId });
+  captureServerEvent(userId, "doc_edited", { docId: id, field: "scope" });
   revalidatePath("/docs");
   revalidatePath(`/docs/${id}`);
   return doc;

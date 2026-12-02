@@ -1,5 +1,6 @@
 "use client";
 
+import { resetAnalytics } from "@/lib/analytics/client";
 import { updateWorkspaceNameAction } from "@/lib/actions";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, cn } from "@cline/ui";
 import { LogOut, PenLine, Search, Settings, SlidersHorizontal, UserPlus } from "lucide-react";
@@ -108,7 +109,7 @@ export function WorkspaceMenu({
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
-            <a href="/api/auth/logout">
+            <a href="/api/auth/logout" onClick={() => resetAnalytics()}>
               <LogOut className="h-3.5 w-3.5" />
               Sign out
             </a>

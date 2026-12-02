@@ -23,6 +23,7 @@ import {
   deleteView,
   deleteWorkflowState,
   ensureUpcomingCycles,
+  listTeamCycles,
   getIssueById,
   getProject,
   getWorkspaceSettings,
@@ -72,6 +73,8 @@ import {
 import type { ViewFilter } from "@cline/helpers";
 import type { HealthValue, InitiativeStatus, ProjectStatusCategory, ReleaseStatus, WorkflowCategory, WorkflowScope } from "@cline/config/constants";
 import { revalidatePath } from "next/cache";
+import { captureCycleDiff } from "../analytics/cycle-diff";
+import { captureServerEvent } from "../analytics/server";
 import { actor, actorId, audit, requireAdmin } from "../action-context";
 
 function refresh() {
@@ -359,21 +362,28 @@ export async function transitionIssueAction(input: { id: string; toStateId?: str
   const user = await actor();
   const issue = await transitionIssue({ ...input, actorId: user.id, enforce: true });
   await audit("issue.state_changed", "issue", input.id, { toStateId: input.toStateId, state: input.state });
+  captureServerEvent(user.id, "issue_moved", { issueId: input.id, state: input.state ?? null, toStateId: input.toStateId ?? null });
   refresh();
   return issue;
 }
 
 export async function updateTeamCycleSettingsAction(input: { teamId: string; enabled?: boolean; durationWeeks?: number; startDay?: number; cooldownWeeks?: number; upcomingCount?: number; autoAddStarted?: boolean; rolloverUnfinished?: boolean }) {
-  await actorId();
+  const userId = await actorId();
+  const before = await listTeamCycles(input.teamId);
   const settings = await updateTeamCycleSettings(input);
+  captureServerEvent(userId, "cycle_settings_updated", { teamId: input.teamId, enabled: settings.enabled });
+  captureCycleDiff(userId, before, await listTeamCycles(input.teamId));
   await audit("cycle.settings_updated", "team", input.teamId, { enabled: settings.enabled });
   refresh();
   return settings;
 }
 
 export async function ensureCyclesAction(teamId?: string) {
-  await actorId();
-  return ensureUpcomingCycles(teamId);
+  const userId = await actorId();
+  const before = await listTeamCycles(teamId);
+  const created = await ensureUpcomingCycles(teamId);
+  captureCycleDiff(userId, before, await listTeamCycles(teamId));
+  return created;
 }
 
 export async function saveDeployScriptAction(input: { id?: string; name: string; description?: string; language: "javascript" | "shell"; source: string; timeoutMs?: number }) {

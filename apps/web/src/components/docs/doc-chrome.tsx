@@ -8,6 +8,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { captureEvent } from "@/lib/analytics/client";
 import { useDisplayName } from "@/components/providers/preferences-provider";
 import { createCommentAction, publishDocAction, resolveCommentAction, saveDocAsTemplateAction, setDocPermissionAction, setDocRestrictedAction, unpublishDocAction } from "@/lib/actions";
 import type { EditorMention } from "@/components/editor/blocksuite-editor";
@@ -61,6 +62,10 @@ export function DocChrome({
   const [focusId, setFocusId] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
+
+  useEffect(() => {
+    captureEvent("doc_opened", { docId });
+  }, [docId]);
 
   useEffect(() => {
     if (!flash) return;

@@ -1,6 +1,7 @@
 "use client";
 
 import type { TeamTreeNode } from "@cline/db";
+import { resetAnalytics } from "@/lib/analytics/client";
 import { useDisplayName, usePreferences } from "@/components/providers/preferences-provider";
 import {
   Avatar,
@@ -173,7 +174,7 @@ export function AppShell({
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <a href="/api/auth/logout">
+                  <a href="/api/auth/logout" onClick={() => resetAnalytics()}>
                     <LogOut className="h-3.5 w-3.5" />
                     Sign out
                   </a>

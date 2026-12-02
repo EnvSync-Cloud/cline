@@ -1,3 +1,4 @@
+import { PostHogProvider } from "@/components/analytics/posthog-provider";
 import { getAccountSession } from "@/lib/auth";
 import { MentionMembersProvider } from "@/components/mentions/mention-provider";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
@@ -49,6 +50,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
   }
   return (
     <Suspense fallback={<div className="min-h-screen bg-background" />}>
+      <PostHogProvider user={{ id: session.user.id, email: session.user.email, name: session.user.name }}>
       <PreferencesProvider initial={preferences ?? { userId: session.user.id, displayNameMode: "full", firstDayOfWeek: 1, defaultHomeView: "my_issues", convertEmoticons: true, commentSendKey: "cmd_enter", fontSize: "default", pointerCursors: false, underlineLinks: false, disableAnimated: false, theme: "dark", diagramStyle: "mermaid", uiState: {}, updatedAt: new Date(0).toISOString() }} emojis={emojis}>
         <MentionMembersProvider members={mentionMembers}>
         <AppShell
@@ -66,6 +68,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
         </AppShell>
         </MentionMembersProvider>
       </PreferencesProvider>
+      </PostHogProvider>
     </Suspense>
   );
 }

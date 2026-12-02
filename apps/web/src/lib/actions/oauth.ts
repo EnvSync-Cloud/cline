@@ -18,6 +18,7 @@ import {
 } from "@cline/db";
 import { dcrRegistrationEnabled } from "@cline/config";
 import { redirect } from "next/navigation";
+import { captureServerEvent } from "../analytics/server";
 
 function field(form: FormData, name: string): string {
   const value = form.get(name);
@@ -83,6 +84,7 @@ export async function createOAuthAppAction(input: {
   try {
     const created = await createOAuthApp({ ...input, createdBy: admin.id });
     await audit("oauth_app.created", "oauth_app", created.app.id, { name: created.app.name, isAgent: created.app.isAgent });
+    captureServerEvent(admin.id, "oauth_app_created", { appId: created.app.id, name: created.app.name, isAgent: created.app.isAgent });
     return created;
   } catch (error) {
     friendlyAppError(error);

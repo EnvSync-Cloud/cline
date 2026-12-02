@@ -1,3 +1,4 @@
+import { captureServerEvent } from "@/lib/analytics/server";
 import { cookieOptions, issueSession } from "@/lib/auth";
 import { challengeFromClientData } from "@/lib/passkey";
 import { SESSION_COOKIE } from "@cline/config";
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
     await touchPasskey(passkey.id, verified.newCounter);
     const issued = await issueSession(user.id, request.headers);
     await recordAudit({ actorId: user.id, action: "auth.login", entityType: "user", entityId: user.id, metadata: { method: "passkey" } });
+    captureServerEvent(user.id, "auth_login", { method: "passkey" });
     void noteUsage("logins", user.id).catch(() => undefined);
     const response = NextResponse.json({ ok: true });
     response.cookies.set(SESSION_COOKIE, issued.token, { ...cookieOptions, maxAge: issued.maxAge });

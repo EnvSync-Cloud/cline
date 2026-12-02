@@ -2,6 +2,7 @@
 
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { setViewPreferenceAction } from "@/lib/actions/view-preferences";
+import { captureEvent } from "@/lib/analytics/client";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { VIEW_PREFS_STORAGE, readViewPrefs, sanitizePreference, type IssueStatusMode, type IssueViewMode, type ViewPreference } from "./view-preferences";
 
@@ -66,7 +67,15 @@ export function useViewPreference(contextKey: string, defaults: Partial<Resolved
 
   const update = useCallback(
     (patch: Partial<Resolved>) => {
-      const next = { ...stateRef.current, ...patch };
+      const previous = stateRef.current;
+      const next = { ...previous, ...patch };
+      if (patch.viewMode && patch.viewMode !== previous.viewMode) {
+        const label = patch.viewMode === "board" ? "Board" : patch.viewMode === "list" ? "List" : "Gantt";
+        captureEvent("view_switched", { mode: patch.viewMode, label, context: contextKey, kind: "layout" });
+      }
+      if (patch.statusMode && patch.statusMode !== previous.statusMode) {
+        captureEvent("view_switched", { mode: patch.statusMode, label: patch.statusMode === "unified" ? "Unified" : "Native", context: contextKey, kind: "status" });
+      }
       stateRef.current = next;
       setState(next);
       const pref: ViewPreference = { ...next, updatedAt: Date.now() };

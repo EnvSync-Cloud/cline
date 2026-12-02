@@ -17,13 +17,14 @@ const nextConfig: NextConfig = {
     "@cline/config",
     "@cline/integrations",
     "sharp",
+    "posthog-node",
   ],
   webpack: (config, { isServer, nextRuntime }) => {
     if (isServer && nextRuntime !== "edge") {
       config.externals.push(({ request }: { request?: string }, callback: (error?: Error | null, result?: string) => void) => {
         if (!request) return callback();
         const workspaceServerPackage = request.startsWith("@cline/") && !request.startsWith("@cline/ui");
-        if (workspaceServerPackage || request === "postgres" || request === "nodemailer" || request === "openid-client" || request.startsWith("@aws-sdk/")) {
+        if (workspaceServerPackage || request === "postgres" || request === "nodemailer" || request === "openid-client" || request === "posthog-node" || request.startsWith("posthog-node/") || request.startsWith("@aws-sdk/")) {
           return callback(null, `commonjs ${request}`);
         }
         callback();

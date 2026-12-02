@@ -31,6 +31,7 @@ import {
   type BoardIssue,
 } from "@cline/db";
 import { revalidatePath } from "next/cache";
+import { captureServerEvent } from "../analytics/server";
 import { actor, actorId, audit } from "../action-context";
 
 export async function loadBoard() {
@@ -91,6 +92,7 @@ export async function createIssueAction(input: {
     workflowStateId: input.workflowStateId,
   });
   await audit("issue.created", "issue", issue.id, { state: issue.state, number: issue.number });
+  captureServerEvent(createdBy, "issue_created", { issueId: issue.id, state: issue.state });
   revalidatePath("/");
   return issue;
 }
@@ -99,6 +101,7 @@ export async function moveIssueAction(input: { id: string; state?: WorkflowState
   const userId = await actorId();
   const issue = await moveIssue({ ...input, actorId: userId });
   await audit("issue.state_changed", "issue", input.id, { state: input.state, toStateId: input.toStateId });
+  captureServerEvent(userId, "issue_moved", { issueId: input.id, state: input.state ?? null, toStateId: input.toStateId ?? null });
   revalidatePath("/");
   return issue;
 }
@@ -122,6 +125,8 @@ export async function updateIssueAction(input: {
   const userId = await actorId();
   const issue = await updateIssue({ ...input, actorId: userId });
   await audit("issue.updated", "issue", input.id, { fields: Object.keys(input).filter((key) => key !== "id") });
+  captureServerEvent(userId, "issue_updated", { issueId: input.id });
+  if (input.state) captureServerEvent(userId, "issue_moved", { issueId: input.id, state: input.state, toStateId: null });
   revalidatePath("/");
   revalidatePath("/issues", "layout");
   return issue;
@@ -137,8 +142,9 @@ export async function setIssueLabelsAction(issueId: string, labelIds: string[]) 
 }
 
 export async function createCycleAction(name: string) {
-  await actorId();
+  const userId = await actorId();
   const cycle = await createCycle({ name });
+  captureServerEvent(userId, "cycle_created", { cycleId: cycle.id, name: cycle.name, teamId: cycle.teamId });
   revalidatePath("/");
   return cycle;
 }

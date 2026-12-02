@@ -65,6 +65,11 @@ const envSchema = z.object({
   BOOTSTRAP_ADMIN_EMAIL: optionalString,
   /** "DCR registration" feature flag. Off unless set to 1/true/on/yes. */
   FEATURE_DCR_REGISTRATION: optionalString,
+  NEXT_PUBLIC_POSTHOG_KEY: optionalString,
+  NEXT_PUBLIC_POSTHOG_HOST: requiredString("https://us.i.posthog.com"),
+  POSTHOG_PROJECT_ID: optionalString,
+  POSTHOG_PERSONAL_API_KEY: optionalString,
+  POSTHOG_API_HOST: requiredString("https://us.posthog.com"),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -111,4 +116,41 @@ export function flagEnabled(value: string | null | undefined): boolean {
  */
 export function dcrRegistrationEnabled(): boolean {
   return flagEnabled(process.env.FEATURE_DCR_REGISTRATION);
+}
+
+export const DEFAULT_POSTHOG_HOST = "https://us.i.posthog.com";
+export const DEFAULT_POSTHOG_API_HOST = "https://us.posthog.com";
+
+export type PostHogEnv = {
+  key: string;
+  host: string;
+  projectId: string;
+  personalApiKey: string;
+  apiHost: string;
+  clientConfigured: boolean;
+  queryConfigured: boolean;
+  missing: string[];
+};
+
+/** Public capture key and private HogQL credentials. Empty values leave analytics disabled. */
+export function posthogEnv(env: Env = getEnv()): PostHogEnv {
+  const key = env.NEXT_PUBLIC_POSTHOG_KEY.trim();
+  const host = (env.NEXT_PUBLIC_POSTHOG_HOST || DEFAULT_POSTHOG_HOST).replace(/\/$/, "");
+  const projectId = env.POSTHOG_PROJECT_ID.trim();
+  const personalApiKey = env.POSTHOG_PERSONAL_API_KEY.trim();
+  const apiHost = (env.POSTHOG_API_HOST || DEFAULT_POSTHOG_API_HOST).replace(/\/$/, "");
+  const missing: string[] = [];
+  if (!key) missing.push("NEXT_PUBLIC_POSTHOG_KEY");
+  if (!projectId) missing.push("POSTHOG_PROJECT_ID");
+  if (!personalApiKey) missing.push("POSTHOG_PERSONAL_API_KEY");
+  return {
+    key,
+    host,
+    projectId,
+    personalApiKey,
+    apiHost,
+    clientConfigured: key.length > 0,
+    queryConfigured: projectId.length > 0 && personalApiKey.length > 0,
+    missing,
+  };
 }

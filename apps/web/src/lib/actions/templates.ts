@@ -12,6 +12,7 @@ import {
 } from "@cline/db";
 import type { WorkflowState } from "@cline/config";
 import { revalidatePath } from "next/cache";
+import { captureServerEvent } from "../analytics/server";
 import { actor, actorId, audit } from "../action-context";
 
 function refresh() {
@@ -62,6 +63,7 @@ export async function createIssueFromTemplateAction(input: {
   const user = await actor();
   const issue = await createIssueFromTemplate({ ...input, actorId: user.id, actorName: user.name || user.email });
   await audit("issue.created", "issue", issue.id, { templateId: input.templateId, number: issue.number });
+  captureServerEvent(user.id, "issue_created", { issueId: issue.id, state: issue.state, templateId: input.templateId });
   refresh();
   return issue;
 }

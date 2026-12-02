@@ -32,6 +32,8 @@
     "lucide-react": "0.468.0",
     "mermaid": "^12.4.1",
     "next": "^15.1.0",
+    "posthog-js": "^1.456.7",
+    "posthog-node": "^6.3.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-markdown": "9",

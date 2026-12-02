@@ -16,6 +16,7 @@ export * from "./workspace-export.js";
 export * from "./importers/index.js";
 export * from "./oidc.js";
 export * from "./fanout.js";
+export * from "./posthog.js";
 export { installPhase5 } from "./phase5.js";
 export { attemptWebhookDelivery, dispatchAgentEvent, installPhase7, runWebhookJob } from "./webhooks.js";
 import { installPhase5 } from "./phase5.js";

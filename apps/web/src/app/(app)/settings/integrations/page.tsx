@@ -1,6 +1,7 @@
 import { SettingsShell } from "@/components/settings/settings-kit";
 import { listIntegrations, listProjectWebhooks } from "@cline/db";
-import { CalendarDays, ChevronRight, Github, MessageCircle, Plug, Slack } from "lucide-react";
+import { analyticsStatus } from "@cline/integrations";
+import { BarChart3, CalendarDays, ChevronRight, Github, MessageCircle, Plug, Slack } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -40,6 +41,7 @@ function IntegrationRow({ href, label, description, icon, tint, status, connecte
 
 export default async function IntegrationsPage() {
   const [integrations, hooks] = await Promise.all([listIntegrations(), listProjectWebhooks()]);
+  const posthog = analyticsStatus();
   const byProvider = new Map(integrations.map((item) => [item.provider, item]));
   return (
     <SettingsShell title="Integrations" description="Connect Cline to the tools your team already uses. Tokens stay encrypted and are never shown here.">
@@ -54,6 +56,15 @@ export default async function IntegrationsPage() {
             tint="#a5b4fc"
             status="Available"
             connected
+          />
+          <IntegrationRow
+            href="/settings/integrations/posthog"
+            label="PostHog"
+            description="Product analytics, funnels, and HogQL inside the workspace"
+            icon={<BarChart3 className="h-[18px] w-[18px]" />}
+            tint="#5e6ad2"
+            status={posthog.queryConfigured ? "Connected" : "Not connected"}
+            connected={posthog.queryConfigured}
           />
           {CARDS.map((card) => {
             const row = byProvider.get(card.provider);

@@ -6,6 +6,7 @@ import {
   Activity,
   ArrowLeft,
   ArrowUpDown,
+  BarChart3,
   Bell,
   Blocks,
   Building2,
@@ -93,6 +94,7 @@ const GROUPS: { label: string; icon: LucideIcon; admin?: boolean; items: NavItem
       ["/settings/integrations", "All integrations", Puzzle],
       ["/settings/integrations/mcp", "MCP", Plug, "claude cursor ai client mcp server"],
       ["/settings/integrations/github", "GitHub", Github],
+      ["/settings/integrations/posthog", "PostHog", BarChart3, "analytics hogql"],
     ]
   },
   {

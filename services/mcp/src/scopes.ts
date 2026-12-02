@@ -1,6 +1,9 @@
 import type { McpActor } from "./actor.js";
 import { currentActor } from "./actor.js";
 
+/** Read-scoped even though the name does not start with list_ or get_. */
+const READ_TOOLS = new Set(["run_hogql_query"]);
+
 /** Admin-only tools. Checked before the name heuristic so `list_deploy_scripts` stays admin. */
 export const ADMIN_TOOLS = new Set([
   "set_team_estimate_scale",
@@ -53,6 +56,7 @@ export const ADMIN_TOOLS = new Set([
 
 function neededScope(name: string): "read" | "write" | "admin" | "connectors" | "media" {
   if (ADMIN_TOOLS.has(name)) return "admin";
+  if (READ_TOOLS.has(name)) return "read";
   if (name.startsWith("connectors_")) return "connectors";
   if (name.startsWith("media_")) return "media";
   if (/^(list_|get_|unread_|search_|count_|preview_)/.test(name)) return "read";

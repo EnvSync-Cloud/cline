@@ -27,6 +27,7 @@ import { registerPhase4Tools } from "./phase4-tools.js";
 import { registerPhase5Tools } from "./phase5-tools.js";
 import { registerPhase6Tools } from "./phase6-tools.js";
 import { registerPhase7Tools } from "./phase7-tools.js";
+import { registerAnalyticsTools } from "./analytics-tools.js";
 import { registerPhase8Tools } from "./phase8-tools.js";
 import { registerPreferenceTools } from "./preferences-tools.js";
 import { assertToolScope } from "./scopes.js";
@@ -270,6 +271,7 @@ function createMcpServer() {
   registerPhase6Tools(server);
   registerPhase7Tools(server);
   registerPhase8Tools(server);
+  registerAnalyticsTools(server);
   return server;
 }
 

@@ -48,6 +48,7 @@ const MORE = [
   ["/announcements", "Announcements"],
   ["/media", "Media"],
   ["/settings/administration/usage", "Usage"],
+  ["/analytics", "Analytics"],
 ] as const;
 
 export function Sidebar({

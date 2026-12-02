@@ -55,6 +55,7 @@ export {
   setFolderRestrictedAction,
   unpublishDocAction,
   updateDocIconAction,
+  updateDocScopeAction,
   updateDocTitleAction,
   updateFolderIconAction,
 } from "./docs";

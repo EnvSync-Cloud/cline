@@ -96,7 +96,7 @@ export async function createPage(input: {
   return toRecord(row);
 }
 
-export async function updateDoc(input: { id: string; title?: string; plainText?: string; icon?: string | null; updatedBy?: string | null }): Promise<DocRecord | null> {
+export async function updateDoc(input: { id: string; title?: string; plainText?: string; icon?: string | null; teamId?: string | null; projectId?: string | null; updatedBy?: string | null }): Promise<DocRecord | null> {
   const db = getDb();
   const existing = await getDocById(input.id);
   if (!existing) return null;
@@ -104,6 +104,8 @@ export async function updateDoc(input: { id: string; title?: string; plainText?:
     const patch: Partial<typeof docs.$inferInsert> = { updatedAt: new Date(), updatedBy: input.updatedBy ?? null };
     if (input.title !== undefined) patch.title = input.title;
     if (input.icon !== undefined) patch.icon = input.icon;
+    if (input.teamId !== undefined) patch.teamId = input.teamId;
+    if (input.projectId !== undefined) patch.projectId = input.projectId;
     if (input.plainText !== undefined) {
       patch.plainText = input.plainText;
       const snap = await tx.select().from(docYjsSnapshots).where(eq(docYjsSnapshots.docId, input.id)).limit(1);

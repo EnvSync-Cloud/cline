@@ -1,13 +1,13 @@
 "use client";
 
-import { createDocAction } from "@/lib/actions";
+import { createDocAction, updateDocScopeAction } from "@/lib/actions";
 import { Emoji, cn, toast } from "@cline/ui";
-import { ChevronDown, FileText, ListFilter, MoreHorizontal, Pin, Plus, SlidersHorizontal, Users, X } from "lucide-react";
+import { ChevronDown, FileText, ListFilter, MoreHorizontal, Pin, Plus, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Crumb, IconButton, PillTab, SubHeader, TopBar, ghostButtonClass, shortDate } from "@/components/linear/chrome";
-import { ProjectGlyph } from "@/components/linear/glyphs";
+import { DocVisibilityPicker, type ScopeTeam } from "@/components/docs/doc-visibility-picker";
 
 export type DocumentRow = {
   id: string;
@@ -19,13 +19,15 @@ export type DocumentRow = {
   projectName: string | null;
   projectColor: string | null;
   projectIcon: string | null;
+  teamId: string | null;
   teamName: string | null;
   teamColor: string | null;
+  teamKey: string | null;
 };
 
 const PIN_KEY = "cline.docs.pinned.v1";
 const BANNER_KEY = "cline.docs.pin-banner-dismissed.v1";
-const GRID = "grid grid-cols-[minmax(260px,1fr)_220px_160px] items-center gap-4";
+const GRID = "grid grid-cols-[16px_minmax(0,1fr)_220px_160px] items-center justify-items-start gap-x-3";
 
 function bucket(iso: string): string {
   const now = new Date();
@@ -41,13 +43,15 @@ function bucket(iso: string): string {
   return date.toLocaleString("en-US", { month: "long", ...(date.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
 }
 
-export function DocumentsIndex({ tab, docs }: { tab: "recent" | "mine" | "shared"; docs: DocumentRow[] }) {
+export function DocumentsIndex({ tab, docs, teams = [] }: { tab: "recent" | "mine" | "shared"; docs: DocumentRow[]; teams?: ScopeTeam[] }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [pinned, setPinned] = useState<string[]>([]);
   const [bannerHidden, setBannerHidden] = useState(true);
   const [choosing, setChoosing] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [scopes, setScopes] = useState<Record<string, Pick<DocumentRow, "teamId" | "teamName" | "teamColor" | "teamKey" | "projectId" | "projectName" | "projectColor" | "projectIcon">>>({});
 
   useEffect(() => {
     try {
@@ -63,6 +67,29 @@ export function DocumentsIndex({ tab, docs }: { tab: "recent" | "mine" | "shared
     window.localStorage.setItem(PIN_KEY, JSON.stringify(next));
   }
 
+  function startChoosing() {
+    setSelected(pinned);
+    setChoosing(true);
+  }
+
+  function cancelChoosing() {
+    setChoosing(false);
+    setSelected([]);
+  }
+
+  function pinSelected() {
+    savePins(selected);
+  }
+
+  function doneChoosing() {
+    savePins(selected);
+    setChoosing(false);
+  }
+
+  function toggleSelected(id: string) {
+    setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
+  }
+
   const sorted = useMemo(() => [...docs].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)), [docs]);
   const groups = useMemo(() => {
     const out: { label: string; rows: DocumentRow[] }[] = [];
@@ -75,6 +102,35 @@ export function DocumentsIndex({ tab, docs }: { tab: "recent" | "mine" | "shared
     return out;
   }, [sorted]);
   const pinnedDocs = pinned.map((id) => docs.find((doc) => doc.id === id)).filter((doc): doc is DocumentRow => Boolean(doc));
+
+  function resolve(doc: DocumentRow): DocumentRow {
+    return scopes[doc.id] ? { ...doc, ...scopes[doc.id] } : doc;
+  }
+
+  async function changeScope(doc: DocumentRow, team: ScopeTeam | null) {
+    const next = {
+      teamId: team?.id ?? null,
+      teamName: team?.name ?? null,
+      teamColor: team?.color ?? null,
+      teamKey: team?.key ?? null,
+      projectId: null,
+      projectName: null,
+      projectColor: null,
+      projectIcon: null,
+    };
+    setScopes((current) => ({ ...current, [doc.id]: next }));
+    try {
+      await updateDocScopeAction(doc.id, team?.id ?? null);
+      router.refresh();
+    } catch (error) {
+      setScopes((current) => {
+        const copy = { ...current };
+        delete copy[doc.id];
+        return copy;
+      });
+      throw error;
+    }
+  }
 
   function create() {
     setPending(true);
@@ -122,7 +178,31 @@ export function DocumentsIndex({ tab, docs }: { tab: "recent" | "mine" | "shared
         </PillTab>
       </SubHeader>
 
-      {pinnedDocs.length > 0 ? (
+      {choosing ? (
+        <div className="mx-4 mt-3 flex items-center gap-3 rounded-lg border border-border bg-card/50 px-4 py-2.5">
+          <Pin className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <p className="font-medium">Select documents to pin</p>
+          <span className="text-[12px] text-muted-foreground">
+            {selected.length} selected
+          </span>
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              disabled={selected.length === 0}
+              onClick={pinSelected}
+              className="h-7 rounded-md bg-[#5e6ad2] px-2.5 text-[12px] text-white hover:bg-[#6b76e0] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Pin selected
+            </button>
+            <button type="button" onClick={doneChoosing} className="h-7 rounded-md border border-border/80 px-2.5 text-[12px] hover:bg-accent">
+              Done
+            </button>
+            <button type="button" onClick={cancelChoosing} className="h-7 rounded-md border border-border/80 px-2.5 text-[12px] hover:bg-accent">
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : pinnedDocs.length > 0 ? (
         <div className="flex flex-wrap gap-2 border-b border-border/70 px-4 py-3">
           {pinnedDocs.map((doc) => (
             <div key={doc.id} className="group flex h-16 w-52 flex-col justify-between rounded-lg border border-border/70 bg-card/40 px-3 py-2 hover:bg-accent/50">
@@ -149,7 +229,7 @@ export function DocumentsIndex({ tab, docs }: { tab: "recent" | "mine" | "shared
           <button type="button" className="h-7 rounded-md border border-border/80 px-2.5 text-[12px] hover:bg-accent" onClick={() => savePins(sorted.slice(0, 5).map((doc) => doc.id))}>
             Pin 5 most recent
           </button>
-          <button type="button" className="h-7 rounded-md border border-border/80 px-2.5 text-[12px] hover:bg-accent" onClick={() => setChoosing((value) => !value)}>
+          <button type="button" className="h-7 rounded-md border border-border/80 px-2.5 text-[12px] hover:bg-accent" onClick={startChoosing}>
             Choose documents
           </button>
           <IconButton
@@ -167,7 +247,8 @@ export function DocumentsIndex({ tab, docs }: { tab: "recent" | "mine" | "shared
       <div className="mt-2 overflow-x-auto">
         <div className="min-w-[700px]">
           <div className={cn(GRID, "h-8 border-b border-border/70 px-4 text-[12px] text-muted-foreground")}>
-            <span className="pl-6">Name</span>
+            <span className="size-4" aria-hidden />
+            <span>Name</span>
             <span>Visibility</span>
             <span>Last activity</span>
           </div>
@@ -185,44 +266,61 @@ export function DocumentsIndex({ tab, docs }: { tab: "recent" | "mine" | "shared
               </button>
               {collapsed[group.label]
                 ? null
-                : group.rows.map((doc) => {
+                : group.rows.map((raw) => {
+                    const doc = resolve(raw);
                     const created = doc.createdAt && Math.abs(new Date(doc.updatedAt).getTime() - new Date(doc.createdAt).getTime()) < 60_000;
+                    const isSelected = selected.includes(doc.id);
+                    const name = (
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        {doc.icon ? <Emoji value={doc.icon} className="text-[13px] leading-none" /> : <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+                        <span className="min-w-0 truncate font-medium text-foreground">{doc.title || "Untitled"}</span>
+                      </span>
+                    );
                     return (
-                      <div key={doc.id} className={cn(GRID, "group h-9 border-b border-border/40 px-4 hover:bg-accent/50")}>
-                        <Link href={`/docs/${doc.id}`} className="flex min-w-0 items-center gap-2.5 pl-1">
-                          {choosing ? (
-                            <input
-                              type="checkbox"
-                              checked={pinned.includes(doc.id)}
-                              onClick={(event) => event.stopPropagation()}
-                              onChange={(event) => {
-                                event.stopPropagation();
-                                savePins(pinned.includes(doc.id) ? pinned.filter((id) => id !== doc.id) : [...pinned, doc.id]);
-                              }}
-                              className="h-3.5 w-3.5 accent-[#5e6ad2]"
-                            />
-                          ) : null}
-                          {doc.icon ? <Emoji value={doc.icon} className="text-[13px] leading-none" /> : <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
-                          <span className="truncate font-medium text-foreground">{doc.title || "Untitled"}</span>
-                        </Link>
-                        <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
-                          {doc.projectName ? (
-                            <>
-                              <ProjectGlyph icon={doc.projectIcon} color={doc.projectColor} size={13} />
-                              <span className="truncate text-foreground/90">{doc.projectName}</span>
-                            </>
-                          ) : doc.teamName ? (
-                            <>
-                              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: doc.teamColor ?? "#8a8f98" }} />
-                              <span className="truncate text-foreground/90">{doc.teamName}</span>
-                            </>
-                          ) : (
-                            <>
-                              <Users className="h-3.5 w-3.5" />
-                              <span className="truncate">Workspace</span>
-                            </>
-                          )}
-                        </span>
+                      <div
+                        key={doc.id}
+                        data-doc-row={doc.id}
+                        data-selected={isSelected ? "true" : "false"}
+                        onClick={choosing ? () => toggleSelected(doc.id) : undefined}
+                        className={cn(
+                          GRID,
+                          "group h-9 border-b border-border/40 px-4 hover:bg-accent/50",
+                          choosing && "cursor-pointer",
+                          choosing && isSelected && "bg-[#5e6ad2]/10 hover:bg-[#5e6ad2]/15",
+                        )}
+                      >
+                        {choosing ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${doc.title || "Untitled"}`}
+                            checked={isSelected}
+                            onClick={(event) => event.stopPropagation()}
+                            onChange={() => toggleSelected(doc.id)}
+                            className="h-4 w-4 shrink-0 justify-self-start accent-[#5e6ad2]"
+                          />
+                        ) : (
+                          <span className="size-4 justify-self-start" aria-hidden />
+                        )}
+                        {choosing ? (
+                          name
+                        ) : (
+                          <Link href={`/docs/${doc.id}`} className="flex min-w-0 max-w-full items-center">
+                            {name}
+                          </Link>
+                        )}
+                        <div className="min-w-0 max-w-full" onClick={(event) => event.stopPropagation()}>
+                          <DocVisibilityPicker
+                            teamId={doc.teamId}
+                            teamName={doc.teamName}
+                            teamColor={doc.teamColor}
+                            teamKey={doc.teamKey}
+                            projectName={doc.projectName}
+                            projectColor={doc.projectColor}
+                            projectIcon={doc.projectIcon}
+                            teams={teams}
+                            onSelect={(team) => changeScope(doc, team)}
+                          />
+                        </div>
                         <span className="text-muted-foreground">{created ? `Created on ${shortDate(doc.createdAt)}` : `Edited on ${shortDate(doc.updatedAt)}`}</span>
                       </div>
                     );

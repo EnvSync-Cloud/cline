@@ -42,11 +42,13 @@ export default async function DocsPage({ searchParams }: { searchParams: Promise
           projectName: project?.name ?? null,
           projectColor: project?.color ?? null,
           projectIcon: project?.icon ?? null,
+          teamId: doc.teamId ?? null,
           teamName: team?.name ?? null,
           teamColor: team?.color ?? null,
+          teamKey: team?.key ?? null,
         };
       });
-    return <DocumentsIndex tab={which} docs={rows} />;
+    return <DocumentsIndex tab={which} docs={rows} teams={teams.map((team) => ({ id: team.id, name: team.name, key: team.key, color: team.color }))} />;
   }
   const [tree, board] = await Promise.all([listVisibleTree(session.user.id), getBoardData()]);
   const folder = folderId ? tree.folders.find((item) => item.id === folderId) : undefined;

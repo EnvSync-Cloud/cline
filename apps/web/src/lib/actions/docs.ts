@@ -181,3 +181,12 @@ export async function updateFolderIconAction(id: string, icon: string | null) {
   await setFolderIcon(id, icon);
   revalidatePath("/docs");
 }
+
+export async function updateDocScopeAction(id: string, teamId: string | null) {
+  const { userId } = await requireDocRole(id, "editor");
+  const doc = await updateDoc({ id, teamId, projectId: null, updatedBy: userId });
+  revalidatePath("/docs");
+  revalidatePath(`/docs/${id}`);
+  return doc;
+}
+

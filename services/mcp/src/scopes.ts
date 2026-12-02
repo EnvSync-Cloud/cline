@@ -2,7 +2,7 @@ import type { McpActor } from "./actor.js";
 import { currentActor } from "./actor.js";
 
 /** Read-scoped even though the name does not start with list_ or get_. */
-const READ_TOOLS = new Set(["run_hogql_query"]);
+const READ_TOOLS = new Set(["run_hogql_query", "agent_chat_context"]);
 
 /** Admin-only tools. Checked before the name heuristic so `list_deploy_scripts` stays admin. */
 export const ADMIN_TOOLS = new Set([
@@ -89,7 +89,7 @@ export function assertToolScope(name: string) {
     if (ADMIN_TOOLS.has(name) || name === "delegate_issue" || name === "undelegate_issue" || name === "update_issue" || name === "create_issue") {
       throw new Error("This agent cannot call that tool.");
     }
-    const readLike = /^(list_|get_|unread_|search_|count_|preview_)/.test(name);
+    const readLike = name === "agent_chat_context" || /^(list_|get_|unread_|search_|count_|preview_)/.test(name);
     if (!readLike && name !== "post_agent_comment" && name !== "set_agent_issue_state") {
       throw new Error("This agent cannot call that tool.");
     }

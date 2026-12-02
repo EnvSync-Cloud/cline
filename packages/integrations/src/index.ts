@@ -48,3 +48,6 @@ export { installIntegrationOutbound, dispatchInbound } from "./providers/install
 export { connectProvider, testProvider, disconnectProvider, rotateProviderWebhookSecret, providerCatalog, webhookUrl } from "./providers/actions.js";
 export { verifyHmac, safeFetch, loadCredentials, createIssueFromExternal, linkExternal, resolveExternalOnIssueClose } from "./providers/shared.js";
 export { oauthSpec, signOAuthState, readOAuthState, newOAuthNonce, authorizeRedirect, exchangeOAuthCode, OAUTH_STATE_COOKIE } from "./providers/oauth.js";
+export { searchNotion, getNotionPage, queryNotionDatabase, previewNotionUrl, notionIdFromUrl } from "./providers/notion.js";
+export { getFigmaFile, getFigmaNode, previewFigmaUrl, linkFigmaUrl, figmaRefFromUrl } from "./providers/figma.js";
+export { registerGitlabWebhook } from "./providers/gitlab.js";

@@ -39,6 +39,7 @@ export type ProviderWebhookContext = {
   headers: Record<string, string>;
   secrets: Record<string, string>;
   meta: Record<string, unknown>;
+  webhookSecret?: string | null;
 };
 
 export type ProviderIssueEventContext = {

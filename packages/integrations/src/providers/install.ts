@@ -49,6 +49,7 @@ export async function dispatchInbound(provider: string, event: string, payload: 
     headers: meta?.headers ?? {},
     secrets: creds.secrets,
     meta: creds.meta,
+    webhookSecret: creds.webhookSecret,
   });
 }
 

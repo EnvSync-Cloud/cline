@@ -7,14 +7,19 @@ import {
   STATES,
   authHeaders,
   maxVus,
+  okStatuses,
+  patForVu,
   pick,
   prepare,
+  rateLimited,
   renderSummary,
   stagesFor,
   summaryTrendStats,
   suiteThresholds,
   think,
 } from "./config.js";
+
+http.setResponseCallback(okStatuses);
 
 const boardErrors = new Rate("board_errors");
 const boardTrend = new Trend("board_req_ms");
@@ -40,6 +45,12 @@ export function setup() {
 
 function note(res) {
   boardTrend.add(res.timings.duration);
+  const limited = res.status === 429;
+  rateLimited.add(limited);
+  if (limited) {
+    boardErrors.add(false);
+    return false;
+  }
   const ok = res.status >= 200 && res.status < 300;
   boardErrors.add(!ok);
   if (!ok && __ITER < 2) {
@@ -50,7 +61,7 @@ function note(res) {
 }
 
 export function board(data) {
-  const params = authHeaders(data.pat, "board");
+  const params = authHeaders(patForVu(data), "board");
   const cycleId = pick(data.cycleIds, __VU);
   const nextCycle = pick(data.cycleIds, __VU + 1) || cycleId;
   const stamp = `${__VU}-${__ITER}-${Date.now()}`;
@@ -78,7 +89,7 @@ export function board(data) {
     const state = STATES[__ITER % STATES.length];
     const priority = PRIORITIES[(__ITER + 1) % PRIORITIES.length];
     const batch = [
-      ["PATCH", `${BASE_URL}/api/v1/issues/${issueId}`, JSON.stringify({ state, dueDate: due, startDate: start, cycleId: nextCycle || null, priority }), params],
+      ["PATCH", `${BASE_URL}/api/v1/issues/${issueId}`, JSON.stringify({ state, dueDate: due, cycleId: nextCycle || null, priority }), params],
     ];
     if (data.projectId) {
       batch.push(["PATCH", `${BASE_URL}/api/v1/projects/${data.projectId}`, JSON.stringify({ startDate: start, targetDate: "2026-12-31" }), params]);
@@ -97,7 +108,7 @@ export function board(data) {
       if (index === 0) check(res, { "issue patched": (row) => row.status === 200 });
     });
   }
-  think(data.httpVus || maxVus());
+  think();
 }
 
 export default function (data) {

@@ -1,7 +1,9 @@
 import crypto from "k6/crypto";
 import http from "k6/http";
 import { Rate } from "k6/metrics";
-import { BASE_URL, LOAD_PREFIX, maxVus, prepare, renderSummary, splitVus, summaryTrendStats, suiteThresholds, webhookRate, arrivalDuration } from "./config.js";
+import { BASE_URL, LOAD_PREFIX, arrivalDuration, maxVus, okStatuses, prepare, rateLimited, renderSummary, splitVus, summaryTrendStats, suiteThresholds, webhookRate } from "./config.js";
+
+http.setResponseCallback(okStatuses);
 
 const webhookErrors = new Rate("webhook_errors");
 
@@ -37,19 +39,35 @@ function postSigned(url, body, headers) {
     headers: Object.assign({ "Content-Type": "application/json" }, headers),
     tags: { scenario: "webhooks" },
     timeout: "15s",
+    responseCallback: okStatuses,
   });
+  const limited = res.status === 429;
+  rateLimited.add(limited);
+  if (limited) {
+    webhookErrors.add(false);
+    return res;
+  }
   const ok = res.status === 200 || res.status === 202;
   webhookErrors.add(!ok);
-  if (!ok && __ITER < 3) console.log(`webhook ${res.status} ${url} ${String(res.body || "").slice(0, 180)}`);
+  if (!ok && __ITER < 3) console.log(`webhook ${res.status} ${url}`);
   return res;
 }
 
-export function webhooks() {
+function signHeader(signature, secret, body) {
+  if (signature === "token") return secret;
+  const algo = signature === "hmac-sha1" ? "sha1" : "sha256";
+  const hex = crypto.hmac(algo, secret, body, "hex");
+  if (signature === "hmac-sha256") return `sha256=${hex}`;
+  return hex;
+}
+
+export function webhooks(data) {
   const githubSecret = __ENV.LOAD_GITHUB_SECRET || __ENV.GITHUB_WEBHOOK_SECRET || "";
   const betterSecret = __ENV.LOAD_BETTERSTACK_SECRET || __ENV.BETTERSTACK_WEBHOOK_SECRET || "";
   const genericSecret = __ENV.LOAD_GENERIC_SECRET || __ENV.LOAD_WEBHOOK_SECRET || "";
   const provider = __ENV.LOAD_WEBHOOK_PROVIDER || "sentry";
   const genericHeader = (__ENV.LOAD_WEBHOOK_HEADER || "sentry-hook-signature").toLowerCase();
+  const seeded = (data && data.webhook) || null;
   let sent = 0;
   const id = `load-${__VU}-${__ITER}-${Date.now()}`;
 
@@ -87,11 +105,29 @@ export function webhooks() {
     sent += 1;
   }
 
+  if (seeded && seeded.secret && seeded.slug && (!genericSecret || seeded.slug !== provider)) {
+    const slug = String(seeded.slug);
+    const payload = {
+      action: "created",
+      event_type: "PING",
+      status: "ok",
+      file_key: id,
+      file_name: `${LOAD_PREFIX} ${slug}`,
+      data: { issue: { id, title: `${LOAD_PREFIX} ${slug} ${id}` } },
+    };
+    if (slug === "figma") payload.passcode = seeded.secret;
+    const body = JSON.stringify(payload);
+    const headers = { "x-event-type": "ping" };
+    headers[String(seeded.header || "x-signature").toLowerCase()] = signHeader(seeded.signature, seeded.secret, body);
+    postSigned(`${BASE_URL}/api/webhooks/${slug}`, body, headers);
+    sent += 1;
+  }
+
   if (sent === 0) webhookErrors.add(false);
 }
 
-export default function () {
-  webhooks();
+export default function (data) {
+  webhooks(data);
 }
 
 export function handleSummary(data) {

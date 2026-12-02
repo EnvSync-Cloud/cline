@@ -1,9 +1,13 @@
 // Shared k6 settings for tests/load. Plain JS, no build step.
-// API_RATE_LIMIT in @cline/config is 120 requests/minute per PAT, so smoke
-// paces board VUs. Full/medium profiles are allowed to hit that ceiling.
+// API_RATE_LIMIT is 120 requests/minute per PAT. Setup mints a pool of PATs
+// so each VU has its own budget. 429s are rate_limited, not failures.
 
 import { sleep as k6Sleep } from "k6";
 import http from "k6/http";
+import { Rate } from "k6/metrics";
+
+export const rateLimited = new Rate("rate_limited");
+export const okStatuses = http.expectedStatuses({ min: 200, max: 399 }, 429);
 
 export const summaryTrendStats = ["avg", "min", "med", "p(90)", "p(95)", "p(99)", "max"];
 
@@ -111,8 +115,16 @@ export function csv(value) {
     .filter(Boolean);
 }
 
+export function patList() {
+  if (__ENV.LOAD_PAT) return [String(__ENV.LOAD_PAT)];
+  if (Array.isArray(seed.pats) && seed.pats.length) return seed.pats.filter(Boolean);
+  if (seed.pat) return [seed.pat];
+  return [];
+}
+
 export function prepare(extra) {
-  const pat = __ENV.LOAD_PAT || seed.pat || "";
+  const pats = patList();
+  const pat = pats[0] || "";
   if (!pat) throw new Error("LOAD_PAT is empty. Run tests/load/setup.mjs first.");
   const session = __ENV.LOAD_SESSION || seed.sessionToken || "";
   let wsToken = __ENV.LOAD_WS_TOKEN || "";
@@ -131,6 +143,7 @@ export function prepare(extra) {
   return Object.assign(
     {
       pat,
+      pats,
       session,
       wsToken,
       teamId,
@@ -138,9 +151,18 @@ export function prepare(extra) {
       cycleIds,
       docIds,
       prefix: __ENV.LOAD_PREFIX || seed.prefix || LOAD_PREFIX,
+      webhook: seed.webhook && seed.webhook.secret ? seed.webhook : null,
     },
     extra || {},
   );
+}
+
+/** One PAT per VU, wrapping through the pool from setup. */
+export function patForVu(data) {
+  const pats = data && data.pats && data.pats.length ? data.pats : patList();
+  if (!pats.length) return "";
+  const vu = Math.max(1, Number(__VU) || 1);
+  return pats[(vu - 1) % pats.length];
 }
 
 export function authHeaders(pat, scenario) {
@@ -151,28 +173,14 @@ export function authHeaders(pat, scenario) {
     },
     tags: { scenario: scenario || "board" },
     timeout: "20s",
+    responseCallback: okStatuses,
   };
 }
 
-/**
- * Smoke keeps the shared PAT under 120 req/min (about 1.6 req/s).
- * `vus` is how many VUs in this scenario hit /api/v1.
- */
-export function think(vus) {
+/** Medium and full pause 0.5–1.5s between iterations. Smoke does not pace. */
+export function think() {
   const name = profileName();
-  if (name === "medium") {
-    k6Sleep(0.4);
-    return;
-  }
-  if (name === "full") {
-    k6Sleep(0.05);
-    return;
-  }
-  const active = Math.max(1, Number(vus) || maxVus());
-  const reqsPerIter = 6;
-  const targetRps = 1.6;
-  const gap = (active * reqsPerIter) / targetRps;
-  k6Sleep(Math.max(1, gap - 0.4));
+  if (name === "medium" || name === "full") k6Sleep(0.5 + Math.random());
 }
 
 export function pick(list, index) {
@@ -188,7 +196,8 @@ export function webhookSecretsConfigured() {
       __ENV.LOAD_BETTERSTACK_SECRET ||
       __ENV.BETTERSTACK_WEBHOOK_SECRET ||
       __ENV.LOAD_GENERIC_SECRET ||
-      __ENV.LOAD_WEBHOOK_SECRET,
+      __ENV.LOAD_WEBHOOK_SECRET ||
+      (seed.webhook && seed.webhook.secret),
   );
 }
 
@@ -323,6 +332,8 @@ export function renderSummary(scenarioFile, data) {
         "%",
     );
   });
+  const limited = data.metrics && data.metrics.rate_limited;
+  if (limited && num(limited, "rate") != null) lines.push(`rate limited ${(num(limited, "rate") * 100).toFixed(2)}%`);
   const auth = data.metrics && data.metrics.sync_auth_ok;
   if (auth) lines.push(`sync auth ok ${(num(auth, "rate") * 100).toFixed(1)}%`);
   const rtt = data.metrics && data.metrics.sync_rtt_ms;

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -12,17 +13,24 @@ import {
   cycles,
   findUserByEmail,
   getDb,
+  getProviderConnection,
   listPages,
   listProjects,
   listTeams,
   personalApiKeys,
-  revokePersonalApiKey,
+  upsertProviderConnection,
   users,
 } from "../../packages/db/dist/index.js";
 import { generateSessionToken } from "../../packages/helpers/dist/index.js";
+import { getProvider } from "../../packages/integrations/dist/index.js";
 
 const require = createRequire(new URL("../../packages/db/package.json", import.meta.url));
-const { and, eq } = require("drizzle-orm");
+const { and, eq, like, or } = require("drizzle-orm");
+
+const PAT_SCOPES = ["read", "write"];
+// Local handlers only. Skip providers whose inbound path calls a vendor API
+// (drata, vanta, github, betterstack) or fans out on issue create (triggerdev).
+const WEBHOOK_CANDIDATES = ["figma", "sentry", "dash0", "jam", "gitlab", "datadog", "sumo-logic", "zendesk", "incident-io"];
 
 const EMAIL = "load-test@cline.local";
 const PREFIX = process.env.LOAD_PREFIX || "[load]";
@@ -121,20 +129,58 @@ async function ensureDocs(userId, teamId, projectId) {
   return ids;
 }
 
-async function ensurePat(userId) {
+function patCount() {
+  const raw = Number(process.env.LOAD_PAT_COUNT || 200);
+  if (!Number.isFinite(raw) || raw < 1) return 200;
+  return Math.floor(raw);
+}
+
+async function ensurePats(userId) {
   const db = getDb();
-  const existing = await db
-    .select({ id: personalApiKeys.id })
-    .from(personalApiKeys)
-    .where(and(eq(personalApiKeys.userId, userId), eq(personalApiKeys.name, "load-test")));
-  for (const key of existing) {
-    try {
-      await revokePersonalApiKey(key.id, userId, true);
-    } catch {
-      /* already revoked */
-    }
+  await db
+    .delete(personalApiKeys)
+    .where(and(eq(personalApiKeys.userId, userId), or(eq(personalApiKeys.name, "load-test"), like(personalApiKeys.name, "load-test-%"))));
+  const count = patCount();
+  const tokens = [];
+  for (let i = 0; i < count; i++) {
+    const created = await createPersonalApiKey({ userId, name: `load-test-${i}`, scopes: PAT_SCOPES });
+    tokens.push(created.token);
   }
-  return createPersonalApiKey({ userId, name: "load-test", scopes: ["read", "write", "admin"] });
+  return tokens;
+}
+
+function ownsLoadConnection(row) {
+  return Boolean(row && (row.meta.loadTest === true || row.externalLogin === "k6-load"));
+}
+
+async function ensureWebhook() {
+  const secret = randomBytes(32).toString("hex");
+  for (const slug of WEBHOOK_CANDIDATES) {
+    const definition = getProvider(slug);
+    const webhook = definition?.webhook;
+    if (!definition || !webhook) continue;
+    if (webhook.signature !== "hmac-sha256" && webhook.signature !== "token") continue;
+    const existing = await getProviderConnection(definition.id);
+    const connected = Boolean(existing && existing.status !== "disconnected");
+    if (connected && !ownsLoadConnection(existing)) continue;
+    const saved = await upsertProviderConnection({
+      provider: definition.id,
+      externalLogin: "k6-load",
+      secrets: { loadTest: "1" },
+      meta: { loadTest: true },
+      webhookSecret: secret,
+    });
+    return {
+      provider: definition.id,
+      slug: definition.slug,
+      header: webhook.header,
+      signature: webhook.signature,
+      secret,
+      owned: true,
+      connectionId: saved.id,
+    };
+  }
+  throw new Error("No free hmac-sha256 or token provider for load webhooks. Refusing to overwrite a connected integration.");
 }
 
 async function warmup(pat, sessionToken, teamId) {
@@ -171,23 +217,26 @@ async function main() {
   const project = await ensureProject(team.id);
   const cycleIds = await ensureCycles(team.id);
   const docIds = await ensureDocs(user.id, team.id, project.id);
-  const pat = await ensurePat(user.id);
+  const pats = await ensurePats(user.id);
+  const webhook = await ensureWebhook();
   const sessionToken = generateSessionToken();
   await createSession(user.id, sessionToken, new Date(Date.now() + 7 * 86400000), { deviceLabel: "k6 load", userAgent: "k6" });
   const seed = {
     userId: user.id,
     email: EMAIL,
-    pat: pat.token,
+    pat: pats[0],
+    pats,
     sessionToken,
     teamId: team.id,
     projectId: project.id,
     cycleIds,
     docIds,
     prefix: PREFIX,
+    webhook,
   };
   writeFileSync(seedPath, `${JSON.stringify(seed, null, 2)}\n`, { mode: 0o600 });
-  await warmup(pat.token, sessionToken, team.id);
-  console.log(`load seed ready user=${user.id} team=${team.id} project=${project.id} cycles=${cycleIds.length} docs=${docIds.length} pat=${pat.prefix}`);
+  await warmup(pats[0], sessionToken, team.id);
+  console.log(`load seed ready user=${user.id} team=${team.id} project=${project.id} cycles=${cycleIds.length} docs=${docIds.length} pats=${pats.length} webhook=${webhook.slug}`);
   process.exit(0);
 }
 

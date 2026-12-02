@@ -216,6 +216,7 @@ async function dispatch(request: Request, auth: ApiAuth, path: string[]): Promis
     let rows = await listIssues({
       teamId: url.searchParams.get("teamId"),
       projectId: url.searchParams.get("projectId"),
+      cycleId: url.searchParams.get("cycleId"),
       assigneeId: url.searchParams.get("assigneeId"),
       delegateAppId: url.searchParams.get("delegateAppId"),
       states: state ? [state as WorkflowState] : undefined,

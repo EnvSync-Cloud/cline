@@ -2,7 +2,7 @@
 
 import {
   assignWorkflowAction,
-  createProjectUpdateAction,
+  createDocAction,
   deleteMilestoneAction,
   saveMilestoneAction,
   setProjectLabelsAction,
@@ -10,291 +10,540 @@ import {
   setProjectTeamsAction,
   updateProjectAction,
 } from "@/lib/actions";
-import { HEALTH_VALUES, PROJECT_PRIORITIES } from "@cline/config/constants";
-import type { LabelRecord, MemberItem, ProjectDetail, ProjectStatusRecord, TeamItem, WorkflowRecord } from "@cline/db";
-import { Button, HealthBadge, Input, ProgressRing, Sparkline, Textarea, toast } from "@cline/ui";
+import type { LabelRecord, ProjectDetail, ProjectStatusRecord } from "@cline/db";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Emoji, Popover, PopoverContent, PopoverTrigger, cn, toast } from "@cline/ui";
+import { Bell, Box, CalendarDays, Check, ChevronDown, FileText, Link2, MoreHorizontal, PanelRight, Plus, Star, Tag, Trash2, UserPlus, UserRound, Users } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { Crumb, CrumbSep, IconButton, Initials, PillTab, SubHeader, TopBar, formatLinearDate, pillButtonClass } from "@/components/linear/chrome";
+import { DiamondGlyph, HEALTH_LABEL, HealthGlyph, MiniSparkline, PRIORITY_LABEL, PriorityGlyph, ProjectGlyph, ProjectTile, StatusRing } from "@/components/linear/glyphs";
+import { Picker, propertyPillClass } from "@/components/linear/picker";
+import { ProjectActivity } from "./project-activity";
+import { useProjectRunner } from "./use-project-runner";
 
-const field = "h-8 rounded-md border border-border bg-card px-2 text-xs";
+export type ProjectTeamOption = { id: string; name: string; key: string; color: string; icon: string | null; issueCount: number };
+export type ProjectMemberOption = { id: string; name: string | null; email: string; avatarUrl: string | null; teamIds: string[] };
+export type ProjectActivityEvent = { id: string; actorId: string | null; action: string; entityId: string | null; metadata: Record<string, unknown>; createdAt: string };
+export type ProjectDocLink = { id: string; title: string; icon: string | null; updatedAt: string };
+
+const PRIORITY_ORDER = ["none", "urgent", "high", "medium", "low"];
 
 export function ProjectDetailView({
+  tab,
   project,
   statuses,
   teams,
   members,
   labels,
   workflows,
+  docs,
+  activity,
+  viewerId,
   isAdmin,
+}: {
+  tab: "overview" | "activity";
+  project: ProjectDetail;
+  statuses: ProjectStatusRecord[];
+  teams: ProjectTeamOption[];
+  members: ProjectMemberOption[];
+  labels: LabelRecord[];
+  workflows: { id: string; name: string }[];
+  docs: ProjectDocLink[];
+  activity: ProjectActivityEvent[];
+  viewerId: string;
+  isAdmin: boolean;
+}) {
+  const { run } = useProjectRunner();
+  const [panel, setPanel] = useState(false);
+  const base = `/projects/${project.id}`;
+
+  return (
+    <section className="flex min-h-full flex-col">
+      <TopBar
+        actions={
+          <>
+            <IconButton
+              label="Copy link"
+              onClick={() => {
+                void navigator.clipboard?.writeText(`${window.location.origin}${base}`);
+                toast("Link copied");
+              }}
+            >
+              <Link2 />
+            </IconButton>
+            <IconButton label="Notifications">
+              <Bell />
+            </IconButton>
+          </>
+        }
+      >
+        <Crumb href="/projects">Projects</Crumb>
+        <CrumbSep />
+        <Crumb current>
+          <ProjectGlyph icon={project.icon} color={project.color} />
+          {project.name}
+        </Crumb>
+        <IconButton label="Favorite" className="h-6 w-6 [&_svg]:h-3.5 [&_svg]:w-3.5">
+          <Star />
+        </IconButton>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" aria-label="Project actions" className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
+              <MoreHorizontal className="h-3.5 w-3.5" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-56 text-[13px]">
+            <DropdownMenuItem asChild>
+              <Link href={`${base}/docs`}>
+                <FileText className="h-3.5 w-3.5" />
+                Documents
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void run(() => updateProjectAction({ id: project.id, publicOnRoadmap: !project.publicOnRoadmap }))}>
+              <Check className={cn("h-3.5 w-3.5", !project.publicOnRoadmap && "opacity-0")} />
+              Show on public roadmap
+            </DropdownMenuItem>
+            {isAdmin && workflows.length > 0 ? (
+              <>
+                <DropdownMenuSeparator />
+                {workflows.map((workflow) => (
+                  <DropdownMenuItem key={workflow.id} onSelect={() => void run(() => assignWorkflowAction({ workflowId: workflow.id, projectId: project.id }))}>
+                    <Check className={cn("h-3.5 w-3.5", project.workflowId !== workflow.id && "opacity-0")} />
+                    Use workflow: {workflow.name}
+                  </DropdownMenuItem>
+                ))}
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </TopBar>
+      <SubHeader
+        actions={
+          <IconButton label="Toggle details" onClick={() => setPanel((value) => !value)} className={panel ? "bg-accent text-foreground" : undefined}>
+            <PanelRight />
+          </IconButton>
+        }
+      >
+        <PillTab href={base} active={tab === "overview"}>
+          Overview
+        </PillTab>
+        <PillTab href={`${base}?tab=activity`} active={tab === "activity"}>
+          Activity
+        </PillTab>
+        <PillTab href={`/?project=${project.id}`}>
+          <Box className="h-3.5 w-3.5" />
+          Issues
+        </PillTab>
+        <PillTab href={`/announcements?scope=project&project=${project.id}`}>Announcements</PillTab>
+      </SubHeader>
+      <div className="flex min-h-0 flex-1">
+        <div className="min-w-0 flex-1 overflow-y-auto">
+          {tab === "overview" ? (
+            <Overview project={project} statuses={statuses} teams={teams} members={members} labels={labels} docs={docs} />
+          ) : (
+            <ProjectActivity project={project} statuses={statuses} members={members} activity={activity} viewerId={viewerId} />
+          )}
+        </div>
+        {panel ? <DetailsRail project={project} labels={labels} /> : null}
+      </div>
+    </section>
+  );
+}
+
+function Overview({
+  project,
+  statuses,
+  teams,
+  members,
+  labels,
+  docs,
 }: {
   project: ProjectDetail;
   statuses: ProjectStatusRecord[];
-  teams: TeamItem[];
-  members: MemberItem[];
+  teams: ProjectTeamOption[];
+  members: ProjectMemberOption[];
   labels: LabelRecord[];
-  workflows: WorkflowRecord[];
-  isAdmin: boolean;
+  docs: ProjectDocLink[];
 }) {
-  const router = useRouter();
+  const { run, router } = useProjectRunner();
   const [name, setName] = useState(project.name);
   const [summary, setSummary] = useState(project.summary);
-  const [leadId, setLeadId] = useState(project.leadId ?? "");
-  const [priority, setPriority] = useState(project.priority);
-  const [health, setHealth] = useState(project.health);
-  const [startDate, setStartDate] = useState(project.startDate ?? "");
-  const [targetDate, setTargetDate] = useState(project.targetDate ?? "");
-  const [teamIds, setTeamIds] = useState(project.teamIds);
-  const [labelIds, setLabelIds] = useState(project.labelIds);
-  const [updateBody, setUpdateBody] = useState("");
-  const [updateHealth, setUpdateHealth] = useState(project.health === "none" ? "on_track" : project.health);
-  const [milestone, setMilestone] = useState("");
-  const [milestoneDate, setMilestoneDate] = useState("");
-  const [publicOnRoadmap, setPublicOnRoadmap] = useState(project.publicOnRoadmap);
-  const [pending, setPending] = useState(false);
-
-  async function run(work: () => Promise<unknown>, ok: string) {
-    setPending(true);
-    try {
-      await work();
-      toast(ok);
-      router.refresh();
-    } catch (error) {
-      toast("Could not save", error instanceof Error ? error.message : "Could not save.");
-    } finally {
-      setPending(false);
-    }
-  }
+  const latest = project.updates[0];
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-8 px-6 py-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <Input value={name} onChange={(event) => setName(event.target.value)} aria-label="Project name" />
-          <Textarea value={summary} onChange={(event) => setSummary(event.target.value)} aria-label="Summary" />
-        </div>
-        <div className="flex items-center gap-3">
-          <ProgressRing value={project.percentComplete} size={36} />
-          <div>
-            <p className="text-sm tabular-nums">
-              {project.doneCount}/{project.issueCount}
-            </p>
-            <p className="text-xs text-muted-foreground">{project.percentComplete}%</p>
-          </div>
-          <Sparkline values={project.sparkline} />
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2 text-xs">
-        <Link href={`/?project=${project.id}`} className="rounded-md border border-border px-2 py-1 hover:bg-accent">
-          Issues
-        </Link>
-        <Link href={`/projects/${project.id}/docs`} className="rounded-md border border-border px-2 py-1 hover:bg-accent">
-          Documents
-        </Link>
-        <Link href={`/announcements?scope=project&project=${project.id}`} className="rounded-md border border-border px-2 py-1 hover:bg-accent">
-          Announcements
-        </Link>
-      </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Status
-          <select className={field} value={project.statusId ?? ""} onChange={(event) => void run(() => setProjectStatusAction(project.id, event.target.value), "Status updated")}>
-            {statuses.map((status) => (
-              <option key={status.id} value={status.id}>
-                {status.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Health
-          <span className="text-sm">
-            <HealthBadge health={project.health} />
-          </span>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Priority
-          <select className={field} value={priority} onChange={(event) => setPriority(event.target.value)}>
-            {PROJECT_PRIORITIES.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Lead
-          <select className={field} value={leadId} onChange={(event) => setLeadId(event.target.value)}>
-            <option value="">No lead</option>
-            {members.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.name || member.email}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Start
-          <input type="date" className={field} value={startDate} onChange={(event) => setStartDate(event.target.value)} />
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Target
-          <input type="date" className={field} value={targetDate} onChange={(event) => setTargetDate(event.target.value)} />
-        </label>
-      </div>
-      <fieldset className="flex flex-wrap gap-3 text-xs">
-        <legend className="mb-1 text-muted-foreground">Teams</legend>
-        {teams.map((team) => (
-          <label key={team.id} className="flex items-center gap-1">
-            <input
-              type="checkbox"
-              checked={teamIds.includes(team.id)}
-              onChange={(event) => setTeamIds((current) => (event.target.checked ? [...current, team.id] : current.filter((id) => id !== team.id)))}
-            />
-            {team.name}
-          </label>
-        ))}
-      </fieldset>
-      <fieldset className="flex flex-wrap gap-3 text-xs">
-        <legend className="mb-1 text-muted-foreground">Labels</legend>
-        {labels.length === 0 ? <span className="text-muted-foreground">No project labels yet.</span> : null}
-        {labels.map((label) => (
-          <label key={label.id} className="flex items-center gap-1">
-            <input
-              type="checkbox"
-              checked={labelIds.includes(label.id)}
-              onChange={(event) => setLabelIds((current) => (event.target.checked ? [...current, label.id] : current.filter((id) => id !== label.id)))}
-            />
-            {label.name}
-          </label>
-        ))}
-      </fieldset>
-      <label className="flex items-center gap-2 text-xs">
-        <input type="checkbox" checked={publicOnRoadmap} onChange={(event) => setPublicOnRoadmap(event.target.checked)} />
-        Show on the public roadmap
-      </label>
-      {isAdmin ? (
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Workflow
-          <select
-            className={field}
-            value={project.workflowId ?? ""}
-            onChange={(event) => {
-              if (!event.target.value) return;
-              void run(() => assignWorkflowAction({ workflowId: event.target.value, projectId: project.id }), "Workflow assigned");
-            }}
+    <div className="mx-auto w-full max-w-[740px] px-6 pb-24 pt-12 text-[13px]">
+      <ProjectTile icon={project.icon} color={project.color} />
+      <input
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        onBlur={() => {
+          if (name.trim() && name !== project.name) void run(() => updateProjectAction({ id: project.id, name }));
+        }}
+        aria-label="Project name"
+        className="mt-4 w-full bg-transparent text-[22px] font-semibold leading-tight tracking-[-0.01em] outline-none"
+      />
+      <textarea
+        value={summary}
+        onChange={(event) => setSummary(event.target.value)}
+        onBlur={() => {
+          if (summary !== project.summary) void run(() => updateProjectAction({ id: project.id, summary }));
+        }}
+        rows={1}
+        placeholder="Add a short summary..."
+        aria-label="Summary"
+        className="mt-1.5 w-full resize-none bg-transparent text-[14px] leading-relaxed text-muted-foreground outline-none [field-sizing:content] placeholder:text-muted-foreground/60"
+      />
+      <PropertyPills project={project} statuses={statuses} teams={teams} members={members} labels={labels} />
+
+      <Collapsible title="Resources" className="mt-8">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {docs.map((doc) => (
+            <Link key={doc.id} href={`/docs/${doc.id}`} className="inline-flex h-7 max-w-[260px] items-center gap-1.5 rounded-md border border-border/80 px-2 text-[12px] hover:bg-accent">
+              {doc.icon ? <Emoji value={doc.icon} className="text-[12px] leading-none" /> : <FileText className="h-3.5 w-3.5 text-muted-foreground" />}
+              <span className="truncate">{doc.title || "Untitled"}</span>
+            </Link>
+          ))}
+          <button
+            type="button"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-muted-foreground hover:bg-accent hover:text-foreground"
+            onClick={() =>
+              void run(async () => {
+                const doc = await createDocAction("Untitled", null, null, { teamId: project.teamId, projectId: project.id });
+                router.push(`/docs/${doc.id}`);
+              })
+            }
           >
-            <option value="">Workspace default</option>
-            {workflows.map((workflow) => (
-              <option key={workflow.id} value={workflow.id}>
-                {workflow.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-      <Button
-        disabled={pending}
-        className="w-fit"
-        onClick={() =>
-          void run(
-            () =>
-              Promise.all([
-                updateProjectAction({
-                  id: project.id,
-                  name,
-                  summary,
-                  leadId: leadId || null,
-                  priority,
-                  health,
-                  startDate: startDate || null,
-                  targetDate: targetDate || null,
-                  publicOnRoadmap,
-                }),
-                setProjectTeamsAction(project.id, teamIds),
-                setProjectLabelsAction(project.id, labelIds),
-              ]),
-            "Project saved",
-          )
-        }
-      >
-        Save
-      </Button>
-      <section>
-        <h2 className="text-sm font-medium">Milestones</h2>
-        <ul className="mt-2 flex flex-col gap-2">
-          {project.milestones.map((item) => (
-            <li key={item.id} className="flex items-center justify-between gap-2 text-sm">
-              <span>
-                {item.name}
-                {item.targetDate ? <span className="ml-2 text-xs text-muted-foreground">{item.targetDate.slice(0, 10)}</span> : null}
-                {item.completedAt ? <span className="ml-2 text-xs text-muted-foreground">Done</span> : null}
-              </span>
-              <span className="flex gap-2">
-                <Button size="sm" variant="ghost" onClick={() => void run(() => saveMilestoneAction({ id: item.id, name: item.name, completed: !item.completedAt }), item.completedAt ? "Reopened" : "Completed")}>
-                  {item.completedAt ? "Reopen" : "Complete"}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => void run(() => deleteMilestoneAction(item.id), "Milestone removed")}>
-                  Remove
-                </Button>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <form
-          className="mt-3 flex flex-wrap gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void run(async () => {
-              await saveMilestoneAction({ projectId: project.id, name: milestone, targetDate: milestoneDate || null });
-              setMilestone("");
-              setMilestoneDate("");
-            }, "Milestone added");
-          }}
-        >
-          <Input value={milestone} onChange={(event) => setMilestone(event.target.value)} placeholder="Milestone" required />
-          <input type="date" className={field} value={milestoneDate} onChange={(event) => setMilestoneDate(event.target.value)} aria-label="Milestone date" />
-          <Button type="submit" size="sm" disabled={pending}>
-            Add
-          </Button>
-        </form>
-      </section>
-      <section>
-        <h2 className="text-sm font-medium">Updates</h2>
-        <form
-          className="mt-2 flex flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void run(async () => {
-              await createProjectUpdateAction({ projectId: project.id, health: updateHealth, bodyMd: updateBody });
-              setUpdateBody("");
-              setHealth(updateHealth);
-            }, "Update posted");
-          }}
-        >
-          <select className={field} value={updateHealth} onChange={(event) => setUpdateHealth(event.target.value)} aria-label="Update health">
-            {HEALTH_VALUES.filter((item) => item !== "none").map((item) => (
-              <option key={item} value={item}>
-                {item.replaceAll("_", " ")}
-              </option>
-            ))}
-          </select>
-          <Textarea value={updateBody} onChange={(event) => setUpdateBody(event.target.value)} placeholder="What changed" required />
-          <Button type="submit" size="sm" className="w-fit" disabled={pending}>
-            Post update
-          </Button>
-        </form>
-        <ul className="mt-4 flex flex-col gap-3">
-          {project.updates.map((update) => (
-            <li key={update.id} className="rounded-md border border-border px-3 py-2">
-              <p className="text-xs text-muted-foreground">
-                <HealthBadge health={update.health} /> · {update.authorName || "Someone"} · {update.createdAt.slice(0, 10)}
-              </p>
-              <p className="mt-1 whitespace-pre-wrap text-sm">{update.bodyMd}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
+            <Plus className="h-3.5 w-3.5" />
+            Add document
+          </button>
+        </div>
+      </Collapsible>
+
+      {latest ? (
+        <div className="mt-6 rounded-lg border border-border/70 bg-card/40 px-4 py-3">
+          <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
+            <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-border/80 px-2 text-foreground/90">
+              <HealthGlyph health={latest.health} />
+              {HEALTH_LABEL[latest.health] ?? latest.health}
+            </span>
+            <Initials name={latest.authorName} size={16} />
+            <span className="text-foreground/90">{latest.authorName || "Someone"}</span>
+            <span>·</span>
+            <span>{formatLinearDate(latest.createdAt)}</span>
+            <Link href={`/projects/${project.id}?tab=activity`} className="ml-auto hover:text-foreground">
+              See all updates
+            </Link>
+          </div>
+          <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/90">{latest.bodyMd}</p>
+        </div>
+      ) : (
+        <div className="mt-6 flex items-center justify-center rounded-lg border border-border/70 bg-card/30 py-5">
+          <Link href={`/projects/${project.id}?tab=activity`} className={pillButtonClass}>
+            <HealthGlyph health="on_track" />
+            Write first project update
+          </Link>
+        </div>
+      )}
+
+      <Milestones project={project} />
     </div>
+  );
+}
+
+function PropertyPills({
+  project,
+  statuses,
+  teams,
+  members,
+  labels,
+}: {
+  project: ProjectDetail;
+  statuses: ProjectStatusRecord[];
+  teams: ProjectTeamOption[];
+  members: ProjectMemberOption[];
+  labels: LabelRecord[];
+}) {
+  const { run } = useProjectRunner();
+  const status = statuses.find((item) => item.id === project.statusId);
+  const lead = members.find((member) => member.id === project.leadId);
+  const teamMembers = members.filter((member) => member.teamIds.some((id) => project.teamIds.includes(id)));
+  const others = members.filter((member) => !teamMembers.includes(member));
+  const projectTeams = teams.filter((team) => project.teamIds.includes(team.id));
+  const projectLabels = labels.filter((label) => project.labelIds.includes(label.id));
+  const userOption = (member: ProjectMemberOption) => ({ id: member.id, label: member.name || member.email, icon: <Initials name={member.name || member.email} url={member.avatarUrl} size={16} />, keywords: [member.email] });
+
+  return (
+    <div className="mt-6 flex flex-wrap items-center gap-1.5">
+      <span className="mr-2 text-[12px] text-muted-foreground">Properties</span>
+      <Picker
+        trigger={
+          <button type="button" className={propertyPillClass}>
+            <StatusRing category={status?.category ?? project.status} percent={project.percentComplete} />
+            {status?.name ?? project.statusName ?? "Status"}
+          </button>
+        }
+        placeholder="Change project status..."
+        selected={project.statusId ? [project.statusId] : []}
+        groups={[{ options: statuses.map((item) => ({ id: item.id, label: item.name, icon: <StatusRing category={item.category} percent={item.category === "started" ? 50 : 0} /> })) }]}
+        onSelect={(id) => void run(() => setProjectStatusAction(project.id, id))}
+      />
+      <Picker
+        trigger={
+          <button type="button" className={propertyPillClass}>
+            <PriorityGlyph priority={project.priority} />
+            {project.priority === "none" ? "Priority" : PRIORITY_LABEL[project.priority]}
+          </button>
+        }
+        placeholder="Set priority to..."
+        shortcut="P then P"
+        selected={[project.priority]}
+        groups={[{ options: PRIORITY_ORDER.map((item) => ({ id: item, label: PRIORITY_LABEL[item] ?? item, icon: <PriorityGlyph priority={item} /> })) }]}
+        onSelect={(id) => void run(() => updateProjectAction({ id: project.id, priority: id }))}
+      />
+      <Picker
+        width={280}
+        trigger={
+          <button type="button" className={propertyPillClass}>
+            {lead ? <Initials name={lead.name || lead.email} url={lead.avatarUrl} size={16} /> : <UserRound className="h-3.5 w-3.5 text-muted-foreground" />}
+            <span className={lead ? "" : "text-muted-foreground"}>{lead ? lead.name || lead.email : "Lead"}</span>
+          </button>
+        }
+        placeholder="Set lead..."
+        shortcut="P then A"
+        selected={[project.leadId ?? "none"]}
+        groups={[
+          { options: [{ id: "none", label: "No lead", icon: <UserRound className="h-3.5 w-3.5" /> }] },
+          ...(teamMembers.length > 0 ? [{ heading: "Users from the project team", options: teamMembers.map(userOption) }] : []),
+          ...(others.length > 0 ? [{ heading: teamMembers.length > 0 ? "Other users" : "Users", options: others.map(userOption) }] : []),
+        ]}
+        onSelect={(id) => void run(() => updateProjectAction({ id: project.id, leadId: id === "none" ? null : id }))}
+        footer={
+          <div className="border-t border-border/70 p-1">
+            <p className="px-2 py-1.5 text-[11px] font-medium text-muted-foreground">New user</p>
+            <Link href="/settings/administration/members" className="flex h-8 items-center gap-2 rounded-sm px-2 text-[13px] hover:bg-accent">
+              <UserPlus className="h-3.5 w-3.5 text-muted-foreground" />
+              Invite and add...
+            </Link>
+          </div>
+        }
+      />
+      <DatesPill project={project} onSave={(patch) => void run(() => updateProjectAction({ id: project.id, ...patch }))} />
+      <Picker
+        width={280}
+        trigger={
+          <button type="button" className={propertyPillClass}>
+            {projectTeams.length === 1 ? (
+              projectTeams[0]!.icon ? <Emoji value={projectTeams[0]!.icon} className="text-[12px] leading-none" /> : <span className="h-2.5 w-2.5 rounded-sm" style={{ background: projectTeams[0]!.color }} />
+            ) : (
+              <Users className="h-3.5 w-3.5 text-muted-foreground" />
+            )}
+            <span className={projectTeams.length ? "" : "text-muted-foreground"}>{projectTeams.length === 0 ? "Teams" : projectTeams.length === 1 ? projectTeams[0]!.name : `${projectTeams.length} teams`}</span>
+          </button>
+        }
+        placeholder="Change teams..."
+        shortcut="P then T"
+        multi
+        selected={project.teamIds}
+        groups={[
+          {
+            options: teams.map((team) => ({
+              id: team.id,
+              label: team.name,
+              icon: team.icon ? <Emoji value={team.icon} className="text-[12px] leading-none" /> : <span className="h-2.5 w-2.5 rounded-sm" style={{ background: team.color }} />,
+              hint: `${team.issueCount} ${team.issueCount === 1 ? "issue" : "issues"}`,
+              keywords: [team.key],
+            })),
+          },
+        ]}
+        onSelect={(id) => {
+          const next = project.teamIds.includes(id) ? project.teamIds.filter((item) => item !== id) : [...project.teamIds, id];
+          void run(() => setProjectTeamsAction(project.id, next));
+        }}
+      />
+      {projectLabels.map((label) => (
+        <span key={label.id} className={propertyPillClass}>
+          <span className="h-2 w-2 rounded-full" style={{ background: label.color }} />
+          {label.name}
+        </span>
+      ))}
+      <Picker
+        trigger={
+          <button type="button" aria-label="Add label" className={cn(propertyPillClass, "w-7 justify-center px-0")}>
+            <Plus className="h-3.5 w-3.5 text-muted-foreground" />
+          </button>
+        }
+        placeholder="Add labels..."
+        multi
+        selected={project.labelIds}
+        groups={[{ options: labels.map((label) => ({ id: label.id, label: label.name, icon: <span className="h-2 w-2 rounded-full" style={{ background: label.color }} /> })) }]}
+        onSelect={(id) => {
+          const next = project.labelIds.includes(id) ? project.labelIds.filter((item) => item !== id) : [...project.labelIds, id];
+          void run(() => setProjectLabelsAction(project.id, next));
+        }}
+        footer={labels.length === 0 ? <p className="px-2 py-2 text-[12px] text-muted-foreground">No project labels. Create them in Settings › Labels.</p> : null}
+      />
+    </div>
+  );
+}
+
+function DatesPill({ project, onSave }: { project: ProjectDetail; onSave: (patch: { startDate?: string | null; targetDate?: string | null }) => void }) {
+  const start = project.startDate ? formatLinearDate(project.startDate) : null;
+  const target = project.targetDate ? formatLinearDate(project.targetDate) : null;
+  const label = start && target ? `${start} → ${target}` : start ? `${start} →` : target ? `→ ${target}` : "Dates";
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className={propertyPillClass}>
+          <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
+          <span className={start || target ? "" : "text-muted-foreground"}>{label}</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-64 p-3 text-[13px]">
+        <label className="flex items-center justify-between gap-2">
+          <span className="text-muted-foreground">Start date</span>
+          <input type="date" defaultValue={project.startDate ?? ""} onChange={(event) => onSave({ startDate: event.target.value || null })} className="h-7 rounded-md border border-border bg-transparent px-2 text-[12px] [color-scheme:dark]" />
+        </label>
+        <label className="mt-2 flex items-center justify-between gap-2">
+          <span className="text-muted-foreground">Target date</span>
+          <input type="date" defaultValue={project.targetDate ?? ""} onChange={(event) => onSave({ targetDate: event.target.value || null })} className="h-7 rounded-md border border-border bg-transparent px-2 text-[12px] [color-scheme:dark]" />
+        </label>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export function Collapsible({ title, children, className, right }: { title: string; children: ReactNode; className?: string; right?: ReactNode }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div className={className}>
+      <div className="group flex items-center gap-1">
+        <button type="button" onClick={() => setOpen((value) => !value)} className="inline-flex items-center gap-1 rounded px-1 py-0.5 -ml-1 text-[13px] font-medium text-muted-foreground hover:text-foreground">
+          {title}
+          <ChevronDown className={cn("h-3 w-3 transition-transform", !open && "-rotate-90")} />
+        </button>
+        {right ? <div className="ml-auto">{right}</div> : null}
+      </div>
+      {open ? <div className="mt-2">{children}</div> : null}
+    </div>
+  );
+}
+
+function Milestones({ project }: { project: ProjectDetail }) {
+  const { run } = useProjectRunner();
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const [date, setDate] = useState("");
+  return (
+    <Collapsible
+      title="Milestones"
+      className="mt-8"
+      right={
+        <button type="button" aria-label="Add milestone" onClick={() => setAdding(true)} className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
+          <Plus className="h-3.5 w-3.5" />
+        </button>
+      }
+    >
+      <ul className="flex flex-col">
+        {project.milestones.map((milestone) => (
+          <li key={milestone.id} className="group flex h-8 items-center gap-2 rounded-md px-1 hover:bg-accent/50">
+            <button
+              type="button"
+              aria-label={milestone.completedAt ? "Reopen milestone" : "Complete milestone"}
+              onClick={() => void run(() => saveMilestoneAction({ id: milestone.id, name: milestone.name, completed: !milestone.completedAt }))}
+              className={milestone.completedAt ? "text-[#5e6ad2]" : "text-muted-foreground hover:text-foreground"}
+            >
+              <DiamondGlyph filled={Boolean(milestone.completedAt)} />
+            </button>
+            <span className={cn("min-w-0 flex-1 truncate", milestone.completedAt && "text-muted-foreground")}>{milestone.name}</span>
+            {milestone.targetDate ? <span className="text-[12px] text-muted-foreground">{formatLinearDate(milestone.targetDate)}</span> : null}
+            <button type="button" aria-label="Remove milestone" onClick={() => void run(() => deleteMilestoneAction(milestone.id))} className="text-muted-foreground opacity-0 hover:text-foreground group-hover:opacity-100">
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {project.milestones.length === 0 && !adding ? (
+        <button type="button" onClick={() => setAdding(true)} className="inline-flex h-7 items-center gap-1.5 rounded-md px-1 text-[13px] text-muted-foreground hover:text-foreground">
+          <Plus className="h-3.5 w-3.5" />
+          Add milestone
+        </button>
+      ) : null}
+      {adding ? (
+        <form
+          className="mt-1 flex items-center gap-2 rounded-md border border-border/80 px-2 py-1"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!name.trim()) return;
+            void run(async () => {
+              await saveMilestoneAction({ projectId: project.id, name, targetDate: date || null });
+              setName("");
+              setDate("");
+              setAdding(false);
+            });
+          }}
+        >
+          <DiamondGlyph className="text-muted-foreground" />
+          <input autoFocus value={name} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => event.key === "Escape" && setAdding(false)} placeholder="Milestone name" className="h-7 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground/60" />
+          <input type="date" value={date} onChange={(event) => setDate(event.target.value)} aria-label="Target date" className="h-6 bg-transparent text-[12px] text-muted-foreground outline-none [color-scheme:dark]" />
+          <button type="submit" className="h-6 rounded-md bg-accent px-2 text-[12px] hover:bg-accent/70">
+            Save
+          </button>
+        </form>
+      ) : null}
+    </Collapsible>
+  );
+}
+
+function DetailsRail({ project, labels }: { project: ProjectDetail; labels: LabelRecord[] }) {
+  const projectLabels = labels.filter((label) => project.labelIds.includes(label.id));
+  return (
+    <aside className="w-[300px] shrink-0 overflow-y-auto border-l border-border/70 px-5 py-5 text-[13px]">
+      <p className="text-[12px] font-medium text-muted-foreground">Progress</p>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <div>
+          <p className="text-[12px] text-muted-foreground">Scope</p>
+          <p className="mt-0.5 tabular-nums">{project.issueCount}</p>
+        </div>
+        <div>
+          <p className="text-[12px] text-muted-foreground">Completed</p>
+          <p className="mt-0.5 tabular-nums">
+            {project.doneCount} <span className="text-muted-foreground">· {project.percentComplete}%</span>
+          </p>
+        </div>
+      </div>
+      <div className="mt-3">
+        <MiniSparkline values={project.sparkline} width={256} height={40} />
+      </div>
+      {projectLabels.length > 0 ? (
+        <>
+          <p className="mt-6 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
+            <Tag className="h-3 w-3" />
+            Labels
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {projectLabels.map((label) => (
+              <span key={label.id} className="inline-flex h-6 items-center gap-1.5 rounded-full border border-border/80 px-2 text-[12px]">
+                <span className="h-2 w-2 rounded-full" style={{ background: label.color }} />
+                {label.name}
+              </span>
+            ))}
+          </div>
+        </>
+      ) : null}
+      {project.milestones.length > 0 ? (
+        <>
+          <p className="mt-6 text-[12px] font-medium text-muted-foreground">Milestones</p>
+          <ul className="mt-2 flex flex-col gap-1.5">
+            {project.milestones.map((milestone) => (
+              <li key={milestone.id} className="flex items-center gap-2">
+                <DiamondGlyph filled={Boolean(milestone.completedAt)} className={milestone.completedAt ? "text-[#5e6ad2]" : "text-muted-foreground"} />
+                <span className="min-w-0 flex-1 truncate">{milestone.name}</span>
+                <span className="text-[12px] text-muted-foreground">{milestone.completedAt ? "Done" : formatLinearDate(milestone.targetDate)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </aside>
   );
 }

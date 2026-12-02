@@ -117,28 +117,49 @@ function mentionExtension(mentions: EditorMention[], collection: DocCollection) 
   } as Record<string, unknown>);
 }
 
-function watchSelection(editor: AffineEditorContainer, docId: string, doc: Doc) {
+function watchSelection(editor: AffineEditorContainer, docId: string, doc: Doc): () => void {
   let frames = 0;
+  let raf = 0;
+  let cancelled = false;
+  let subscription: { dispose(): void } | null = null;
+  type SelectionLike = { type: string; blockId?: string; from?: { blockId?: string } };
   const attach = () => {
-    const host = editor.host as { selection?: { slots: { changed: { on(cb: (selections: { type: string; blockId?: string; from?: { blockId?: string } }[]) => void): void } } } } | null;
+    raf = 0;
+    if (cancelled) return;
+    const host = editor.host as {
+      selection?: { slots: { changed: { on(cb: (selections: SelectionLike[]) => void): { dispose(): void } | void } } };
+    } | null;
     if (!host?.selection) {
-      if (frames++ < 40) requestAnimationFrame(attach);
+      if (frames++ < 40) raf = requestAnimationFrame(attach);
       return;
     }
     const publish = (blockId: string, open = false) => {
       const excerpts = excerptsOf(doc);
       publishBlockSelection({ docId, blockId, excerpt: excerpts[blockId] ?? "", excerpts, open });
     };
-    host.selection.slots.changed.on((selections) => {
+    const handle = host.selection.slots.changed.on((selections) => {
+      if (cancelled) return;
       const text = selections.find((selection) => selection.type === "text");
       const block = selections.find((selection) => selection.type === "block");
       const blockId = text?.from?.blockId || text?.blockId || block?.blockId;
       if (!blockId) return;
       publish(blockId);
     });
+    if (handle && typeof handle.dispose === "function") subscription = handle;
     publishBlockSelection({ docId, blockId: "", excerpt: "", excerpts: excerptsOf(doc) });
   };
   attach();
+  return () => {
+    cancelled = true;
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    try {
+      subscription?.dispose();
+    } catch {
+      // The editor host may already be torn down.
+    }
+    subscription = null;
+  };
 }
 
 export function BlockSuiteEditor({
@@ -158,7 +179,9 @@ export function BlockSuiteEditor({
   onLive?: () => void;
   mentions?: EditorMention[];
 }) {
-  const containerRef = useRef<HTMLDivElement>(null);
+  // React owns the outer wrapper. Lit owns everything inside `hostRef`; React never
+  // renders children into it and nothing else writes to its DOM.
+  const hostRef = useRef<HTMLDivElement>(null);
   const onLiveRef = useRef(onLive);
   const initialTextRef = useRef(initialText);
   const ownerTypeRef = useRef(ownerType);
@@ -172,7 +195,7 @@ export function BlockSuiteEditor({
   const [banner, setBanner] = useState<string | null>(null);
 
   useEffect(() => {
-    const root = containerRef.current;
+    const root = hostRef.current;
     if (!root) return;
     let disposed = false;
     let provider: HocuspocusProvider | null = null;
@@ -180,6 +203,8 @@ export function BlockSuiteEditor({
     let mounted = false;
     let synced = false;
     let timer = 0;
+    let editor: AffineEditorContainer | null = null;
+    let stopWatching: (() => void) | null = null;
 
     const blobSource: BlobSource = {
       name: "r2",
@@ -223,21 +248,50 @@ export function BlockSuiteEditor({
       if (disposed || mounted || !doc.root) return;
       try {
         ensureEffects();
-        const editor = document.createElement("affine-editor-container") as AffineEditorContainer;
+        const element = document.createElement("affine-editor-container") as AffineEditorContainer;
         if (!customElements.get("editor-host")) throw new Error("The document editor did not register.");
-        editor.pageSpecs = [...PageEditorBlockSpecs, mentionExtension(mentionsRef.current, doc.collection)];
-        editor.mode = "page";
-        editor.doc = doc;
-        editor.autofocus = !readOnly;
-        root.append(editor);
+        element.pageSpecs = [...PageEditorBlockSpecs, mentionExtension(mentionsRef.current, doc.collection)];
+        element.mode = "page";
+        element.doc = doc;
+        element.autofocus = !readOnly;
+        root.append(element);
+        editor = element;
         mounted = true;
         setBanner(null);
-        watchSelection(editor, docId, doc);
+        stopWatching = watchSelection(element, docId, doc);
         const text = plainText(doc);
         if (text || synced) onLiveRef.current?.();
       } catch (error) {
-        root.textContent = error instanceof Error ? error.message : "Editor failed to start";
+        setBanner(error instanceof Error ? error.message : "Editor failed to start");
       }
+    };
+
+    // Order matters: stop our listeners, remove the Lit element so it disconnects while its
+    // collection is still alive, then tear down sync and the collection.
+    const teardown = () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      stopWatching?.();
+      stopWatching = null;
+      const element = editor;
+      editor = null;
+      try {
+        element?.remove();
+      } catch (error) {
+        console.error("[editor] remove failed", error);
+      }
+      try {
+        provider?.destroy();
+      } catch (error) {
+        console.error("[editor] provider destroy failed", error);
+      }
+      provider = null;
+      try {
+        collection?.dispose();
+      } catch (error) {
+        console.error("[editor] collection dispose failed", error);
+      }
+      collection = null;
     };
 
     try {
@@ -251,7 +305,7 @@ export function BlockSuiteEditor({
       collection.start();
       const created = collection.createDoc({ id: docId });
       const doc = (readOnly ? collection.getDoc(docId, { readonly: true }) : created) ?? created;
-      if (!doc) return;
+      if (!doc) return teardown;
 
       provider = new HocuspocusProvider({
         url: process.env.NEXT_PUBLIC_SYNC_URL || "ws://localhost:1234",
@@ -286,27 +340,17 @@ export function BlockSuiteEditor({
         setBanner(initialTextRef.current.trim() ? "Offline. Showing the last saved text until sync reconnects." : "Offline. The editor will open when sync reconnects.");
       }, 3500);
 
-      return () => {
-        disposed = true;
-        window.clearTimeout(timer);
-        provider?.destroy();
-        collection?.dispose();
-        root.replaceChildren();
-      };
+      return teardown;
     } catch (error) {
-      root.textContent = error instanceof Error ? error.message : "Editor failed to start";
-      return () => {
-        disposed = true;
-        provider?.destroy();
-        collection?.dispose();
-      };
+      setBanner(error instanceof Error ? error.message : "Editor failed to start");
+      return teardown;
     }
   }, [docId, readOnly]);
 
   return (
     <div className="relative">
       {banner ? <p className="mb-3 rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">{banner}</p> : null}
-      <div ref={containerRef} />
+      <div ref={hostRef} />
     </div>
   );
 }

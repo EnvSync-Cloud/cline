@@ -1,11 +1,11 @@
 # Cline — Consolidated End-to-End Implementation Plan (v2)
 
-**Last updated:** 2 Dec 2026 · **Owner:** Jyotirmoy Bandyopadhayaya · **Status:** Part A (Foundation) is built; Part B (Phases 1–8) is the active roadmap.
+**Last updated:** 2 Dec 2026 · **Owner:** Jyotirmoy Bandyopadhayaya · **Status:** Part A (Foundation) is built; Part B (Phases 1–8) is the active roadmap; Phase 9 (recurring/scheduled initiatives) is specified backlog and must not start until Phase 8 verification passes.
 
 This file is the **binding specification** for Cline. It has two parts:
 
 - **Part A — Foundation Contract** (§1–§4): the original architecture, end goals and non-goals. All core invariants stay binding. Three items are explicitly amended by §B.0 (owner-approved).
-- **Part B — Phased Roadmap** (§B.0–§B.12): eight sequential phases that deliver every requirement captured in the Linear-inspired planning session (workspace/org settings, preferences, full-page issues, projects/views/workflows, inbox & repo sync, security, public API/OAuth/MCP/agents, usage metrics, import/export).
+- **Part B — Phased Roadmap** (§B.0–§B.12A): eight sequential delivery phases plus a post-Phase-8 backlog phase (Phase 9) that deliver every requirement captured in the Linear-inspired planning session (workspace/org settings, preferences, full-page issues, projects/views/workflows, inbox & repo sync, security, public API/OAuth/MCP/agents, usage metrics, import/export, recurring/scheduled initiatives).
 
 A coding agent MUST read this whole file, `POLISH_PLAN.md` (UI polish contract, still in force) and `README.md` before editing. **Implement one phase at a time, in order**, commit per phase on `main`, and never start phase N+1 until phase N's verification checklist passes.
 
@@ -176,7 +176,7 @@ infra/nginx/nginx.conf   docker-compose.yml   .env.example
 - New migration = new file `packages/db/src/sql/00NN_<name>.ts` exporting `migrationNNNN` (idempotent SQL: `CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`); register it in `packages/db/src/migrate.ts` `MIGRATIONS[]`. Mirror in a Drizzle schema file under `schema/` and export from `schema/index.ts`. **Additive only** — never drop/rename existing columns or tables; backfill within the migration.
 - Query modules live in `packages/db/src/queries/<domain>.ts` and are re-exported in `packages/db/src/index.ts`. No SQL inside `apps/web` routes.
 - New enums/constants go in `packages/config/src/constants.ts` (single source), mirrored via `schema/enums.ts` or plain `text` + CHECK where values may grow.
-- Next migration numbers start at **0007**. Planned map: 0007 workspace, 0008 members/invite links/teams, 0009 preferences/notifications, 0010 issue-core, 0011 templates/labels, 0012 projects/initiatives/views, 0013 workflows/releases/sprints/cycles, 0014 inbox/announcements/repo-sync, 0015 security/connectors, 0016 api/oauth/agents, 0017 usage/import-export. (Numbers may shift; keep order.)
+- Next migration numbers start at **0007**. Planned map: 0007 workspace, 0008 members/invite links/teams, 0009 preferences/notifications, 0010 issue-core, 0011 templates/labels, 0012 projects/initiatives/views, 0013 workflows/releases/sprints/cycles, 0014 inbox/announcements/repo-sync, 0015 security/connectors, 0016 api/oauth/agents, 0017 usage/import-export, 0018 initiative-recurrence (Phase 9). (Numbers may shift; keep order.)
 
 **API / app**
 - Mutations: server actions in `apps/web/src/lib/actions/<domain>.ts` (split the existing monolithic `lib/actions.ts` into a folder with a re-exporting `actions/index.ts`; keep existing imports working). External/REST: `apps/web/src/app/api/...` `route.ts`.
@@ -188,9 +188,9 @@ infra/nginx/nginx.conf   docker-compose.yml   .env.example
 - New primitives go into `packages/ui/src/components/*` and are exported from `packages/ui/src/index.ts`; follow `tokens.css` dark tokens (Circle/Linear density). Icons: `lucide-react`.
 - Pages are server components; interactive parts are `"use client"` leaf components under `apps/web/src/components/<domain>/`.
 
-**MCP-Everything Principle (apply to all 8 phases)**
+**MCP-Everything Principle (apply to all phases, 1–9)**
 - **Full MCP parity:** Every feature and every integration across Cline must be exposed through MCP servers (`services/mcp`) for external clients—surfacing every possible read, write, query, workflow, and integration capability, never a limited subset.
-- **Per-phase obligation:** Whenever a phase adds a domain entity, workflow action, setting, or integration (Phases 1–8), it must expose the full corresponding MCP tool/resource surface in `services/mcp` with matching `zod` validation, `requireUser()`/`requireAdmin()` authorization, and audit logging.
+- **Per-phase obligation:** Whenever a phase adds a domain entity, workflow action, setting, or integration (Phases 1–9), it must expose the full corresponding MCP tool/resource surface in `services/mcp` with matching `zod` validation, `requireUser()`/`requireAdmin()` authorization, and audit logging.
 - **Phase 6 & Phase 7 emphasis:** Phase 6 (Security, Connected Accounts / MCP Connectors) and Phase 7 (Public REST API, OAuth Apps, Authorized Apps & Agents v1) must ensure full-surface MCP exposure for both outbound connected integrations and inbound client/agent access with scoped auth.
 
 **Verification baseline (every phase):** `pnpm install` · `pnpm build:packages` · `pnpm typecheck` · `pnpm db:migrate` (twice — idempotent) · manual smoke of changed pages · existing flows (board, docs, comments, webhooks, MCP tools, `/p/[slug]`) still work · `git grep -n tenant_id` returns nothing · commit on `main`.
@@ -255,6 +255,7 @@ Page specifics from the screenshots:
 | **6** | **Security, Connected Accounts (MCP Connectors), Media Manager** | Passkeys, personal API keys, device sessions, MCP connectors (**must-have**), GitHub/Calendar connections, media manager |
 | **7** | **Public REST API, OAuth Apps, Authorized Apps & Agents v1** | `/api/v1`, OAuth platform, authorized-apps page (**good-to-have**), delegate field, agent scopes, webhook + MCP actions |
 | **8** | **Usage Metrics, JSON Export, Jira/Linear Importers & Hardening** | Usage dashboard, full JSON export, Jira + Linear importers, parity audit |
+| **9** | **Recurring / Scheduled Initiatives** (backlog; after Phase 8) | Optional recurrence toggle on an initiative, cadence + title pattern, structure copy from parent, pause/resume, idempotent worker, MCP tools, Linear-faithful next-run indicator |
 
 Each phase section lists: **Scope → DB → Packages → apps/web → services → Verification → Commit message**.
 
@@ -649,6 +650,58 @@ OAuth-token auth; tools `delegate_issue`, `list_delegated_issues`, `post_agent_c
 
 ---
 
+## §B.12A PHASE 9 — Recurring / Scheduled Initiatives (backlog; do not implement until Phase 8 verification passes)
+
+**Goal:** an optional Recurring / Scheduled toggle on an initiative that automatically creates a new initiative on a configurable cadence, copying structure from the parent/template, with pause/resume, timezone-aware next-run scheduling, idempotent workers, MCP-everything coverage, and Linear-faithful dark-mode controls on the initiative detail/settings panel.
+
+> **Sequencing:** Phase 8 is the active implementation phase. Do **not** start Phase 9 (schema, UI, worker, or MCP) until Phase 8's verification checklist passes. This section is spec-only until then.
+
+### 9.1 DB — `sql/0018_initiative_recurrence.ts`; additive columns on `schema/initiatives.ts` + `schema` exports
+- **`initiatives` additive columns** (do not rename existing columns):
+  - `recurrence_enabled bool NOT NULL DEFAULT false` — the Recurring / Scheduled toggle on this initiative (the series **source** / parent).
+  - `recurrence_cadence text` — `monthly|quarterly|semiannual|annual|custom` (NULL when disabled).
+  - `recurrence_interval_months int NULL` — required when cadence is `custom` (every N months, N ≥ 1).
+  - `recurrence_title_pattern text NULL` — title template with period tokens (see 9.2). When NULL, default `{name} — {period}`.
+  - `recurrence_description_template text NULL` — description copied into each new instance; when NULL, copy `initiatives.description` as-is.
+  - `recurrence_timezone text NULL` — IANA tz; default to workspace time zone (Phase 1 `workspace_settings`) when NULL.
+  - `recurrence_next_run_at timestamptz NULL` — next scheduled spawn instant in UTC, computed from cadence + timezone.
+  - `recurrence_paused bool NOT NULL DEFAULT false` — pause/resume; paused sources keep their config and `next_run_at` but the worker skips them.
+  - `recurrence_default_status text NULL` — status for spawned instances (`proposed|planned|active|completed|canceled`); default `proposed` when NULL.
+  - `recurrence_parent_id uuid NULL` FK → `initiatives.id` ON DELETE SET NULL — set on **spawned instances** only, pointing back to the source. Spawned instances do **not** inherit `recurrence_enabled` (they are one-shot members of the series).
+- CHECK: `recurrence_parent_id` is never equal to `id`; a source may not itself be a spawned instance (`recurrence_enabled` implies `recurrence_parent_id IS NULL`).
+- **`initiative_recurrence_runs`** (idempotency log): `id, parent_id` (FK source), `period_key text` (stable id for the cadence window, e.g. `2027-Q1`, `2027-01`, `2027-H1`, `custom:2027-03-01`), `scheduled_for timestamptz`, `spawned_initiative_id uuid NULL`, `status` (`succeeded|failed|skipped`), `error text NULL`, `started_at`, `finished_at`. **UNIQUE(parent_id, period_key)** — a missed or restarted worker cannot insert a second row for the same period, so it cannot duplicate a run.
+- Indexes: `(recurrence_enabled, recurrence_paused, recurrence_next_run_at)` for due sources; `recurrence_parent_id` on instances.
+- **Structure copy** (from the source at run time) into the new initiative: rendered `name` (title pattern), description (template), `owner_id` (owner/lead), `icon`, `color`, `recurrence_default_status` (or `proposed`), and `initiative_projects` links. Do **not** invent `initiative_members` / `initiative_teams` / label join tables — those associations are not in the Phase 4 initiative schema. If team, member, or label associations are added to initiatives later, the spawn path must copy them too. Do not copy `initiative_updates`, sub-initiative `initiative_links`, or `public_on_roadmap` (leave public off unless the source's recurrence config explicitly opts in). When the source has a `target_date`, shift it forward by one cadence period on the instance.
+
+### 9.2 Packages
+- `@cline/config`: cadence enum, title-pattern token list, `MAX_RECURRENCE_CATCHUP` (e.g. 2 missed periods — never fan out an unbounded backfill).
+- `@cline/helpers`: `initiative-recurrence.ts` — period-key + `next_run_at` math in the source timezone; title/description rendering.
+  - Tokens: `{year}`, `{yy}`, `{quarter}`, `{month}` (zero-padded), `{month_name}`, `{month_short}`, `{period}` (cadence-aware label: `Q1 2027`, `January 2027`, `H1 2027`, or the custom period start), `{name}` (source title). Examples: `Q{quarter} {year}` → `Q1 2027`; `{month_name} {year}` → `January 2027`.
+- `@cline/db`: extend `queries/initiatives.ts` with `setInitiativeRecurrence`, `pauseInitiativeRecurrence` / `resumeInitiativeRecurrence`, `listInitiativeSeries(parentId)`, `previewInitiativeRecurrence` (next run + rendered title, no write).
+- **Jobs** (`packages/db/src/jobs/initiative-recurrence.ts`) executed (a) lazily on initiative list/detail loads guarded by a Postgres advisory lock and (b) by `apps/web/src/app/api/internal/cron/initiative-recurrence/route.ts` secured with existing `CRON_SECRET` (same pattern as Phase 4 cycles / Phase 8 usage; no new Compose service). Worker: select due unpaused sources (`next_run_at <= now()`), compute `period_key`, `INSERT` the run row first (`ON CONFLICT DO NOTHING` → skip), spawn the initiative, stamp `spawned_initiative_id` + `succeeded`, advance `recurrence_next_run_at`. Catch-up creates at most `MAX_RECURRENCE_CATCHUP` due periods, then advances `next_run_at` to the next future slot. Audit every spawn.
+
+### 9.3 apps/web
+- **Initiative detail / settings panel** on `initiatives/[id]/page.tsx`: a **Recurring / Scheduled** toggle; when enabled, compact controls for cadence (monthly, quarterly, semi-annual, annual, custom interval), title pattern (with token helper + live preview), description template (prefilled from current description), timezone (defaults to workspace tz), default status, and pause/resume. Match Linear dark-mode styling (Circle/Linear density, `tokens.css`, compact typography).
+- **Indicator:** a subtle recurrence glyph + "Next: <date>" on the source in the initiatives table (`initiatives/page.tsx`) and on the detail header; spawned instances show a "Part of series" / "From: <parent>" link. Paused sources show "Paused" instead of the next-run date.
+- Server actions in `lib/actions/initiatives.ts` (extend); every mutation audited.
+
+### 9.4 services/mcp
+Full MCP-everything surface (§B.2 Item 66) in `services/mcp`, with `zod` validation, `requireUser()` / `requireAdmin()` as appropriate, and audit logging:
+`get_initiative_recurrence`, `set_initiative_recurrence`, `pause_initiative_recurrence`, `resume_initiative_recurrence`, `list_initiative_series`, `preview_initiative_recurrence`. No uncovered UI-only path.
+
+### 9.5 Verification (Phase 9)
+- [ ] Enabling Recurring / Scheduled on an initiative persists cadence, title pattern, timezone, and a future `next_run_at`; disabling clears the schedule without deleting past instances.
+- [ ] Worker (cron + advisory-lock lazy path) creates exactly one new initiative per period; re-running the worker / restarting mid-run does not duplicate (`UNIQUE(parent_id, period_key)`).
+- [ ] Spawned initiative title renders tokens (`Q{quarter} {year}`, `{month_name} {year}`); description, owner, projects, icon, color, and default status are copied; `recurrence_parent_id` points at the source; the instance is not itself recurring.
+- [ ] Pause skips due runs without losing config; resume continues from the next future slot (no burst of duplicates).
+- [ ] Timezone: a quarterly source in the workspace tz rolls at the local period boundary, not UTC midnight if they differ.
+- [ ] UI: toggle + cadence/pattern controls on the detail/settings panel; next-run indicator on list + detail; Linear dark-mode parity.
+- [ ] MCP tools cover get/set/pause/resume/list series/preview; unauthorized callers rejected; mutations audited.
+- [ ] Baseline checks.
+- **Commit:** `feat(phase-9): recurring and scheduled initiatives`
+
+---
+
 ## §B.13 Requirements Traceability Matrix (every captured requirement → phase)
 
 | Requirement | Phase / section |
@@ -694,7 +747,8 @@ OAuth-token auth; tools `delegate_issue`, `list_delegated_issues`, `post_agent_c
 | Analytics, observability & release tracking: PostHog dashboard, OpenTelemetry API query, visual release tree/map (future integrations on Item 62) — Item 63 | 8 (extends 4) |
 | Public roadmap (read-only, no login, opt-in per project/initiative/issue, shareable/custom URL) — Item 64 | 4 (extends Phase C public publish) |
 | Per-issue time tracking (manual entry + optional timer; per-user & per-project rollups in usage dashboard) — Item 65 | 3 (entry/timer), 8 (rollups) |
-| Full MCP exposure / MCP-Everything principle (all features & integrations exposed via MCP servers, no subset) — Item 66 | §B.2 (all 8 phases; esp. 6 & 7) |
+| Full MCP exposure / MCP-Everything principle (all features & integrations exposed via MCP servers, no subset) — Item 66 | §B.2 (all 9 phases; esp. 6 & 7) |
+| Recurring / scheduled initiatives (optional cadence toggle, title pattern, structure copy from parent, pause/resume, idempotent worker, MCP tools) — Item 67 | 9 (§B.12A) |
 
 ## §B.14 Execution Rules for the Implementing Agent
 

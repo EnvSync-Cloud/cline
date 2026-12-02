@@ -1,12 +1,24 @@
 import { RoadmapManager } from "@/components/settings/roadmap-manager";
 import { getSession } from "@/lib/auth";
-import { getPublicRoadmap, listRoadmapFlags } from "@cline/db";
+import { getPublicRoadmap, listProjects } from "@cline/db";
 
 export const dynamic = "force-dynamic";
 
 export default async function RoadmapSettingsPage() {
   const session = await getSession();
   if (!session) return null;
-  const [roadmap, flags] = await Promise.all([getPublicRoadmap(), listRoadmapFlags()]);
-  return <RoadmapManager roadmap={roadmap} flags={flags} isAdmin={session.user.role === "admin"} />;
+  const [roadmap, projects] = await Promise.all([getPublicRoadmap(), listProjects()]);
+  return (
+    <RoadmapManager
+      roadmap={roadmap}
+      projects={projects.map((project) => ({
+        id: project.id,
+        name: project.name,
+        icon: project.icon,
+        color: project.color,
+        publicOnRoadmap: project.publicOnRoadmap,
+      }))}
+      isAdmin={session.user.role === "admin"}
+    />
+  );
 }

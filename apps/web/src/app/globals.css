@@ -40,7 +40,11 @@ body {
 }
 
 :root,
-[data-theme="dark"] {
+[data-theme="dark"],
+[data-theme="linear-dark"],
+[data-theme="obsidian"],
+[data-theme="midnight"],
+[data-theme="charcoal"] {
   --affine-z-index-popover: 1000;
   --affine-background-overlay-panel-color: hsl(var(--popover));
   --affine-background-primary-color: hsl(var(--background));

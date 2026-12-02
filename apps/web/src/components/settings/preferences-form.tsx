@@ -1,6 +1,7 @@
 "use client";
 
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { themeIdFromUnknown, THEMES } from "@/lib/themes";
 import {
   COMMENT_SEND_KEYS,
   DIAGRAM_STYLES,
@@ -15,6 +16,7 @@ import {
 } from "@cline/config";
 import { useSidebarPrefs } from "@/components/shell/sidebar-prefs";
 import { toast } from "@cline/ui";
+import Link from "next/link";
 import { SettingsPage, SettingsRow, SettingsSection, SettingsSwitch } from "./settings-card";
 import { RowSelect, settingsGhostButtonClass } from "./settings-kit";
 
@@ -43,6 +45,7 @@ export function PreferencesForm() {
 
   const { openCustomize } = useSidebarPrefs();
   const opts = <T extends string>(values: readonly T[], labels: Record<T, string>) => values.map((value) => ({ value, label: labels[value] }));
+  const themeName = THEMES.find((theme) => theme.id === themeIdFromUnknown(preferences.uiState.theme))?.name ?? "Linear Dark";
 
   return (
     <SettingsPage title="Preferences" description="How Cline looks and how you write. Changes save immediately.">
@@ -82,8 +85,10 @@ export function PreferencesForm() {
         <SettingsRow label="Disable animated images & emoji" description="Holds animated emoji on the first frame">
           <SettingsSwitch checked={preferences.disableAnimated} label="Disable animation" onCheckedChange={(checked) => save({ disableAnimated: checked })} />
         </SettingsRow>
-        <SettingsRow label="Interface theme" description="More themes coming soon">
-          <span className="inline-flex h-7 items-center rounded-md px-2 text-[13px] text-[#8a8b91]">Dark</span>
+        <SettingsRow label="Interface theme" description="Color palette for the whole app">
+          <Link href="/settings/account/appearance" className={settingsGhostButtonClass}>
+            {themeName}
+          </Link>
         </SettingsRow>
         <SettingsRow label="Diagram style" description="Mermaid color, or a strict UML look">
           <RowSelect label="Diagram style" value={preferences.diagramStyle} options={opts(DIAGRAM_STYLES, DIAGRAM_LABELS)} onChange={(value) => save({ diagramStyle: value as DiagramStyle })} />

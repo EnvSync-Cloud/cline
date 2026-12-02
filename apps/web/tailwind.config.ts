@@ -45,6 +45,22 @@ const config: Config = {
           accent: "hsl(var(--sidebar-accent))",
           border: "hsl(var(--sidebar-border))",
         },
+        surface: {
+          base: "hsl(var(--surface-base) / <alpha-value>)",
+          panel: "hsl(var(--surface-panel) / <alpha-value>)",
+          raised: "hsl(var(--surface-raised) / <alpha-value>)",
+          overlay: "hsl(var(--surface-overlay) / <alpha-value>)",
+          hover: "hsl(var(--surface-hover) / <alpha-value>)",
+        },
+        line: {
+          DEFAULT: "hsl(var(--line) / <alpha-value>)",
+          strong: "hsl(var(--line-strong) / <alpha-value>)",
+        },
+        ink: {
+          DEFAULT: "hsl(var(--ink) / <alpha-value>)",
+          muted: "hsl(var(--ink-muted) / <alpha-value>)",
+          faint: "hsl(var(--ink-faint) / <alpha-value>)",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",

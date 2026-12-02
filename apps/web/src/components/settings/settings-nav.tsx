@@ -20,6 +20,7 @@ import {
   LayoutTemplate,
   Link2,
   Map as MapIcon,
+  Palette,
   ImageIcon,
   Plug,
   Plus,
@@ -52,6 +53,7 @@ const GROUPS: { label: string; icon: LucideIcon; admin?: boolean; items: NavItem
     icon: User,
     items: [
       ["/settings/account/preferences", "Preferences", SlidersHorizontal],
+      ["/settings/account/appearance", "Appearance", Palette, "theme dark interface palette"],
       ["/settings/account/profile", "Profile", User],
       ["/settings/account/notifications", "Notifications", Bell],
       ["/settings/account/security", "Security & access", ShieldCheck],
@@ -149,7 +151,7 @@ export function SettingsNav({ isAdmin, teams = [] }: { isAdmin: boolean; teams?:
     cn("flex h-7 items-center gap-2 rounded-md px-2.5 text-[13px] transition-colors", active ? "bg-white/[0.07] font-medium text-foreground" : "text-muted-foreground hover:bg-white/[0.04] hover:text-foreground");
 
   return (
-    <aside className="flex w-[244px] shrink-0 flex-col bg-[#0f1012]">
+    <aside className="flex w-[244px] shrink-0 flex-col bg-surface-base">
       <div className="px-2 pb-1 pt-3">
         <Link
           href="/"
@@ -159,7 +161,7 @@ export function SettingsNav({ isAdmin, teams = [] }: { isAdmin: boolean; teams?:
           Back to app
         </Link>
         <div className="relative mt-1.5 px-0.5">
-          <Search className="pointer-events-none absolute left-[11px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6b6c72]" />
+          <Search className="pointer-events-none absolute left-[11px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
           <input
             ref={inputRef}
             value={query}
@@ -172,7 +174,7 @@ export function SettingsNav({ isAdmin, teams = [] }: { isAdmin: boolean; teams?:
             }}
             placeholder="Search..."
             aria-label="Search settings"
-            className="h-[30px] w-full rounded-[6px] border border-[#24252a] bg-[#18191d] pl-8 pr-7 text-[13px] text-[#e6e6e8] outline-none transition-colors placeholder:text-[#6b6c72] hover:border-[#2f3036] focus:border-[#5e6ad2]/70"
+            className="h-[30px] w-full rounded-[6px] border border-line bg-surface-raised pl-8 pr-7 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-faint hover:border-line-strong focus:border-[#5e6ad2]/70"
           />
           {query ? (
             <button
@@ -182,7 +184,7 @@ export function SettingsNav({ isAdmin, teams = [] }: { isAdmin: boolean; teams?:
                 setQuery("");
                 inputRef.current?.focus();
               }}
-              className="absolute right-[7px] top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded text-[#6b6c72] hover:bg-[#26272c] hover:text-[#e6e6e8]"
+              className="absolute right-[7px] top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded text-ink-faint hover:bg-line hover:text-ink"
             >
               <X className="h-3 w-3" />
             </button>
@@ -190,7 +192,7 @@ export function SettingsNav({ isAdmin, teams = [] }: { isAdmin: boolean; teams?:
         </div>
       </div>
       <nav className="flex-1 overflow-y-auto px-2 pb-8">
-        {nothing ? <p className="px-2.5 pt-4 text-[12px] text-[#6b6c72]">No settings match “{query.trim()}”</p> : null}
+        {nothing ? <p className="px-2.5 pt-4 text-[12px] text-ink-faint">No settings match “{query.trim()}”</p> : null}
         {groups.map((group) => {
           const GroupIcon = group.icon;
           return (
@@ -201,7 +203,10 @@ export function SettingsNav({ isAdmin, teams = [] }: { isAdmin: boolean; teams?:
               </p>
               <div className="flex flex-col gap-px">
                 {group.items.map(([href, label, Icon]) => {
-                  const active = pathname === href || (href !== "/settings/integrations" && pathname.startsWith(`${href}/`));
+                  const active =
+                    pathname === href ||
+                    (href !== "/settings/integrations" && pathname.startsWith(`${href}/`)) ||
+                    (href === "/settings/account/appearance" && (pathname === "/settings/appearance" || pathname.startsWith("/settings/appearance/")));
                   return (
                     <Link key={href} href={href} aria-current={active ? "page" : undefined} className={itemClass(active)}>
                       <Icon className={cn("h-3.5 w-3.5 shrink-0", active ? "text-foreground" : "text-muted-foreground/80")} />

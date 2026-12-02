@@ -1,6 +1,7 @@
 "use client";
 
 import { updatePreferencesAction } from "@/lib/actions";
+import { THEME_STORAGE_KEY, isThemeId, themeIdFromUnknown, type ThemeId } from "@/lib/themes";
 import type { CustomEmojiRecord, UserPreferencesRecord } from "@cline/db";
 import { formatDisplayName } from "@cline/helpers/display-name";
 import { EmojiProvider, toast, type EmojiCustom } from "@cline/ui";
@@ -10,6 +11,7 @@ type PreferencesContextValue = {
   preferences: UserPreferencesRecord;
   emojis: EmojiCustom[];
   updatePreferences: (patch: Partial<UserPreferencesRecord>) => void;
+  setTheme: (id: ThemeId) => void;
 };
 
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
@@ -31,13 +33,23 @@ const FALLBACK: UserPreferencesRecord = {
   updatedAt: new Date(0).toISOString(),
 };
 
+function rememberTheme(theme: ThemeId) {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // Private mode and blocked storage still keep the in-memory attribute.
+  }
+}
+
 function applyAttributes(preferences: UserPreferencesRecord) {
   const root = document.documentElement;
   root.dataset.fontSize = preferences.fontSize;
   root.dataset.pointerCursors = String(preferences.pointerCursors);
   root.dataset.underlineLinks = String(preferences.underlineLinks);
   root.dataset.reduceMotion = String(preferences.disableAnimated);
-  root.dataset.theme = "dark";
+  const theme = themeIdFromUnknown(preferences.uiState.theme);
+  root.dataset.theme = theme;
+  rememberTheme(theme);
 }
 
 export function PreferencesProvider({
@@ -75,15 +87,46 @@ export function PreferencesProvider({
     chain.current = chain.current
       .then(async () => {
         const saved = await updatePreferencesAction(patch);
-        setPreferences(saved);
+        setPreferences((current) => ({
+          ...saved,
+          theme: "dark",
+          uiState: {
+            ...saved.uiState,
+            ...(isThemeId(current.uiState.theme) ? { theme: current.uiState.theme } : {}),
+          },
+        }));
       })
       .catch((error: unknown) => {
         toast("Could not save preferences", error instanceof Error ? error.message : "Try again.");
       });
   }
 
+  function setTheme(id: ThemeId) {
+    if (!isThemeId(id)) return;
+    document.documentElement.dataset.theme = id;
+    rememberTheme(id);
+    setPreferences((current) => ({
+      ...current,
+      uiState: { ...current.uiState, theme: id },
+    }));
+    chain.current = chain.current
+      .then(async () => {
+        const response = await fetch("/api/preferences/appearance", {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ theme: id }),
+        });
+        if (response.ok) return;
+        const body = (await response.json().catch(() => null)) as { message?: string } | null;
+        throw new Error(body?.message || "Try again.");
+      })
+      .catch((error: unknown) => {
+        toast("Could not save theme", error instanceof Error ? error.message : "Try again.");
+      });
+  }
+
   return (
-    <PreferencesContext.Provider value={{ preferences, emojis: custom, updatePreferences }}>
+    <PreferencesContext.Provider value={{ preferences, emojis: custom, updatePreferences, setTheme }}>
       <EmojiProvider custom={custom} animated={!preferences.disableAnimated}>
         {children}
       </EmojiProvider>
@@ -92,7 +135,7 @@ export function PreferencesProvider({
 }
 
 export function usePreferences(): PreferencesContextValue {
-  return useContext(PreferencesContext) ?? { preferences: FALLBACK, emojis: [], updatePreferences() {} };
+  return useContext(PreferencesContext) ?? { preferences: FALLBACK, emojis: [], updatePreferences() {}, setTheme() {} };
 }
 
 export function useDisplayName() {

@@ -123,6 +123,26 @@ export async function markWebhookAttempt(id: string, result: { ok: boolean; resp
     .where(eq(webhookDeliveries.id, id));
 }
 
+/** Claim a pending row so cron and the broker cannot both POST the same delivery. */
+export async function claimWebhookDelivery(id: string): Promise<boolean> {
+  const rows = await getDb()
+    .update(webhookDeliveries)
+    .set({ nextAttemptAt: new Date(Date.now() + 60_000) })
+    .where(and(eq(webhookDeliveries.id, id), eq(webhookDeliveries.status, "pending"), or(isNull(webhookDeliveries.nextAttemptAt), lte(webhookDeliveries.nextAttemptAt, new Date()))))
+    .returning({ id: webhookDeliveries.id });
+  return rows.length > 0;
+}
+
+/** Reset a failed/dead-lettered delivery so replay can send it again. */
+export async function requeueWebhookDelivery(id: string): Promise<boolean> {
+  const rows = await getDb()
+    .update(webhookDeliveries)
+    .set({ status: "pending", attempts: 0, lastError: null, nextAttemptAt: null, responseCode: null })
+    .where(eq(webhookDeliveries.id, id))
+    .returning({ id: webhookDeliveries.id });
+  return rows.length > 0;
+}
+
 export async function failWebhookDelivery(id: string, error: string): Promise<void> {
   await getDb()
     .update(webhookDeliveries)

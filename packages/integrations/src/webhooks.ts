@@ -1,5 +1,6 @@
 import { displayIssueKey } from "@cline/config";
 import {
+  claimWebhookDelivery,
   createIssueComment,
   failWebhookDelivery,
   getConnectorSecret,
@@ -71,6 +72,8 @@ async function postSigned(id: string, target: string, secret: string, body: stri
 }
 
 export async function attemptWebhookDelivery(id: string): Promise<void> {
+  const claimed = await claimWebhookDelivery(id);
+  if (!claimed) return;
   const row = await getWebhookDelivery(id);
   if (!row || row.status !== "pending") return;
   const config = await loadWebhookConfig(row.appId);
@@ -151,6 +154,24 @@ export async function dispatchAgentEvent(event: {
   };
   if (config.url && config.secretEnc) {
     const id = await enqueueWebhookDelivery({ appId: event.appId, event: event.type, payload });
+    const { isAmqpEnabled, publishOutbound } = await import("./rabbitmq.js");
+    if (isAmqpEnabled()) {
+      const published = await publishOutbound("agent", {
+        id,
+        kind: "outbound",
+        provider: "agent",
+        event: event.type,
+        receivedAt: new Date().toISOString(),
+        attempts: 0,
+        payload,
+        deliveryId: id,
+        route: "agent",
+      });
+      if (published.ok) {
+        if (config.connectorId) await runConnector(config.connectorId, event.appId, event.actorId, event.issueId, payload);
+        return;
+      }
+    }
     await attemptWebhookDelivery(id);
   }
   if (config.connectorId) await runConnector(config.connectorId, event.appId, event.actorId, event.issueId, payload);

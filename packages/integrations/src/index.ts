@@ -20,6 +20,21 @@ export * from "./fanout.js";
 export * from "./posthog.js";
 export { installPhase5 } from "./phase5.js";
 export { attemptWebhookDelivery, dispatchAgentEvent, installPhase7, runWebhookJob } from "./webhooks.js";
+export {
+  __setRetryTiersForTest,
+  assertWebhookTopology,
+  closeAmqp,
+  isAmqpEnabled,
+  processInboundWebhook,
+  publishDlq,
+  publishInbound,
+  publishOutbound,
+  publishRetry,
+  registerOutboundHandler,
+  replayDlq,
+  startWebhookWorker,
+  webhookQueueStatus,
+} from "./rabbitmq.js";
 import { installPhase5 } from "./phase5.js";
 import { installPhase7 } from "./webhooks.js";
 

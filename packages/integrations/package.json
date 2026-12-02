@@ -24,10 +24,12 @@
     "@cline/helpers": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@simplewebauthn/server": "^14.1.0",
+    "amqplib": "0.10.5",
     "nodemailer": "6.10.0",
     "openid-client": "6.9.1"
   },
   "devDependencies": {
+    "@types/amqplib": "0.10.7",
     "@types/node": "^22.10.0",
     "@types/nodemailer": "6.4.17",
     "typescript": "^5.7.2"

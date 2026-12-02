@@ -15,6 +15,7 @@
     "@cline/config": "workspace:*",
     "@cline/db": "workspace:*",
     "@cline/helpers": "workspace:*",
+    "@cline/integrations": "workspace:*",
     "@hocuspocus/extension-database": "4.9.0",
     "@hocuspocus/extension-redis": "4.9.0",
     "@hocuspocus/server": "4.9.0",

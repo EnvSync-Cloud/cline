@@ -30,6 +30,9 @@ const envSchema = z.object({
   UPSTASH_REDIS_REST_URL: optionalString,
   UPSTASH_REDIS_REST_TOKEN: optionalString,
   REDIS_URL: optionalString,
+  /** Optional AMQP broker. Empty disables RabbitMQ; webhooks stay inline + cron. */
+  AMQP_URL: optionalString,
+  AMQP_PREFETCH: intWithDefault(10),
   R2_ACCOUNT_ID: optionalString,
   R2_ACCESS_KEY_ID: optionalString,
   R2_SECRET_ACCESS_KEY: optionalString,

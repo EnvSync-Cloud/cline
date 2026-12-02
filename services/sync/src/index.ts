@@ -4,7 +4,11 @@ import { extractPlainText, parseDocChannelName, verifyWsToken } from "@cline/hel
 import { Database } from "@hocuspocus/extension-database";
 import { Redis as PresenceRedis } from "@hocuspocus/extension-redis";
 import { Server, type Extension } from "@hocuspocus/server";
+import { installPhase5, installPhase7, isAmqpEnabled, startWebhookWorker } from "@cline/integrations";
 import { Redis as IORedis } from "ioredis";
+
+installPhase5();
+installPhase7();
 
 const env = getEnv();
 
@@ -76,3 +80,46 @@ const server = new Server({
 await server.listen(env.SYNC_PORT, () => {
   console.error(`[sync] Hocuspocus listening on :${env.SYNC_PORT}`);
 });
+
+let stopping = false;
+let worker: { stop: () => Promise<void> } | null = null;
+
+function bootWebhookWorker(): void {
+  if (!isAmqpEnabled()) return;
+  void (async () => {
+    while (!stopping) {
+      try {
+        worker = await startWebhookWorker();
+        console.error("[sync] webhook worker started");
+        return;
+      } catch (error) {
+        console.error("[sync] webhook worker unavailable:", error instanceof Error ? error.message : error);
+        await new Promise((resolve) => setTimeout(resolve, 5_000));
+      }
+    }
+  })();
+}
+
+bootWebhookWorker();
+
+function shutdown(signal: string): void {
+  if (stopping) return;
+  stopping = true;
+  console.error(`[sync] ${signal} — shutting down`);
+  const hard = setTimeout(() => process.exit(0), 10_000);
+  hard.unref();
+  void (async () => {
+    try {
+      if (worker) await worker.stop();
+      await server.destroy();
+    } catch (error) {
+      console.error("[sync] shutdown error:", error instanceof Error ? error.message : error);
+    } finally {
+      clearTimeout(hard);
+      process.exit(0);
+    }
+  })();
+}
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));

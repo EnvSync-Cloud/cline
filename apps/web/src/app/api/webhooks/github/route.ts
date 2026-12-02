@@ -1,6 +1,6 @@
 import { getRepoByFullName } from "@cline/db";
 import { decryptSecret } from "@cline/helpers";
-import { appWebhookSecret, markGithubAppUninstalled, syncGitHubEvent, verifyGitHubSignature } from "@cline/integrations";
+import { appWebhookSecret, isAmqpEnabled, markGithubAppUninstalled, publishInbound, syncGitHubEvent, verifyGitHubSignature } from "@cline/integrations";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +37,20 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (event === "installation" && payload && typeof payload === "object") {
     const body = payload as { action?: string; installation?: { id?: number } };
     if ((body.action === "deleted" || body.action === "suspend") && typeof body.installation?.id === "number") await markGithubAppUninstalled(body.installation.id);
+  }
+  if (isAmqpEnabled()) {
+    const published = await publishInbound("github", event, {
+      id: deliveryId || crypto.randomUUID(),
+      kind: "inbound",
+      provider: "github",
+      event,
+      receivedAt: new Date().toISOString(),
+      attempts: 0,
+      payload,
+      rawBody: raw,
+      deliveryId: deliveryId ?? undefined,
+    });
+    if (published.ok) return NextResponse.json({ ok: true, queued: true }, { status: 202 });
   }
   const result = await syncGitHubEvent(event, payload, { deliveryId });
   return NextResponse.json({ ok: true, ...result });

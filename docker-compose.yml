@@ -41,6 +41,7 @@ services:
       UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
       UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
       REDIS_URL: redis://redis:6379
+      AMQP_URL: ${AMQP_URL:-amqp://cline:cline@rabbitmq:5672}
       R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
@@ -70,6 +71,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     expose:
       - "3000"
 
@@ -88,10 +91,13 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:-}
       SYNC_PORT: ${SYNC_PORT:-1234}
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      AMQP_URL: ${AMQP_URL:-amqp://cline:cline@rabbitmq:5672}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     expose:
       - "1234"
@@ -113,6 +119,23 @@ services:
     expose:
       - "3001"
 
+  rabbitmq:
+    image: rabbitmq:3-management
+    restart: unless-stopped
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-cline}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-cline}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   nginx:
     image: nginx:1.27-alpine
     restart: unless-stopped
@@ -128,3 +151,4 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  rabbitmq_data:

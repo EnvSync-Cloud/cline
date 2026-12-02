@@ -21,7 +21,7 @@ import {
   updateOAuthApp,
 } from "@cline/db";
 import { agentPatchError } from "@cline/helpers";
-import { installPhase7, recordAudit } from "@cline/integrations";
+import { installPhase7, recordAudit, replayDlq, webhookQueueStatus } from "@cline/integrations";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { requireAdmin, requireUser } from "./actor.js";
@@ -300,6 +300,26 @@ export function registerPhase7Tools(server: McpServer) {
       const result = await revokeAuthorization(id, { id: actor.id, role: actor.role });
       await audited("oauth.authorization_revoked", "oauth_authorization", id, { appId: result.appId });
       return jsonText({ ok: true });
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  server.tool("webhook_queue_status", "Admin: whether the AMQP webhook bus is enabled and current queue depths.", {}, async () => {
+    try {
+      requireAdmin();
+      return jsonText(await webhookQueueStatus());
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  server.tool("replay_webhook_dlq", "Admin: replay messages from the webhook dead-letter queue.", { limit: z.number().int().min(1).max(500).optional() }, async ({ limit }) => {
+    try {
+      const admin = requireAdmin();
+      const result = await replayDlq({ limit });
+      await audited("webhook.dlq_replayed", "webhook_dlq", admin.id, { replayed: result.replayed, limit: limit ?? 50 });
+      return jsonText(result);
     } catch (error) {
       return failure(error);
     }

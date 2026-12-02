@@ -229,7 +229,7 @@ export async function createInitiativeUpdateAction(input: { initiativeId: string
   refresh();
 }
 
-export async function saveViewAction(input: { id?: string; name: string; description?: string; scope?: "personal" | "team" | "workspace"; teamId?: string | null; filters?: ViewFilter; layout?: "board" | "list"; shared?: boolean }) {
+export async function saveViewAction(input: { id?: string; name: string; description?: string; scope?: "personal" | "team" | "workspace"; teamId?: string | null; filters?: ViewFilter; layout?: "board" | "list"; groupBy?: string | null; shared?: boolean }) {
   const user = await actor();
   if (input.id) {
     const view = await updateView({ ...input, id: input.id, actorId: user.id, actorRole: user.role });

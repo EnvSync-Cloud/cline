@@ -333,13 +333,34 @@ export const API_KEY_SCOPES = ["read", "write", "admin", "connectors", "media"] 
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
 
 /** OAuth app registration scopes. `app:*` are app capabilities, not access-token grants. */
-export const OAUTH_SCOPES = ["read", "write", "issues:create", "comments:create", "admin", "app:assignable", "app:mentionable"] as const;
+export const OAUTH_SCOPES = ["read", "write", "issues:create", "comments:create", "admin", "app:assignable", "app:mentionable", "app:m2m", "app:dcr"] as const;
 export type OAuthScope = (typeof OAUTH_SCOPES)[number];
 
 export const OAUTH_TOKEN_SCOPES = ["read", "write", "issues:create", "comments:create", "admin"] as const;
 export type OAuthTokenScope = (typeof OAUTH_TOKEN_SCOPES)[number];
 
-export const OAUTH_APP_CAPABILITIES = ["app:assignable", "app:mentionable"] as const;
+export const OAUTH_APP_CAPABILITIES = ["app:assignable", "app:mentionable", "app:m2m", "app:dcr"] as const;
+
+/** `client_credentials` grant: the app's client ID + secret mint short-lived machine tokens. */
+export const OAUTH_M2M_SCOPE = "app:m2m";
+/** MCP clients may self-register (RFC 7591) under this app when the DCR registration flag is on. */
+export const OAUTH_DCR_SCOPE = "app:dcr";
+
+export const OAUTH_APP_CAPABILITY_LABELS: Record<(typeof OAUTH_APP_CAPABILITIES)[number], { label: string; hint: string }> = {
+  "app:assignable": { label: "Assignable", hint: "Agent apps can be delegated issues." },
+  "app:mentionable": { label: "Mentionable", hint: "Members can @mention the app in comments." },
+  "app:m2m": { label: "Use as M2M", hint: "Client ID + secret mint short-lived tokens via client_credentials." },
+  "app:dcr": { label: "Use for DCR clients", hint: "MCP clients can self-register under this app's client ID." },
+};
+
+export const FEATURE_FLAGS = {
+  dcrRegistration: {
+    env: "FEATURE_DCR_REGISTRATION",
+    label: "DCR registration",
+    description: "Dynamic client registration (RFC 7591) for MCP clients at /api/oauth/register.",
+    default: false,
+  },
+} as const;
 
 /** Ceiling for tokens issued to an `is_agent` app. `write` means non-terminal state changes only. */
 export const AGENT_TOKEN_SCOPES = ["read", "comments:create", "write"] as const;
@@ -353,6 +374,8 @@ export const API_RATE_WINDOW_SECONDS = 60;
 export const OAUTH_CODE_TTL_SECONDS = 60;
 export const OAUTH_ACCESS_TTL_SECONDS = 60 * 60;
 export const OAUTH_REFRESH_TTL_SECONDS = 60 * 60 * 24 * 30;
+/** Machine-to-machine (`client_credentials`) access tokens. No refresh token is issued. */
+export const OAUTH_M2M_TTL_SECONDS = 60 * 15;
 export const WEBHOOK_RETRY_LIMIT = 5;
 
 export const USAGE_METRICS = [

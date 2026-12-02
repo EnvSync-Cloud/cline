@@ -2,6 +2,7 @@
 
 import {
   createOAuthAppAction,
+  getOAuthFeatureFlagsAction,
   listOAuthAppsAction,
   listWebhookDeliveriesAction,
   rotateOAuthClientSecretAction,
@@ -9,15 +10,60 @@ import {
   setOAuthAppEnabledAction,
   updateOAuthAppAction,
 } from "@/lib/actions/oauth";
-import { OAUTH_SCOPES } from "@cline/config";
+import { OAUTH_APP_CAPABILITY_LABELS, OAUTH_DCR_SCOPE, OAUTH_M2M_SCOPE, OAUTH_SCOPES } from "@cline/config";
 import type { OAuthAppView, WebhookDeliveryView } from "@cline/db";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { SettingsPage, settingsButtonClass, settingsInputClass, settingsPrimaryButtonClass } from "./settings-card";
 
 type Reveal = { title: string; clientId?: string; clientSecret?: string | null; webhookSecret?: string | null };
 
 function lines(value: string): string[] {
   return value.split(/\s+/).map((item) => item.trim()).filter(Boolean);
+}
+
+const ACCESS_SCOPES = [OAUTH_M2M_SCOPE, OAUTH_DCR_SCOPE] as const;
+const GENERAL_SCOPES = OAUTH_SCOPES.filter((scope) => scope !== OAUTH_M2M_SCOPE && scope !== OAUTH_DCR_SCOPE);
+const DCR_CHILD_PREFIX = "Dynamically registered via ";
+
+function Pill({ children, tone = "accent" }: { children: ReactNode; tone?: "accent" | "green" | "muted" | "red" }) {
+  const tones = {
+    accent: "border-[#5e6ad2]/40 bg-[#5e6ad2]/10 text-[#a5b4fc]",
+    green: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+    muted: "border-white/[0.08] bg-white/[0.03] text-muted-foreground",
+    red: "border-red-500/30 bg-red-500/10 text-red-300",
+  } as const;
+  return <span className={`inline-flex h-[18px] items-center rounded-full border px-1.5 text-[11px] font-medium leading-none ${tones[tone]}`}>{children}</span>;
+}
+
+function AccessToggles(props: { dcrFlag: boolean | null; checked?: (scope: string) => boolean; onToggle?: (scope: string) => void; defaultChecked?: (scope: string) => boolean }) {
+  return (
+    <div className="flex flex-col divide-y divide-white/[0.06] rounded-md border border-white/[0.06]">
+      {ACCESS_SCOPES.map((scope) => {
+        const meta = OAUTH_APP_CAPABILITY_LABELS[scope];
+        return (
+          <label key={scope} className="flex cursor-pointer items-start gap-2.5 px-3 py-2 hover:bg-white/[0.02]">
+            {props.onToggle ? (
+              <input type="checkbox" className="mt-[3px] accent-[#5e6ad2]" checked={props.checked?.(scope) ?? false} onChange={() => props.onToggle?.(scope)} />
+            ) : (
+              <input type="checkbox" name="scopes" value={scope} className="mt-[3px] accent-[#5e6ad2]" defaultChecked={props.defaultChecked?.(scope) ?? false} />
+            )}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="flex items-center gap-2 text-[13px] text-foreground">
+                {meta.label}
+                <code className="font-mono text-[11px] text-muted-foreground">{scope}</code>
+                {scope === OAUTH_DCR_SCOPE && props.dcrFlag !== null ? (
+                  <Pill tone={props.dcrFlag ? "green" : "muted"}>DCR registration {props.dcrFlag ? "on" : "off"}</Pill>
+                ) : null}
+              </span>
+              <span className="text-[12px] text-muted-foreground">
+                {scope === OAUTH_DCR_SCOPE && props.dcrFlag === false ? `${meta.hint} Set FEATURE_DCR_REGISTRATION=1 to enable.` : meta.hint}
+              </span>
+            </span>
+          </label>
+        );
+      })}
+    </div>
+  );
 }
 
 export function OAuthAppsPanel() {
@@ -31,6 +77,7 @@ export function OAuthAppsPanel() {
   const [webhookUrl, setWebhookUrl] = useState("");
   const [isAgent, setIsAgent] = useState(false);
   const [connectorId, setConnectorId] = useState("");
+  const [dcrFlag, setDcrFlag] = useState<boolean | null>(null);
 
   function load() {
     void Promise.all([listOAuthAppsAction(), listWebhookDeliveriesAction()])
@@ -43,6 +90,9 @@ export function OAuthAppsPanel() {
 
   useEffect(() => {
     load();
+    void getOAuthFeatureFlagsAction()
+      .then((flags) => setDcrFlag(flags.dcrRegistration))
+      .catch(() => setDcrFlag(null));
   }, []);
 
   function toggleScope(scope: string) {
@@ -87,13 +137,14 @@ export function OAuthAppsPanel() {
         <input required value={name} onChange={(event) => setName(event.target.value)} placeholder="Application name" className={settingsInputClass} />
         <textarea required value={redirects} onChange={(event) => setRedirects(event.target.value)} placeholder="Redirect URIs, one per line" className={`${settingsInputClass} min-h-16 py-2`} />
         <div className="flex flex-wrap gap-2">
-          {OAUTH_SCOPES.map((scope) => (
+          {GENERAL_SCOPES.map((scope) => (
             <label key={scope} className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
               <input type="checkbox" checked={scopes.includes(scope)} onChange={() => toggleScope(scope)} />
               {scope}
             </label>
           ))}
         </div>
+        <AccessToggles dcrFlag={dcrFlag} checked={(scope) => scopes.includes(scope)} onToggle={toggleScope} />
         <input value={webhookUrl} onChange={(event) => setWebhookUrl(event.target.value)} placeholder="Webhook URL (optional)" className={settingsInputClass} />
         <label className="flex items-center gap-2 text-[13px]">
           <input type="checkbox" checked={isAgent} onChange={(event) => setIsAgent(event.target.checked)} />
@@ -109,13 +160,17 @@ export function OAuthAppsPanel() {
           <article key={app.id} className="rounded-md border border-white/[0.06] px-3 py-3 text-[13px]">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="font-medium">
+                <p className="flex flex-wrap items-center gap-1.5 font-medium">
                   {app.name}
-                  {app.isAgent ? <span className="ml-2 text-[10px] uppercase tracking-wide text-[#a5b4fc]">Agent</span> : null}
-                  {app.enabled ? null : <span className="ml-2 text-[10px] uppercase tracking-wide text-red-300">Disabled</span>}
+                  {app.isAgent ? <Pill>Agent</Pill> : null}
+                  {app.scopes.includes(OAUTH_M2M_SCOPE) ? <Pill>M2M</Pill> : null}
+                  {app.scopes.includes(OAUTH_DCR_SCOPE) ? <Pill tone={dcrFlag === false ? "muted" : "green"}>{dcrFlag === false ? "DCR · flag off" : "DCR"}</Pill> : null}
+                  {app.description.startsWith(DCR_CHILD_PREFIX) ? <Pill tone="muted">DCR client</Pill> : null}
+                  {app.enabled ? null : <Pill tone="red">Disabled</Pill>}
                 </p>
                 <p className="mt-0.5 break-all font-mono text-[12px] text-muted-foreground">{app.clientId}</p>
-                <p className="mt-1 text-[12px] text-muted-foreground">{app.scopes.join(", ")}</p>
+                {app.description.startsWith(DCR_CHILD_PREFIX) ? <p className="mt-0.5 text-[12px] text-muted-foreground">{app.description}</p> : null}
+                <p className="mt-1 text-[12px] text-muted-foreground">{app.scopes.filter((scope) => scope !== OAUTH_M2M_SCOPE && scope !== OAUTH_DCR_SCOPE).join(", ")}</p>
               </div>
               <button type="button" className={settingsButtonClass} onClick={() => void setOAuthAppEnabledAction(app.id, !app.enabled).then(load).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Could not update the application"))}>
                 {app.enabled ? "Kill switch" : "Enable"}
@@ -170,13 +225,14 @@ export function OAuthAppsPanel() {
               <input name="name" defaultValue={app.name} className={settingsInputClass} />
               <textarea name="redirects" defaultValue={app.redirectUris.join("\n")} className={`${settingsInputClass} min-h-14 py-2`} />
               <div className="flex flex-wrap gap-2">
-                {OAUTH_SCOPES.map((scope) => (
+                {GENERAL_SCOPES.map((scope) => (
                   <label key={scope} className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
                     <input type="checkbox" name="scopes" value={scope} defaultChecked={app.scopes.includes(scope)} />
                     {scope}
                   </label>
                 ))}
               </div>
+              <AccessToggles dcrFlag={dcrFlag} defaultChecked={(scope) => app.scopes.includes(scope)} />
               <input name="webhook" defaultValue={app.webhookUrl ?? ""} placeholder="Webhook URL" className={settingsInputClass} />
               <input name="connector" defaultValue={app.agentMcpConnectorId ?? ""} placeholder="Agent MCP connector id" className={settingsInputClass} />
               <input name="logo" defaultValue={app.logoMediaId ?? ""} placeholder="Logo media id" className={settingsInputClass} />

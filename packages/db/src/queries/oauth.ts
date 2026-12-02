@@ -1,6 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { getRedis } from "@cline/cache";
-import { OAUTH_ACCESS_TTL_SECONDS, OAUTH_CODE_TTL_SECONDS, OAUTH_REFRESH_TTL_SECONDS, OAUTH_SCOPES, type OAuthScope } from "@cline/config";
+import {
+  OAUTH_ACCESS_TTL_SECONDS,
+  OAUTH_CODE_TTL_SECONDS,
+  OAUTH_DCR_SCOPE,
+  OAUTH_M2M_SCOPE,
+  OAUTH_M2M_TTL_SECONDS,
+  OAUTH_REFRESH_TTL_SECONDS,
+  OAUTH_SCOPES,
+  OAUTH_TOKEN_SCOPES,
+  type OAuthScope,
+} from "@cline/config";
 import {
   assertRedirectUris,
   constantTimeEqual,
@@ -12,7 +22,7 @@ import {
   redirectUriAllowed,
   verifyPkceS256,
 } from "@cline/helpers";
-import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, arrayContains, desc, eq, gt, isNull } from "drizzle-orm";
 import { getDb } from "../client.js";
 import { users } from "../schema/auth.js";
 import { oauthApps, oauthAuthorizations, oauthCodes, oauthTokens } from "../schema/oauth.js";
@@ -726,5 +736,219 @@ export async function loadWebhookConfig(appId: string): Promise<{ url: string; s
     connectorId: row.agentMcpConnectorId,
     enabled: row.enabled,
     name: row.name,
+  };
+}
+export type OAuthClientCredentialsToken = {
+  access_token: string;
+  token_type: "Bearer";
+  expires_in: number;
+  scope: string;
+};
+
+/**
+ * RFC 6749 §4.4 `client_credentials` for apps with `app:m2m`. The token acts as the app on behalf of the
+ * admin who registered it (`oauth_apps.created_by`), so `/api/v1/*` and MCP bearer auth accept it unchanged.
+ * No refresh token is returned; callers request a new token when this one expires.
+ */
+export async function issueClientCredentialsToken(input: { clientId: string; clientSecret: string; scope?: string }): Promise<OAuthClientCredentialsToken> {
+  const app = assertClient(await clientById(input.clientId), input.clientSecret);
+  if (!(app.scopes ?? []).includes(OAUTH_M2M_SCOPE)) {
+    throw new OAuthFlowError("unauthorized_client", "This application is not allowed to use the client_credentials grant. Enable \"Use as M2M\".", false, 400);
+  }
+  if (!app.createdBy) throw new OAuthFlowError("unauthorized_client", "This application has no owner to act for.", false, 400);
+  const [owner] = await getDb().select({ id: users.id, role: users.role, status: users.status }).from(users).where(eq(users.id, app.createdBy)).limit(1);
+  if (!owner || owner.status !== "active" || (owner.role !== "admin" && owner.role !== "member")) {
+    throw new OAuthFlowError("unauthorized_client", "The application owner is not active.", false, 400);
+  }
+  const requested = parseScopeParam(input.scope);
+  const wanted = requested.length > 0 ? requested : defaultTokenScopes(app.isAgent, app.scopes ?? []);
+  if (wanted.length === 0) throw new OAuthFlowError("invalid_scope", "The application has no token scopes to grant.", false, 400);
+  const granted = grantTokenScopes(app.isAgent, wanted, app.scopes ?? []);
+  if (!granted.ok) throw new OAuthFlowError("invalid_scope", `Scope is not allowed: ${granted.scope}`, false, 400);
+  const scopes = granted.scopes;
+
+  const [existing] = await getDb()
+    .select()
+    .from(oauthAuthorizations)
+    .where(and(eq(oauthAuthorizations.appId, app.id), eq(oauthAuthorizations.userId, owner.id)))
+    .limit(1);
+  let authorizationId: string;
+  if (!existing) {
+    const [created] = await getDb().insert(oauthAuthorizations).values({ appId: app.id, userId: owner.id, scopes, actor: "app" }).onConflictDoNothing().returning({ id: oauthAuthorizations.id });
+    if (created) authorizationId = created.id;
+    else {
+      const [again] = await getDb()
+        .select({ id: oauthAuthorizations.id })
+        .from(oauthAuthorizations)
+        .where(and(eq(oauthAuthorizations.appId, app.id), eq(oauthAuthorizations.userId, owner.id)))
+        .limit(1);
+      if (!again) throw new OAuthFlowError("server_error", "Could not store the grant.", false, 500);
+      authorizationId = again.id;
+    }
+  } else {
+    authorizationId = existing.id;
+    const held = new Set(existing.scopes ?? []);
+    if (existing.revokedAt) {
+      await getDb().update(oauthAuthorizations).set({ scopes, actor: "app", revokedAt: null }).where(eq(oauthAuthorizations.id, existing.id));
+    } else if (scopes.some((scope) => !held.has(scope))) {
+      await getDb()
+        .update(oauthAuthorizations)
+        .set({ scopes: [...new Set([...(existing.scopes ?? []), ...scopes])] })
+        .where(eq(oauthAuthorizations.id, existing.id));
+    }
+  }
+
+  const access = mint("cln_oat");
+  // `refresh_hash` is NOT NULL. Store an unrevealed hash that expires with the access token.
+  const unusedRefresh = mint("cln_ort");
+  const expiresAt = new Date(Date.now() + OAUTH_M2M_TTL_SECONDS * 1000);
+  await getDb().insert(oauthTokens).values({
+    authorizationId,
+    accessHash: access.hash,
+    refreshHash: unusedRefresh.hash,
+    scopes,
+    expiresAt,
+    refreshExpiresAt: expiresAt,
+  });
+  return { access_token: access.token, token_type: "Bearer", expires_in: OAUTH_M2M_TTL_SECONDS, scope: scopes.join(" ") };
+}
+
+export type DynamicClientRegistration = {
+  client_id: string;
+  client_secret: string;
+  client_id_issued_at: number;
+  client_secret_expires_at: 0;
+  client_name: string;
+  redirect_uris: string[];
+  grant_types: string[];
+  response_types: string[];
+  token_endpoint_auth_method: "client_secret_basic" | "client_secret_post";
+  scope: string;
+  parent_client_id: string;
+};
+
+const DCR_GRANTS = new Set(["authorization_code", "refresh_token"]);
+
+/** Thrown with RFC 7591 §3.2.2 error codes. */
+export class DynamicRegistrationError extends Error {
+  constructor(
+    public code: string,
+    message: string,
+    public status = 400,
+  ) {
+    super(message);
+  }
+}
+
+/** Enabled apps that allow DCR, newest first. */
+export async function listDcrParentApps(): Promise<OAuthAppView[]> {
+  const rows = await getDb()
+    .select()
+    .from(oauthApps)
+    .where(and(eq(oauthApps.enabled, true), arrayContains(oauthApps.scopes, [OAUTH_DCR_SCOPE])))
+    .orderBy(desc(oauthApps.createdAt));
+  return rows.map(toView);
+}
+
+/**
+ * RFC 7591 dynamic client registration. The caller names a parent app (`parent_client_id`, `software_id`, or
+ * `client_id`) that has `app:dcr`; when none is given the newest enabled DCR app is used. The new client is a
+ * regular OAuth app owned by the parent's creator, limited to the parent's token scopes and the
+ * authorization_code + refresh_token grants. The global "DCR registration" flag is checked by the route.
+ */
+export async function registerDynamicClient(input: {
+  parentClientId?: string;
+  clientName?: string;
+  redirectUris: unknown;
+  grantTypes?: unknown;
+  responseTypes?: unknown;
+  tokenEndpointAuthMethod?: string;
+  scope?: string;
+  clientUri?: string;
+}): Promise<DynamicClientRegistration> {
+  let parent: ClientRow | null = null;
+  if (input.parentClientId) {
+    parent = await clientById(input.parentClientId);
+    if (!parent || !parent.enabled || !(parent.scopes ?? []).includes(OAUTH_DCR_SCOPE)) {
+      throw new DynamicRegistrationError("invalid_client_metadata", "That client_id does not allow dynamic client registration.", 400);
+    }
+  } else {
+    const [row] = await getDb()
+      .select()
+      .from(oauthApps)
+      .where(and(eq(oauthApps.enabled, true), arrayContains(oauthApps.scopes, [OAUTH_DCR_SCOPE])))
+      .orderBy(desc(oauthApps.createdAt))
+      .limit(1);
+    parent = row ?? null;
+    if (!parent) throw new DynamicRegistrationError("invalid_client_metadata", "No application allows dynamic client registration.", 400);
+  }
+
+  if (!Array.isArray(input.redirectUris) || input.redirectUris.some((uri) => typeof uri !== "string")) {
+    throw new DynamicRegistrationError("invalid_redirect_uri", "redirect_uris must be an array of strings.");
+  }
+  let redirectUris: string[];
+  try {
+    redirectUris = assertRedirectUris(input.redirectUris as string[]);
+  } catch (error) {
+    throw new DynamicRegistrationError("invalid_redirect_uri", error instanceof Error ? error.message : "Invalid redirect_uris.");
+  }
+
+  let grantTypes = ["authorization_code", "refresh_token"];
+  if (input.grantTypes !== undefined) {
+    if (!Array.isArray(input.grantTypes) || input.grantTypes.length === 0 || input.grantTypes.some((grant) => typeof grant !== "string" || !DCR_GRANTS.has(grant))) {
+      throw new DynamicRegistrationError("invalid_client_metadata", "grant_types may only include authorization_code and refresh_token.");
+    }
+    grantTypes = [...new Set(input.grantTypes as string[])];
+  }
+  if (input.responseTypes !== undefined) {
+    if (!Array.isArray(input.responseTypes) || input.responseTypes.some((type) => type !== "code")) {
+      throw new DynamicRegistrationError("invalid_client_metadata", "response_types may only include code.");
+    }
+  }
+  // The token endpoint always authenticates the client, so public ("none") clients get a secret and client_secret_post.
+  const method = input.tokenEndpointAuthMethod === "client_secret_basic" ? "client_secret_basic" : "client_secret_post";
+
+  const parentTokenScopes: string[] = (parent.scopes ?? []).filter((scope) => (OAUTH_TOKEN_SCOPES as readonly string[]).includes(scope));
+  if (parentTokenScopes.length === 0) throw new DynamicRegistrationError("invalid_client_metadata", "The parent application has no token scopes.");
+  const requested = parseScopeParam(input.scope);
+  let scopes = parentTokenScopes;
+  if (requested.length > 0) {
+    const bad = requested.find((scope) => !parentTokenScopes.includes(scope));
+    if (bad) throw new DynamicRegistrationError("invalid_client_metadata", `Scope is not allowed: ${bad}`);
+    scopes = requested;
+  }
+
+  const name = (input.clientName?.trim() || "MCP client").slice(0, 80);
+  const clientUri = input.clientUri?.trim() ?? "";
+  const clientId = `cln_app_${randomBytes(12).toString("base64url")}`;
+  const secret = mint("cln_sec");
+  const [row] = await getDb()
+    .insert(oauthApps)
+    .values({
+      name,
+      description: `Dynamically registered via ${parent.name} (${parent.clientId}).`.slice(0, 500),
+      developer: (parent.developer || parent.name).slice(0, 120),
+      developerUrl: (/^https?:\/\//.test(clientUri) ? clientUri : parent.developerUrl).slice(0, 300),
+      clientId,
+      clientSecretHash: secret.hash,
+      redirectUris,
+      scopes: scopes as OAuthScope[],
+      isAgent: false,
+      createdBy: parent.createdBy,
+    })
+    .returning();
+  if (!row) throw new DynamicRegistrationError("server_error", "Failed to register the client.", 500);
+  return {
+    client_id: row.clientId,
+    client_secret: secret.token,
+    client_id_issued_at: Math.floor(row.createdAt.getTime() / 1000),
+    client_secret_expires_at: 0,
+    client_name: row.name,
+    redirect_uris: row.redirectUris ?? [],
+    grant_types: grantTypes,
+    response_types: ["code"],
+    token_endpoint_auth_method: method,
+    scope: scopes.join(" "),
+    parent_client_id: parent.clientId,
   };
 }

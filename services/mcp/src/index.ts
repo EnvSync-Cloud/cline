@@ -348,6 +348,23 @@ async function startHttp() {
   const http = createServer(async (request, response) => {
     const url = request.url ?? "/";
     const path = url.split("?")[0] ?? "/";
+    const forwardedProto = request.headers["x-forwarded-proto"];
+    const proto = (typeof forwardedProto === "string" && forwardedProto.split(",")[0]?.trim()) || "http";
+    const host = request.headers.host ?? `localhost:${env.MCP_PORT}`;
+    const resourceMetadataUrl = `${proto}://${host}/.well-known/oauth-protected-resource`;
+    if (path === "/.well-known/oauth-protected-resource" || path === "/.well-known/oauth-protected-resource/mcp") {
+      // RFC 9728: points MCP clients at the web app's OAuth server (and its DCR endpoint when enabled).
+      response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" });
+      response.end(
+        JSON.stringify({
+          resource: `${proto}://${host}/mcp`,
+          authorization_servers: [env.APP_ORIGIN.replace(/\/+$/, "")],
+          bearer_methods_supported: ["header"],
+          scopes_supported: ["read", "write", "issues:create", "comments:create", "admin"],
+        }),
+      );
+      return;
+    }
     if (path !== "/mcp" && path !== "/mcp/") {
       response.writeHead(404, { "content-type": "application/json" });
       response.end(JSON.stringify({ error: "Not found" }));
@@ -355,7 +372,7 @@ async function startHttp() {
     }
     const gate = await authorize(request);
     if (!gate.ok) {
-      response.writeHead(401, { "content-type": "application/json" });
+      response.writeHead(401, { "content-type": "application/json", "www-authenticate": `Bearer resource_metadata="${resourceMetadataUrl}"` });
       response.end(JSON.stringify({ error: "Unauthorized" }));
       return;
     }

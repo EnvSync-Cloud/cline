@@ -16,6 +16,7 @@ import {
   setOAuthAppEnabled,
   updateOAuthApp,
 } from "@cline/db";
+import { dcrRegistrationEnabled } from "@cline/config";
 import { redirect } from "next/navigation";
 
 function field(form: FormData, name: string): string {
@@ -48,6 +49,11 @@ function backToConsent(form: FormData, message: string): never {
 export async function listOAuthAppsAction() {
   await requireAdmin();
   return listOAuthApps();
+}
+
+export async function getOAuthFeatureFlagsAction(): Promise<{ dcrRegistration: boolean }> {
+  await requireAdmin();
+  return { dcrRegistration: dcrRegistrationEnabled() };
 }
 
 export async function listWebhookDeliveriesAction(appId?: string) {

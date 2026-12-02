@@ -1,4 +1,4 @@
-import { exchangeAuthorizationCode, refreshOAuthToken } from "@cline/db";
+import { exchangeAuthorizationCode, issueClientCredentialsToken, refreshOAuthToken } from "@cline/db";
 import { clientCredentials, limitOAuthClient, oauthErrorResponse, oauthJson, readOAuthParams } from "@/lib/oauth-http";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +27,10 @@ export async function POST(request: Request) {
         refreshToken: params.get("refresh_token") ?? "",
         scope: params.get("scope") ?? undefined,
       });
+      return oauthJson(token);
+    }
+    if (grant === "client_credentials") {
+      const token = await issueClientCredentialsToken({ clientId, clientSecret, scope: params.get("scope") ?? undefined });
       return oauthJson(token);
     }
     return oauthJson({ error: "unsupported_grant_type", error_description: "Unsupported grant_type." }, 400);

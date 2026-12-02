@@ -63,6 +63,8 @@ const envSchema = z.object({
   NEXT_PUBLIC_APP_URL: requiredString("http://localhost:3000"),
   NEXT_PUBLIC_SYNC_URL: requiredString("ws://localhost:1234"),
   BOOTSTRAP_ADMIN_EMAIL: optionalString,
+  /** "DCR registration" feature flag. Off unless set to 1/true/on/yes. */
+  FEATURE_DCR_REGISTRATION: optionalString,
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -94,4 +96,19 @@ export function databaseUrl(env: Env = getEnv()): string {
 
 export function databaseUrlUnpooled(env: Env = getEnv()): string {
   return env.DATABASE_URL_UNPOOLED || env.DATABASE_URL;
+}
+
+const TRUTHY = new Set(["1", "true", "on", "yes"]);
+
+/** Parses a boolean feature flag value. Empty or unknown values are off. */
+export function flagEnabled(value: string | null | undefined): boolean {
+  return TRUTHY.has((value ?? "").trim().toLowerCase());
+}
+
+/**
+ * "DCR registration" (RFC 7591 dynamic client registration for MCP clients).
+ * Read from `process.env` on every call so a `.env` reload in `next dev` takes effect without a restart.
+ */
+export function dcrRegistrationEnabled(): boolean {
+  return flagEnabled(process.env.FEATURE_DCR_REGISTRATION);
 }

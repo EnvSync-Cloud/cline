@@ -66,3 +66,38 @@ body {
 .cline-editor affine-editor-container {
   min-height: 16rem;
 }
+
+/* BlockSuite's AffineEditorContainer defaults to data-theme="light" on .affine-page-viewport,
+   which re-applies light-mode dark text (#121212) on top of Cline's dark background.
+   Force dark Affine tokens inside .cline-editor and hide BlockSuite's duplicate <doc-title>. */
+.cline-editor,
+.cline-editor .affine-page-viewport,
+.cline-editor [data-theme="light"] {
+  --affine-text-primary-color: hsl(var(--foreground));
+  --affine-text-secondary-color: hsl(var(--muted-foreground));
+  --affine-text-disable-color: hsl(var(--muted-foreground));
+  --affine-v2-text-primary: hsl(var(--foreground));
+  --affine-v2-text-secondary: hsl(var(--muted-foreground));
+  --affine-v2-text-tertiary: hsl(var(--muted-foreground));
+  --affine-v2-text-placeholder: hsl(var(--muted-foreground));
+  --affine-black-30: hsl(var(--muted-foreground));
+  --affine-background-primary-color: hsl(var(--background));
+  --affine-background-secondary-color: hsl(var(--card));
+  --affine-background-tertiary-color: hsl(var(--muted));
+  --affine-background-overlay-panel-color: hsl(var(--popover));
+  --affine-v2-layer-background-primary: hsl(var(--background));
+  --affine-v2-layer-background-secondary: hsl(var(--card));
+  --affine-v2-layer-background-overlayPanel: hsl(var(--popover));
+  --affine-border-color: hsl(var(--border));
+  --affine-v2-layer-insideBorder-border: hsl(var(--border));
+  --affine-icon-color: hsl(var(--muted-foreground));
+  --affine-v2-icon-primary: hsl(var(--muted-foreground));
+  --affine-hover-color: hsl(var(--accent));
+  --affine-primary-color: hsl(var(--primary));
+  color: hsl(var(--foreground));
+  background: transparent;
+}
+
+.cline-editor doc-title {
+  display: none;
+}

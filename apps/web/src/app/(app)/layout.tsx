@@ -1,7 +1,8 @@
 import { getAccountSession } from "@/lib/auth";
+import { PreferencesProvider } from "@/components/providers/preferences-provider";
 import { AppShell } from "@/components/shell/app-shell";
 import { devAuthEnabled } from "@cline/config";
-import { getWorkspaceSettings, listTeamTree, migrate } from "@cline/db";
+import { findUserById, getPreferences, getWorkspaceSettings, listCustomEmojis, listTeamTree, migrate } from "@cline/db";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -12,12 +13,19 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
   let session: Awaited<ReturnType<typeof getAccountSession>> = null;
   let settings: Awaited<ReturnType<typeof getWorkspaceSettings>> | null = null;
   let teams: Awaited<ReturnType<typeof listTeamTree>> = [];
+  let preferences: Awaited<ReturnType<typeof getPreferences>> | null = null;
+  let emojis: Awaited<ReturnType<typeof listCustomEmojis>> = [];
+  let avatarUrl: string | null = null;
   try {
     await migrate();
     session = await getAccountSession();
     if (session && session.user.status === "active") {
+      const account = await findUserById(session.user.id);
       settings = await getWorkspaceSettings();
       teams = await listTeamTree({ id: session.user.id, role: session.user.role });
+      preferences = await getPreferences(session.user.id);
+      emojis = await listCustomEmojis();
+      avatarUrl = account?.avatarUrl ?? null;
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Database unavailable";
@@ -36,17 +44,20 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
   }
   return (
     <Suspense fallback={<div className="min-h-screen bg-background" />}>
-      <AppShell
-        email={session.user.email}
-        name={session.user.name}
-        userId={session.user.id}
-        role={session.user.role}
-        workspaceName={settings?.name ?? "Cline"}
-        logoUrl={settings?.logoMediaId ? `/api/media/${settings.logoMediaId}` : null}
-        teams={teams}
-      >
-        {children}
-      </AppShell>
+      <PreferencesProvider initial={preferences ?? { userId: session.user.id, displayNameMode: "full", firstDayOfWeek: 1, defaultHomeView: "my_issues", convertEmoticons: true, commentSendKey: "cmd_enter", fontSize: "default", pointerCursors: false, underlineLinks: false, disableAnimated: false, theme: "dark", diagramStyle: "mermaid", uiState: {}, updatedAt: new Date(0).toISOString() }} emojis={emojis}>
+        <AppShell
+          email={session.user.email}
+          name={session.user.name}
+          avatarUrl={avatarUrl}
+          userId={session.user.id}
+          role={session.user.role}
+          workspaceName={settings?.name ?? "Cline"}
+          logoUrl={settings?.logoMediaId ? `/api/media/${settings.logoMediaId}` : null}
+          teams={teams}
+        >
+          {children}
+        </AppShell>
+      </PreferencesProvider>
     </Suspense>
   );
 }

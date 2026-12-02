@@ -1,6 +1,7 @@
 import { ProjectForm } from "@/components/workspace/project-form";
 import { getSession } from "@/lib/auth";
-import { getBoardData, listProjects, listTeams } from "@cline/db";
+import { getBoardData, getPreferences, listProjects, listTeams } from "@cline/db";
+import { formatDisplayName } from "@cline/helpers/display-name";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const session = await getSession();
   if (!session) return null;
   const { team } = await searchParams;
-  const [projects, teams, board] = await Promise.all([listProjects(team), listTeams(), getBoardData()]);
+  const [projects, teams, board, preferences] = await Promise.all([listProjects(team), listTeams(), getBoardData(), getPreferences(session.user.id)]);
   return (
     <section className="min-h-screen">
       <header className="flex h-12 items-center justify-between border-b border-border px-4">
@@ -45,6 +46,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
             ) : null}
             {projects.map((project) => {
               const progress = project.issueCount === 0 ? 0 : Math.round((project.doneCount / project.issueCount) * 100);
+              const lead = board.members.find((member) => member.id === project.leadId);
+              const leadLabel = lead ? formatDisplayName(lead, preferences.displayNameMode) : project.leadName ? formatDisplayName({ name: project.leadName }, preferences.displayNameMode) : "—";
               return (
                 <tr key={project.id} className="border-b border-border/70 hover:bg-accent/40">
                   <td className="px-4 py-3">
@@ -55,7 +58,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">{HEALTH[project.health] ?? project.health}</td>
                   <td className="px-4 py-3 capitalize text-muted-foreground">{project.priority === "none" ? "—" : project.priority}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{project.leadName ?? "—"}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{leadLabel}</td>
                   <td className="px-4 py-3 text-muted-foreground">{project.targetDate ?? "—"}</td>
                   <td className="px-4 py-3 text-muted-foreground">{project.issueCount}</td>
                   <td className="px-4 py-3">

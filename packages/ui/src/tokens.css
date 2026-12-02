@@ -29,4 +29,48 @@
   --sidebar-accent: 0 0% 12%;
   --sidebar-border: 0 0% 13%;
   --radius: 0.375rem;
+  --cline-font-size: 13px;
+}
+
+html[data-font-size="small"] {
+  --cline-font-size: 12px;
+}
+
+html[data-font-size="default"] {
+  --cline-font-size: 13px;
+}
+
+html[data-font-size="large"] {
+  --cline-font-size: 15px;
+}
+
+html[data-font-size] body,
+html[data-font-size="small"] .text-\[13px\],
+html[data-font-size="large"] .text-\[13px\] {
+  font-size: var(--cline-font-size) !important;
+}
+
+html[data-pointer-cursors="true"] :is(a, button, summary, label, select, [role="button"], [role="switch"]) {
+  cursor: pointer !important;
+}
+
+html[data-underline-links="true"] a {
+  text-decoration-line: underline !important;
+  text-underline-offset: 2px;
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+img.emoji {
+  height: 1.1em;
+  width: 1.1em;
+  display: inline-block;
+  vertical-align: -0.15em;
 }

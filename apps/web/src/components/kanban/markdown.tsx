@@ -1,26 +1,49 @@
 "use client";
 
-import { cn } from "@cline/ui";
-import type { ComponentProps } from "react";
+import { Diagram } from "@/components/markdown/diagram";
+import { usePreferences } from "@/components/providers/preferences-provider";
+import { convertEmoticons } from "@cline/helpers/emoticons";
+import { cn, EmojiText } from "@cline/ui";
+import { cloneElement, isValidElement, type ComponentProps, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+function withEmoji(children: ReactNode): ReactNode {
+  if (typeof children === "string") return <EmojiText text={children} />;
+  if (Array.isArray(children)) return children.map((child, index) => <span key={index}>{withEmoji(child)}</span>);
+  if (isValidElement<{ children?: ReactNode }>(children) && children.props.children !== undefined) {
+    return cloneElement(children, undefined, withEmoji(children.props.children));
+  }
+  return children;
+}
+
 const components: Components = {
-  h1: (props) => <h1 className="mb-2 mt-4 text-lg font-semibold tracking-tight first:mt-0" {...props} />,
-  h2: (props) => <h2 className="mb-2 mt-4 text-base font-semibold tracking-tight first:mt-0" {...props} />,
-  h3: (props) => <h3 className="mb-1.5 mt-3 text-sm font-semibold first:mt-0" {...props} />,
-  h4: (props) => <h4 className="mb-1.5 mt-3 text-sm font-medium first:mt-0" {...props} />,
-  p: (props) => <p className="my-2 leading-relaxed first:mt-0 last:mb-0" {...props} />,
+  h1: ({ children, ...props }) => <h1 className="mb-2 mt-4 text-lg font-semibold tracking-tight first:mt-0" {...props}>{withEmoji(children)}</h1>,
+  h2: ({ children, ...props }) => <h2 className="mb-2 mt-4 text-base font-semibold tracking-tight first:mt-0" {...props}>{withEmoji(children)}</h2>,
+  h3: ({ children, ...props }) => <h3 className="mb-1.5 mt-3 text-sm font-semibold first:mt-0" {...props}>{withEmoji(children)}</h3>,
+  h4: ({ children, ...props }) => <h4 className="mb-1.5 mt-3 text-sm font-medium first:mt-0" {...props}>{withEmoji(children)}</h4>,
+  p: ({ children, ...props }) => <p className="my-2 leading-relaxed first:mt-0 last:mb-0" {...props}>{withEmoji(children)}</p>,
   ul: (props) => <ul className="my-2 list-disc space-y-1 pl-5" {...props} />,
   ol: (props) => <ol className="my-2 list-decimal space-y-1 pl-5" {...props} />,
-  li: (props) => <li className="leading-relaxed marker:text-muted-foreground" {...props} />,
-  a: ({ href, ...props }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="text-primary underline underline-offset-2 hover:opacity-80" {...props} />
+  li: ({ children, ...props }) => <li className="leading-relaxed marker:text-muted-foreground" {...props}>{withEmoji(children)}</li>,
+  a: ({ href, children, ...props }) => (
+    <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="text-primary underline underline-offset-2 hover:opacity-80" {...props}>
+      {withEmoji(children)}
+    </a>
   ),
-  blockquote: (props) => <blockquote className="my-2 border-l-2 border-border pl-3 text-muted-foreground" {...props} />,
+  blockquote: ({ children, ...props }) => <blockquote className="my-2 border-l-2 border-border pl-3 text-muted-foreground" {...props}>{withEmoji(children)}</blockquote>,
   hr: () => <hr className="my-3 border-border" />,
-  pre: (props) => <pre className="my-2 overflow-x-auto rounded-md border border-border bg-black/30 p-3 text-xs leading-relaxed" {...props} />,
+  pre: ({ children }) => {
+    const only = Array.isArray(children) ? children[0] : children;
+    if (isValidElement(only) && only.props && typeof only.props === "object" && "data-diagram" in only.props) return <>{children}</>;
+    return <pre className="my-2 overflow-x-auto rounded-md border border-border bg-black/30 p-3 text-xs leading-relaxed">{children}</pre>;
+  },
   code: ({ className, children, ...props }: ComponentProps<"code">) => {
+    const lang = /language-([\w-]+)/.exec(className ?? "")?.[1];
+    const text = String(children).replace(/\n$/, "");
+    if (lang === "mermaid" || lang === "uml") {
+      return <div data-diagram=""><Diagram source={text} /></div>;
+    }
     const block = /language-/.test(className ?? "");
     return (
       <code className={cn(block ? "font-mono text-xs" : "rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]", className)} {...props}>
@@ -43,10 +66,12 @@ const components: Components = {
 };
 
 export function Markdown({ children, className }: { children: string; className?: string }) {
+  const { preferences } = usePreferences();
+  const source = preferences.convertEmoticons ? convertEmoticons(children) : children;
   return (
     <div className={cn("break-words text-sm text-foreground", className)}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-        {children}
+        {source}
       </ReactMarkdown>
     </div>
   );

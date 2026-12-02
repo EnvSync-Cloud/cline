@@ -37,6 +37,7 @@ import type { BoardData, BoardIssue, BoardItem, BoardLabel, ProjectItem, SearchH
 import { ArrowRight, ChevronDown, Circle, CircleCheck, CircleDashed, CircleDot, FileText, FolderKanban, Hash, Minus, Plus, Repeat, Search, SignalHigh, SignalLow, SignalMedium, SquareKanban, Tag, TriangleAlert, UserRound, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useDisplayName } from "@/components/providers/preferences-provider";
 import {
   createBoardAction,
   createCycleAction,
@@ -639,6 +640,8 @@ function IssueCard({
   onOpen?: () => void;
   onAdvance?: () => void;
 }) {
+  const nameOf = useDisplayName();
+  const assignee = issue.assigneeId ? nameOf({ name: issue.assigneeName, email: issue.assigneeEmail }) : "Unassigned";
   const priority = PRIORITY_ICON[issue.priority] ?? PRIORITY_ICON.none!;
   const PriorityIcon = priority.icon;
   return (
@@ -680,7 +683,7 @@ function IssueCard({
           ))}
           {issue.cycleName ? <Badge variant="outline">{issue.cycleName}</Badge> : null}
         </div>
-        <Avatar className="h-5 w-5" title={issue.assigneeName || issue.assigneeEmail || "Unassigned"}>
+        <Avatar className="h-5 w-5" title={assignee}>
           <AvatarFallback>{personInitials(issue.assigneeName, issue.assigneeEmail)}</AvatarFallback>
         </Avatar>
       </div>
@@ -853,6 +856,7 @@ function IssueForm({
   onCycle: (name: string) => Promise<string>;
   onLabel: (name: string) => Promise<BoardLabel>;
 }) {
+  const nameOf = useDisplayName();
   const [title, setTitle] = useState(issue.title);
   const [points, setPoints] = useState(issue.points?.toString() ?? "");
   useEffect(() => {
@@ -941,7 +945,7 @@ function IssueForm({
                 <Avatar className="h-4 w-4">
                   <AvatarFallback>{personInitials(issue.assigneeName, issue.assigneeEmail)}</AvatarFallback>
                 </Avatar>
-                {issue.assigneeName || issue.assigneeEmail}
+                {nameOf({ name: issue.assigneeName, email: issue.assigneeEmail })}
               </span>
             ) : (
               <Muted>Unassigned</Muted>
@@ -955,7 +959,7 @@ function IssueForm({
                 { id: "", label: "Unassigned" },
                 ...members.map((member) => ({
                   id: member.id,
-                  label: member.name || member.email,
+                  label: nameOf(member),
                   icon: (
                     <Avatar className="h-4 w-4">
                       <AvatarFallback>{personInitials(member.name, member.email)}</AvatarFallback>

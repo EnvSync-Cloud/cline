@@ -1,4 +1,5 @@
 import { getSession } from "@/lib/auth";
+import { MAX_CUSTOM_EMOJI_BYTES } from "@cline/config";
 import { createPresignedUploadUrl, recordAudit } from "@cline/integrations";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -15,11 +16,16 @@ export async function POST(request: Request): Promise<NextResponse> {
       ownerId: z.string().min(1),
       byteSize: z.number().int().nonnegative().optional(),
       fileName: z.string().optional(),
+      purpose: z.enum(["logo", "avatar", "emoji"]).optional(),
     })
     .safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "contentType, ownerType, and ownerId are required" }, { status: 400 });
-  if (parsed.data.ownerType === "workspace" && session.user.role !== "admin") {
-    return NextResponse.json({ error: "Only an admin can change the workspace logo" }, { status: 403 });
+  const purpose = parsed.data.purpose ?? (parsed.data.ownerType === "workspace" ? "logo" : "file");
+  if ((purpose === "logo" || purpose === "emoji") && session.user.role !== "admin") {
+    return NextResponse.json({ error: "Only an admin can upload that." }, { status: 403 });
+  }
+  if (purpose === "emoji" && (parsed.data.byteSize == null || parsed.data.byteSize > MAX_CUSTOM_EMOJI_BYTES)) {
+    return NextResponse.json({ error: "Custom emoji must be 128KB or smaller." }, { status: 400 });
   }
   const body = parsed.data;
   try {

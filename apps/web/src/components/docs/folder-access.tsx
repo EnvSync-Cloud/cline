@@ -6,6 +6,7 @@ import { RBAC_ROLES } from "@cline/config/constants";
 import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@cline/ui";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useDisplayName } from "@/components/providers/preferences-provider";
 import { setFolderPermissionAction, setFolderRestrictedAction } from "@/lib/actions";
 
 export function FolderAccess({
@@ -22,6 +23,7 @@ export function FolderAccess({
   members: MemberItem[];
 }) {
   const router = useRouter();
+  const nameOf = useDisplayName();
   const [userId, setUserId] = useState(members[0]?.id ?? "");
   const [role, setRole] = useState<RbacRole>("viewer");
   return (
@@ -34,7 +36,7 @@ export function FolderAccess({
       <ul className="mt-2">
         {permissions.map((permission) => {
           const member = members.find((item) => item.id === permission.userId);
-          const label = member?.name || member?.email || permission.userId;
+          const label = member ? nameOf(member) : permission.userId;
           return (
           <li key={permission.id} className="flex justify-between py-1">
             <span>{label}</span>
@@ -54,7 +56,7 @@ export function FolderAccess({
             <SelectContent>
               {members.map((member) => (
                 <SelectItem key={member.id} value={member.id}>
-                  {member.name || member.email}
+                  {nameOf(member)}
                 </SelectItem>
               ))}
             </SelectContent>

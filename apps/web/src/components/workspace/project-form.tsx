@@ -4,10 +4,12 @@ import type { MemberItem, TeamItem } from "@cline/db";
 import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@cline/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useDisplayName } from "@/components/providers/preferences-provider";
 import { createProjectAction } from "@/lib/actions";
 
 export function ProjectForm({ teams, members }: { teams: TeamItem[]; members: MemberItem[] }) {
   const router = useRouter();
+  const nameOf = useDisplayName();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [summary, setSummary] = useState("");
@@ -67,7 +69,7 @@ export function ProjectForm({ teams, members }: { teams: TeamItem[]; members: Me
           <SelectItem value="none">No lead</SelectItem>
           {members.map((member) => (
             <SelectItem key={member.id} value={member.id}>
-              {member.name || member.email}
+              {nameOf(member)}
             </SelectItem>
           ))}
         </SelectContent>

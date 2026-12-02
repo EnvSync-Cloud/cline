@@ -5,6 +5,7 @@ import { generateKeyBetween } from "@cline/helpers/fractional-index";
 import {
   Button,
   cn,
+  Emoji,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -202,7 +203,7 @@ function NameField({ initial, placeholder, onSubmit, onCancel }: { initial: stri
 }
 
 function TypeGlyph({ kind, icon, open }: { kind: "doc" | "folder"; icon: string | null; open: boolean }) {
-  if (icon) return <span className="text-sm leading-none">{icon}</span>;
+  if (icon) return <Emoji value={icon} className="text-sm leading-none" />;
   if (kind === "folder") return open ? <FolderOpen className="h-3.5 w-3.5" /> : <Folder className="h-3.5 w-3.5" />;
   return <FileText className="h-3.5 w-3.5" />;
 }

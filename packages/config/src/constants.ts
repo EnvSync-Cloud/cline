@@ -52,6 +52,51 @@ export type TeamMemberRole = (typeof TEAM_MEMBER_ROLES)[number];
 
 export const WORKSPACE_MEDIA_OWNER_ID = "00000000-0000-4000-8000-000000000001";
 
+export const DISPLAY_NAME_MODES = ["full", "first"] as const;
+export type DisplayNameMode = (typeof DISPLAY_NAME_MODES)[number];
+
+/** 0 Sunday, 1 Monday, 6 Saturday. */
+export const FIRST_DAYS_OF_WEEK = [0, 1, 6] as const;
+export type FirstDayOfWeek = (typeof FIRST_DAYS_OF_WEEK)[number];
+
+export const HOME_VIEWS = ["my_issues", "inbox", "active_team", "projects", "docs", "pulse"] as const;
+export type HomeView = (typeof HOME_VIEWS)[number];
+
+export const COMMENT_SEND_KEYS = ["enter", "shift_enter", "cmd_enter"] as const;
+export type CommentSendKey = (typeof COMMENT_SEND_KEYS)[number];
+
+export const FONT_SIZES = ["small", "default", "large"] as const;
+export type FontSize = (typeof FONT_SIZES)[number];
+
+export const DIAGRAM_STYLES = ["mermaid", "uml"] as const;
+export type DiagramStyle = (typeof DIAGRAM_STYLES)[number];
+
+/** Dark only. A future multi-theme release loosens the database check. */
+export const THEMES = ["dark"] as const;
+export type ThemeName = (typeof THEMES)[number];
+
+export const NOTIFICATION_EVENTS = [
+  "mention",
+  "assignment",
+  "status_change",
+  "comment",
+  "project_update",
+  "announcement",
+  "due_date",
+  "pr_review",
+  "team_update",
+] as const;
+export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
+
+export const DIGEST_FREQUENCIES = ["off", "daily", "weekly"] as const;
+export type DigestFrequency = (typeof DIGEST_FREQUENCIES)[number];
+
+export const CUSTOM_EMOJI_SHORTCODE = /^[a-z0-9_]+$/;
+export const MAX_CUSTOM_EMOJI_BYTES = 128 * 1024;
+
+/** jdecked Twemoji SVG assets. Configured as a base so the repo does not vendor every glyph. */
+export const TWEMOJI_ASSET_BASE = "https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/";
+
 export type TeamInherit = {
   workflow: boolean;
   labels: boolean;

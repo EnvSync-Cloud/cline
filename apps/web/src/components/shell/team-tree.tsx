@@ -1,7 +1,7 @@
 "use client";
 
 import type { TeamTreeNode } from "@cline/db";
-import { cn } from "@cline/ui";
+import { cn, Emoji } from "@cline/ui";
 import { ChevronRight, MoreHorizontal } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -30,7 +30,7 @@ export function TeamTree({
             <div className="group flex items-center">
               <button type="button" onClick={() => onToggle(team.id)} className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[13px] hover:bg-sidebar-accent">
                 <ChevronRight className={cn("h-3 w-3 shrink-0 text-muted-foreground transition-transform", expanded && "rotate-90")} />
-                <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: team.color }} />
+                {team.icon ? <Emoji value={team.icon} className="text-sm leading-none" /> : <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: team.color }} />}
                 <span className="min-w-0 flex-1 truncate">{team.name}</span>
                 <span className="text-[11px] tabular-nums text-muted-foreground">{team.issueCount}</span>
               </button>

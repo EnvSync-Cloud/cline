@@ -1,7 +1,8 @@
 import { DocChrome } from "@/components/docs/doc-chrome";
 import { getSession } from "@/lib/auth";
 import { RBAC_RANK } from "@cline/config";
-import { effectiveDocRole, getBoardData, getDocById, listDocComments, listDocPermissions, listVisibleTree, type DocRecord, type FolderRecord } from "@cline/db";
+import { effectiveDocRole, getBoardData, getDocById, getPreferences, listDocComments, listDocPermissions, listVisibleTree, type DocRecord, type FolderRecord } from "@cline/db";
+import { formatDisplayName } from "@cline/helpers/display-name";
 import { notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -38,15 +39,16 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
   if (!doc || doc.kind !== "page") notFound();
   const role = await effectiveDocRole(doc.id, session.user.id);
   if (!role) notFound();
-  const [comments, permissions, board, tree] = await Promise.all([
+  const [comments, permissions, board, tree, preferences] = await Promise.all([
     listDocComments(doc.id),
     listDocPermissions(doc.id),
     getBoardData(),
     listVisibleTree(session.user.id),
+    getPreferences(session.user.id),
   ]);
   const canEdit = RBAC_RANK[role] >= RBAC_RANK.editor;
   const mentions = [
-    ...board.members.map((member) => ({ id: member.id, label: member.name || member.email, kind: "person" as const })),
+    ...board.members.map((member) => ({ id: member.id, label: formatDisplayName(member, preferences.displayNameMode), kind: "person" as const })),
     ...tree.docs.map((page) => ({ id: page.id, label: page.title, kind: "doc" as const })),
     ...board.issues.slice(0, 40).map((issue) => ({ id: issue.id, label: `${issue.teamKey ?? "CLN"}-${issue.number} ${issue.title}`, kind: "issue" as const })),
   ];

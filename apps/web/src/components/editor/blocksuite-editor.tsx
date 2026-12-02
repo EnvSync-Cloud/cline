@@ -1,6 +1,7 @@
 "use client";
 
 import { publishBlockSelection } from "@/components/docs/doc-events";
+import { usePreferences } from "@/components/providers/preferences-provider";
 import { ConfigExtension } from "@blocksuite/block-std";
 import { AffineSchemas, LinkedWidgetUtils, PageEditorBlockSpecs } from "@blocksuite/blocks";
 import { effects as registerBlocks } from "@blocksuite/blocks/effects";
@@ -8,10 +9,72 @@ import { effects as registerPresets } from "@blocksuite/presets/effects";
 import { AffineEditorContainer } from "@blocksuite/presets";
 import { DocCollection, Schema, Text, type Doc } from "@blocksuite/store";
 import type { BlobSource } from "@blocksuite/sync";
+import { TWEMOJI_ASSET_BASE } from "@cline/config";
 import { docChannelName } from "@cline/helpers/channels";
+import type { EmojiCustom } from "@cline/ui";
 import { HocuspocusProvider } from "@hocuspocus/provider";
+import twemoji from "@twemoji/api";
 import { html } from "lit";
 import { useEffect, useRef, useState } from "react";
+
+const SHORTCODE = /:([a-z0-9_]+):/g;
+
+function replaceShortcodes(root: HTMLElement, custom: EmojiCustom[], animated: boolean) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes: globalThis.Text[] = [];
+  let current = walker.nextNode();
+  while (current) {
+    if (current.textContent?.includes(":")) nodes.push(current as unknown as globalThis.Text);
+    current = walker.nextNode();
+  }
+  for (const node of nodes) {
+    const text = node.textContent ?? "";
+    const pattern = new RegExp(SHORTCODE.source, "g");
+    if (!pattern.test(text)) continue;
+    pattern.lastIndex = 0;
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    for (const match of text.matchAll(pattern)) {
+      const index = match.index ?? 0;
+      if (index > last) frag.append(text.slice(last, index));
+      const found = custom.find((item) => item.shortcode === match[1]);
+      if (!found) frag.append(match[0]);
+      else frag.append(emojiImage(found, match[0], animated));
+      last = index + match[0].length;
+    }
+    if (last < text.length) frag.append(text.slice(last));
+    node.replaceWith(frag);
+  }
+}
+
+function emojiImage(found: EmojiCustom, token: string, animated: boolean) {
+  const img = document.createElement("img");
+  img.alt = token;
+  img.className = "emoji";
+  img.draggable = false;
+  img.dataset.emoji = "";
+  if (!animated && found.animated) {
+    const probe = new Image();
+    probe.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = probe.naturalWidth || 64;
+      canvas.height = probe.naturalHeight || 64;
+      canvas.getContext("2d")?.drawImage(probe, 0, 0);
+      try {
+        img.src = canvas.toDataURL("image/png");
+      } catch {
+        img.src = found.src;
+      }
+    };
+    probe.onerror = () => {
+      img.src = found.src;
+    };
+    probe.src = found.src;
+  } else {
+    img.src = found.src;
+  }
+  return img;
+}
 
 function ensureEffects() {
   if (customElements.get("editor-host") && customElements.get("affine-paragraph") && customElements.get("affine-editor-container")) return;
@@ -182,6 +245,11 @@ export function BlockSuiteEditor({
   // React owns the outer wrapper. Lit owns everything inside `hostRef`; React never
   // renders children into it and nothing else writes to its DOM.
   const hostRef = useRef<HTMLDivElement>(null);
+  const { emojis, preferences } = usePreferences();
+  const emojisRef = useRef(emojis);
+  const animatedRef = useRef(!preferences.disableAnimated);
+  emojisRef.current = emojis;
+  animatedRef.current = !preferences.disableAnimated;
   const onLiveRef = useRef(onLive);
   const initialTextRef = useRef(initialText);
   const ownerTypeRef = useRef(ownerType);
@@ -345,6 +413,35 @@ export function BlockSuiteEditor({
       setBanner(error instanceof Error ? error.message : "Editor failed to start");
       return teardown;
     }
+  }, [docId, readOnly]);
+
+  useEffect(() => {
+    if (!readOnly) return;
+    const root = hostRef.current;
+    if (!root) return;
+    let busy = false;
+    const observer = new MutationObserver(() => {
+      if (!busy) paint();
+    });
+    function paint() {
+      if (!root || busy) return;
+      const pending = root.textContent ?? "";
+      if (!/\p{Extended_Pictographic}|:[a-z0-9_]+:/u.test(pending)) return;
+      busy = true;
+      observer.disconnect();
+      twemoji.parse(root, {
+        base: TWEMOJI_ASSET_BASE,
+        folder: "svg",
+        ext: ".svg",
+        className: "emoji",
+      });
+      replaceShortcodes(root, emojisRef.current, animatedRef.current);
+      observer.observe(root, { childList: true, subtree: true, characterData: true });
+      busy = false;
+    }
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    paint();
+    return () => observer.disconnect();
   }, [docId, readOnly]);
 
   return (

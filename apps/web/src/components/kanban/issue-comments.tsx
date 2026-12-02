@@ -1,5 +1,7 @@
 "use client";
 
+import { useDisplayName, usePreferences } from "@/components/providers/preferences-provider";
+import { matchSendKey, sendKeyHint } from "@cline/helpers/keyboard";
 import { Avatar, AvatarFallback, Button } from "@cline/ui";
 import type { IssueCommentRecord } from "@cline/db";
 import { Trash2 } from "lucide-react";
@@ -31,6 +33,8 @@ export function IssueComments({ issueId }: { issueId: string }) {
   const [draft, setDraft] = useState("");
   const [tab, setTab] = useState<"write" | "preview">("write");
   const [posting, setPosting] = useState(false);
+  const nameOf = useDisplayName();
+  const { preferences } = usePreferences();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -97,7 +101,7 @@ export function IssueComments({ issueId }: { issueId: string }) {
       {!loading && comments.length === 0 && !error ? <p className="text-xs text-muted-foreground">No comments yet.</p> : null}
       <ul className="flex flex-col gap-3">
         {comments.map((comment) => {
-          const author = comment.authorName || comment.authorEmail || "Unknown user";
+          const author = nameOf({ name: comment.authorName, email: comment.authorEmail });
           const canDelete = Boolean(viewer && (viewer.role === "admin" || viewer.id === comment.authorId));
           return (
             <li key={comment.id} className="group flex gap-2.5">
@@ -146,7 +150,7 @@ export function IssueComments({ issueId }: { issueId: string }) {
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
-              if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+              if (matchSendKey(event, preferences.commentSendKey)) {
                 event.preventDefault();
                 void submit();
               }
@@ -161,7 +165,7 @@ export function IssueComments({ issueId }: { issueId: string }) {
           </div>
         )}
         <div className="flex items-center justify-between px-2 pb-2">
-          <span className="text-[11px] text-muted-foreground">⌘/Ctrl + Enter to send</span>
+          <span className="text-[11px] text-muted-foreground">{sendKeyHint(preferences.commentSendKey)}</span>
           <Button type="button" size="sm" disabled={!draft.trim() || posting} onClick={() => void submit()}>
             {posting ? "Posting…" : "Comment"}
           </Button>

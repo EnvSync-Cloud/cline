@@ -17,6 +17,8 @@ import {
   updateIssue,
 } from "@cline/db";
 import { z } from "zod";
+import { bindActor, resolveActor, runWithActor } from "./actor.js";
+import { registerPreferenceTools } from "./preferences-tools.js";
 
 const stateSchema = z.enum(WORKFLOW_STATES);
 
@@ -157,6 +159,7 @@ function createMcpServer() {
     },
   );
 
+  registerPreferenceTools(server);
   return server;
 }
 
@@ -219,10 +222,24 @@ async function startHttp() {
       void transport.close().catch(() => undefined);
       void mcp.close().catch(() => undefined);
     });
+    let actor: Awaited<ReturnType<typeof resolveActor>> | null = null;
+    const headerId = request.headers["x-cline-user-id"];
+    const headerEmail = request.headers["x-cline-user-email"];
+    const pinned = (typeof headerId === "string" && headerId.trim()) || (typeof headerEmail === "string" && headerEmail.trim());
+    try {
+      actor = await resolveActor(request);
+    } catch (error) {
+      if (pinned) {
+        response.writeHead(401, { "content-type": "application/json" });
+        response.end(JSON.stringify({ error: error instanceof Error ? error.message : "Unauthorized" }));
+        return;
+      }
+    }
     try {
       const body = request.method === "POST" ? await readJson(request) : undefined;
       await mcp.connect(transport);
-      await transport.handleRequest(request, response, body);
+      if (actor) await runWithActor(actor, () => transport.handleRequest(request, response, body));
+      else await transport.handleRequest(request, response, body);
     } catch (error) {
       if (!response.headersSent) {
         response.writeHead(400, { "content-type": "application/json" });
@@ -238,6 +255,11 @@ async function startHttp() {
 await migrate();
 
 if (process.argv.includes("--stdio")) {
+  try {
+    bindActor(await resolveActor());
+  } catch (error) {
+    console.error("[mcp] no actor", error instanceof Error ? error.message : "unavailable");
+  }
   const mcp = createMcpServer();
   await mcp.connect(new StdioServerTransport());
 } else {

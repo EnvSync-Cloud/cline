@@ -12,6 +12,7 @@ import {
   suspendMemberAction,
   unsuspendMemberAction,
 } from "@/lib/actions";
+import { useDisplayName } from "@/components/providers/preferences-provider";
 import type { InviteLinkRecord, MemberRecord } from "@cline/db";
 import {
   AlertDialog,
@@ -71,6 +72,7 @@ export function MembersPanel({
   teams: TeamOption[];
   actorId: string;
 }) {
+  const nameOf = useDisplayName();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [emails, setEmails] = useState("");
@@ -127,7 +129,7 @@ export function MembersPanel({
                     <AvatarFallback>{(member.name || member.email).slice(0, 2).toUpperCase()}</AvatarFallback>
                   </Avatar>
                   <div>
-                    <div className="text-sm">{member.name || member.email}</div>
+                    <div className="text-sm">{nameOf(member)}</div>
                     <div className="text-xs text-muted-foreground">{member.email}</div>
                   </div>
                 </div>

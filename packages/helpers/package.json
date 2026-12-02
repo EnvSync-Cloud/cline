@@ -19,6 +19,21 @@
       "import": "./dist/keyboard.js",
       "default": "./dist/keyboard.js"
     },
+    "./display-name": {
+      "types": "./dist/display-name.d.ts",
+      "import": "./dist/display-name.js",
+      "default": "./dist/display-name.js"
+    },
+    "./emoticons": {
+      "types": "./dist/emoticons.d.ts",
+      "import": "./dist/emoticons.js",
+      "default": "./dist/emoticons.js"
+    },
+    "./week": {
+      "types": "./dist/week.d.ts",
+      "import": "./dist/week.js",
+      "default": "./dist/week.js"
+    },
     "./channels": {
       "types": "./dist/channels.d.ts",
       "import": "./dist/channels.js",

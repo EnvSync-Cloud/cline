@@ -8,6 +8,7 @@ import { ChevronRight, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useDisplayName } from "@/components/providers/preferences-provider";
 import { publishDocAction, setDocPermissionAction, setDocRestrictedAction, unpublishDocAction } from "@/lib/actions";
 import type { EditorMention } from "@/components/editor/blocksuite-editor";
 import { DocCanvas } from "./doc-canvas";
@@ -110,6 +111,7 @@ function ShareMenu({
   members: MemberItem[];
 }) {
   const router = useRouter();
+  const nameOf = useDisplayName();
   const [userId, setUserId] = useState(members[0]?.id ?? "");
   const [role, setRole] = useState<RbacRole>("viewer");
   return (
@@ -140,7 +142,7 @@ function ShareMenu({
           {permissions.length === 0 ? <li className="py-1 text-[11px] text-muted-foreground">No overrides yet.</li> : null}
           {permissions.map((permission) => {
             const member = members.find((item) => item.id === permission.userId);
-            const label = member?.name || member?.email || permission.userId;
+            const label = member ? nameOf(member) : permission.userId;
             return (
               <li key={permission.id} className="flex items-center justify-between gap-2 py-1 text-xs">
                 <span className="min-w-0 truncate">{label}</span>
@@ -160,7 +162,7 @@ function ShareMenu({
               <SelectContent>
                 {members.map((member) => (
                   <SelectItem key={member.id} value={member.id}>
-                    {member.name || member.email}
+                    {nameOf(member)}
                   </SelectItem>
                 ))}
               </SelectContent>

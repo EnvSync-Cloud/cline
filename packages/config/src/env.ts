@@ -51,6 +51,7 @@ const envSchema = z.object({
   DISCORD_WEBHOOK_URL: optionalString,
   AUDIT_EMAIL_TO: optionalString,
   MCP_API_KEY: optionalString,
+  MCP_ACTOR_EMAIL: optionalString,
   MCP_ALLOWED_IPS: optionalString,
   MCP_PORT: intWithDefault(3001),
   SYNC_PORT: intWithDefault(1234),

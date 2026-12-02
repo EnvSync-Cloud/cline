@@ -1,8 +1,9 @@
 "use client";
 
+import { useDisplayName } from "@/components/providers/preferences-provider";
 import { addTeamMemberAction, archiveTeamAction, moveTeamAction, removeTeamMemberAction, setTeamMemberRoleAction, updateTeamAction } from "@/lib/actions";
 import type { MemberRecord, TeamMemberRecord, TeamRecord } from "@cline/db";
-import { AlertDialog, Button, Input, Switch, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, toast } from "@cline/ui";
+import { AlertDialog, Button, Emoji, Input, Switch, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, toast } from "@cline/ui";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -35,6 +36,7 @@ export function TeamEditor({
   const [userId, setUserId] = useState("");
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [pending, setPending] = useState(false);
+  const nameOf = useDisplayName();
   const memberIds = new Set(members.map((member) => member.userId));
   const candidates = people.filter((person) => person.status === "active" && !memberIds.has(person.id));
 
@@ -69,7 +71,8 @@ export function TeamEditor({
             <Input value={name} onChange={(event) => setName(event.target.value)} aria-label="Name" />
             <Input value={key} onChange={(event) => setKey(event.target.value.toUpperCase())} aria-label="Shortcode" />
             <Textarea value={description} onChange={(event) => setDescription(event.target.value)} aria-label="Description" />
-            <div className="flex gap-2">
+            <div className="flex items-center gap-2">
+              {icon ? <Emoji value={icon} className="text-base" /> : null}
               <Input value={icon} onChange={(event) => setIcon(event.target.value)} placeholder="Icon" className="w-28" />
               <Input value={color} onChange={(event) => setColor(event.target.value)} aria-label="Color" className="w-32" />
             </div>
@@ -116,7 +119,7 @@ export function TeamEditor({
               <option value="">Add a member</option>
               {candidates.map((person) => (
                 <option key={person.id} value={person.id}>
-                  {person.name || person.email}
+                  {nameOf(person)}
                 </option>
               ))}
             </select>
@@ -136,7 +139,7 @@ export function TeamEditor({
             {members.map((member) => (
               <li key={member.userId} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm">
                 <div>
-                  <div>{member.name || member.email}</div>
+                  <div>{nameOf(member)}</div>
                   <div className="text-xs text-muted-foreground">{member.email}</div>
                 </div>
                 <div className="flex items-center gap-2">

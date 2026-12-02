@@ -7,6 +7,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   name: text("name"),
   avatarUrl: text("avatar_url"),
+  timezone: text("timezone"),
   oidcSubject: text("oidc_subject").unique(),
   role: memberRoleEnum("role").notNull().default("member"),
   status: text("status").$type<UserStatus>().notNull().default("active"),

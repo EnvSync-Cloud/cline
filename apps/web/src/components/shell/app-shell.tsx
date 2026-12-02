@@ -1,9 +1,11 @@
 "use client";
 
 import type { TeamTreeNode } from "@cline/db";
+import { useDisplayName, usePreferences } from "@/components/providers/preferences-provider";
 import {
   Avatar,
   AvatarFallback,
+  AvatarImage,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -21,7 +23,7 @@ import {
 import { registerShortcut } from "@cline/helpers/keyboard";
 import { Keyboard, LogOut } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Sidebar, readSidebarState, writeSidebarState, type SidebarState } from "./sidebar";
 import { WorkspaceMenu } from "./workspace-menu";
 
@@ -42,9 +44,19 @@ function initials(name: string | null, email: string): string {
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "") || "?").toUpperCase();
 }
 
+function sidebarFrom(ui: Record<string, unknown>): SidebarState {
+  const teamsOpen = ui.teamsOpen;
+  return {
+    workspace: ui.workspace !== false,
+    teams: ui.teams !== false,
+    teamsOpen: teamsOpen && typeof teamsOpen === "object" && !Array.isArray(teamsOpen) ? (teamsOpen as Record<string, boolean>) : {},
+  };
+}
+
 export function AppShell({
   email,
   name,
+  avatarUrl,
   userId,
   role,
   workspaceName,
@@ -54,6 +66,7 @@ export function AppShell({
 }: {
   email: string;
   name: string | null;
+  avatarUrl: string | null;
   userId: string;
   role: "admin" | "member";
   workspaceName: string;
@@ -64,13 +77,21 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const rail = pathname.startsWith("/docs");
-  const displayName = name || email;
-  const [sidebar, setSidebar] = useState<SidebarState>({ workspace: true, teams: true, teamsOpen: {} });
+  const nameOf = useDisplayName();
+  const { preferences, updatePreferences } = usePreferences();
+  const displayName = nameOf({ name, email });
+  const [sidebar, setSidebar] = useState<SidebarState>(() => sidebarFrom(preferences.uiState));
   const [cheatsheet, setCheatsheet] = useState(false);
+  const migratedSidebar = useRef(false);
 
   useEffect(() => {
-    setSidebar(readSidebarState());
-  }, []);
+    if (migratedSidebar.current || Object.keys(preferences.uiState).length > 0) return;
+    migratedSidebar.current = true;
+    const local = readSidebarState();
+    if (Object.keys(local).length === 0) return;
+    setSidebar(local);
+    updatePreferences({ uiState: local });
+  }, [preferences.uiState, updatePreferences]);
 
   useEffect(() => {
     return registerShortcut("shift+?", (event) => {
@@ -82,6 +103,7 @@ export function AppShell({
   function updateSidebar(next: SidebarState) {
     setSidebar(next);
     writeSidebarState(next);
+    updatePreferences({ uiState: next });
   }
 
   function openPalette() {
@@ -110,6 +132,7 @@ export function AppShell({
             <DropdownMenu>
               <DropdownMenuTrigger className={cn("flex items-center gap-2 rounded-md text-left hover:bg-sidebar-accent", rail ? "p-1" : "w-full px-1.5 py-1.5")}>
                 <Avatar>
+                  {avatarUrl ? <AvatarImage src={avatarUrl} alt="" /> : null}
                   <AvatarFallback>{initials(name, email)}</AvatarFallback>
                 </Avatar>
                 {rail ? null : <span className="min-w-0 flex-1 truncate text-[13px]">{displayName}</span>}

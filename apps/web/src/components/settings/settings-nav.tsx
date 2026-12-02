@@ -73,6 +73,7 @@ export function SettingsNav({ isAdmin }: { isAdmin: boolean }) {
         <div key={group.label} className="mb-4">
           <p className="px-4 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{group.label}</p>
           {group.items.map(([href, label]) => {
+            if (!isAdmin && href === "/settings/features/emojis") return null;
             const active = pathname === href || (href !== "/settings/integrations" && pathname.startsWith(`${href}/`));
             return (
               <Link

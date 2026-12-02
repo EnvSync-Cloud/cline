@@ -2,6 +2,14 @@ export function workspaceSettings(): string {
   return "workspace:settings";
 }
 
+export function userPreferences(userId: string): string {
+  return `user:preferences:${userId}`;
+}
+
+export function customEmojis(): string {
+  return "custom:emojis";
+}
+
 export function docTextKey(docId: string): string {
   return `doc:text:${docId}`;
 }

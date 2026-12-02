@@ -24,6 +24,30 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return Boolean(target.closest("affine-editor-container, [data-editor-root]"));
 }
 
+export type SendKeyEvent = {
+  key: string;
+  shiftKey: boolean;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  isComposing?: boolean;
+};
+
+/** True when this keydown should submit a comment for the saved send-key preference. */
+export function matchSendKey(event: SendKeyEvent, pref: "enter" | "shift_enter" | "cmd_enter"): boolean {
+  if (event.isComposing || event.key !== "Enter" || event.altKey) return false;
+  const mod = event.metaKey || event.ctrlKey;
+  if (pref === "enter") return !event.shiftKey && !mod;
+  if (pref === "shift_enter") return event.shiftKey && !mod;
+  return mod && !event.shiftKey;
+}
+
+export function sendKeyHint(pref: "enter" | "shift_enter" | "cmd_enter"): string {
+  if (pref === "enter") return "Enter to send";
+  if (pref === "shift_enter") return "Shift + Enter to send";
+  return "⌘/Ctrl + Enter to send";
+}
+
 export function matchChord(event: KeyboardEvent, chord: string): boolean {
   const parts = chord.toLowerCase().split("+").map((part) => part.trim()).filter(Boolean);
   const keyPart = parts.find((part) => !MODIFIERS.has(part));

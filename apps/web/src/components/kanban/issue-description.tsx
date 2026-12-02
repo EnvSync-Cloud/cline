@@ -1,6 +1,8 @@
 "use client";
 
+import { usePreferences } from "@/components/providers/preferences-provider";
 import { updateIssueAction } from "@/lib/actions";
+import { matchSendKey } from "@cline/helpers/keyboard";
 import type { BoardIssue } from "@cline/db";
 import { cn } from "@cline/ui";
 import { useEffect, useRef, useState } from "react";
@@ -11,6 +13,7 @@ export function IssueDescription({ issue, onChange }: { issue: BoardIssue; onCha
   const [value, setValue] = useState(description);
   const [mode, setMode] = useState<"write" | "preview">(description.trim() ? "preview" : "write");
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const { preferences } = usePreferences();
   const savedRef = useRef(description);
   const valueRef = useRef(value);
   valueRef.current = value;
@@ -76,7 +79,7 @@ export function IssueDescription({ issue, onChange }: { issue: BoardIssue; onCha
           }}
           onBlur={() => void save()}
           onKeyDown={(event) => {
-            if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+            if (matchSendKey(event, preferences.commentSendKey)) {
               event.preventDefault();
               void save().then(() => setMode("preview"));
             }

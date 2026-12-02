@@ -1,5 +1,5 @@
 import { hashToken } from "@cline/helpers";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import { getDb } from "../client.js";
 import { invites, sessions, users } from "../schema/index.js";
 
@@ -43,6 +43,16 @@ export async function ensureDevUser() {
 export async function findUserById(id: string) {
   const db = getDb();
   const rows = await db.select().from(users).where(eq(users.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function findActiveAdmin() {
+  const rows = await getDb()
+    .select()
+    .from(users)
+    .where(and(eq(users.role, "admin"), eq(users.status, "active")))
+    .orderBy(asc(users.createdAt))
+    .limit(1);
   return rows[0] ?? null;
 }
 

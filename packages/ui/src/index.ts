@@ -4,6 +4,8 @@ export { AvatarStack } from "./components/avatar-stack";
 export { Badge, badgeVariants } from "./components/badge";
 export { Checkbox } from "./components/checkbox";
 export { EmptyState } from "./components/empty-state";
+export { Emoji, EmojiProvider, EmojiText, twemojiUrl, type EmojiCustom } from "./components/emoji";
+export { EmojiPicker } from "./components/emoji-picker";
 export { FormRow } from "./components/form-row";
 export { Input } from "./components/input";
 export { Label } from "./components/label";

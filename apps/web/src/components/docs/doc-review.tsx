@@ -1,7 +1,8 @@
 "use client";
 
 import type { DocCommentRecord } from "@cline/db";
-import { Avatar, AvatarFallback, Button, Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@cline/ui";
+import { Avatar, AvatarFallback, Button, EmojiText, Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@cline/ui";
+import { useDisplayName } from "@/components/providers/preferences-provider";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createCommentAction, resolveCommentAction } from "@/lib/actions";
@@ -10,10 +11,6 @@ import { BLOCK_SELECTION_EVENT, type BlockSelectionDetail } from "./doc-events";
 function initials(name: string): string {
   const parts = name.split(/[\s@._-]+/).filter(Boolean);
   return (`${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}` || name.slice(0, 1) || "?").toUpperCase();
-}
-
-function authorLabel(comment: DocCommentRecord): string {
-  return comment.authorName || comment.authorEmail || "Unknown";
 }
 
 export function DocReview({
@@ -30,6 +27,7 @@ export function DocReview({
   onOpenChange: (open: boolean) => void;
 }) {
   const router = useRouter();
+  const nameOf = useDisplayName();
   const [blockId, setBlockId] = useState("");
   const [excerpt, setExcerpt] = useState("");
   const [excerpts, setExcerpts] = useState<Record<string, string>>({});
@@ -68,11 +66,11 @@ export function DocReview({
           <ul className="flex flex-col gap-2">
             {comments.length === 0 ? <li className="rounded-md border border-dashed border-border px-3 py-4 text-xs text-muted-foreground">No comments yet.</li> : null}
             {comments.map((comment) => {
-              const author = authorLabel(comment);
+              const author = nameOf({ name: comment.authorName, email: comment.authorEmail });
               return (
                 <li key={comment.id} className={`rounded-md border border-border bg-card/60 p-2.5 text-xs ${comment.resolvedAt ? "opacity-60" : ""}`}>
                   <blockquote className="border-l-2 border-primary/50 pl-2 text-[11px] leading-relaxed text-muted-foreground">{quoteFor(comment)}</blockquote>
-                  <p className="mt-2 whitespace-pre-wrap leading-relaxed">{comment.body}</p>
+                  <EmojiText text={comment.body} className="mt-2 block whitespace-pre-wrap leading-relaxed" />
                   <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
                     <span className="flex min-w-0 items-center gap-1.5">
                       <Avatar className="h-4 w-4">

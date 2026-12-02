@@ -1,5 +1,6 @@
 "use client";
 
+import { useDisplayName } from "@/components/providers/preferences-provider";
 import { setMemberRoleAction } from "@/lib/actions";
 import type { MemberRecord } from "@cline/db";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, toast } from "@cline/ui";
@@ -16,6 +17,7 @@ const ROWS: [string, string, string][] = [
 ];
 
 export function PermissionsPanel({ admins }: { admins: Pick<MemberRecord, "id" | "email" | "name" | "role" | "status">[] }) {
+  const nameOf = useDisplayName();
   return (
     <div className="mx-auto w-full max-w-3xl px-8 py-8">
       <h1 className="text-sm font-medium">Permissions</h1>
@@ -43,7 +45,7 @@ export function PermissionsPanel({ admins }: { admins: Pick<MemberRecord, "id" |
         {admins.map((admin) => (
           <li key={admin.id} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
             <div>
-              <div className="text-sm">{admin.name || admin.email}</div>
+              <div className="text-sm">{nameOf(admin)}</div>
               <div className="text-xs text-muted-foreground">
                 {admin.email} · {admin.status}
               </div>

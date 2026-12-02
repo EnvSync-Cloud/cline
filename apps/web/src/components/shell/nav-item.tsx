@@ -12,6 +12,7 @@ export function NavItem({
   count,
   nested,
   badge,
+  badgeStyle = "count",
   onClick,
 }: {
   href?: string;
@@ -21,6 +22,7 @@ export function NavItem({
   count?: number;
   nested?: boolean;
   badge?: number;
+  badgeStyle?: "count" | "dot" | "none";
   onClick?: () => void;
 }) {
   const className = cn(
@@ -32,7 +34,8 @@ export function NavItem({
     <>
       {icon ? <span className="text-muted-foreground">{icon}</span> : null}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {badge && badge > 0 ? <span className="rounded-full bg-primary px-1.5 text-[10px] font-medium text-primary-foreground">{badge}</span> : null}
+      {badge && badge > 0 && badgeStyle === "count" ? <span className="rounded-full bg-primary px-1.5 text-[10px] font-medium text-primary-foreground">{badge}</span> : null}
+      {badge && badge > 0 && badgeStyle === "dot" ? <span aria-label={`${badge} unread`} className="mr-1 h-1.5 w-1.5 rounded-full bg-primary" /> : null}
       {count !== undefined ? <span className="text-[11px] tabular-nums text-muted-foreground">{count}</span> : null}
     </>
   );

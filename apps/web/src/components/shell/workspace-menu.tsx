@@ -2,10 +2,11 @@
 
 import { updateWorkspaceNameAction } from "@/lib/actions";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, cn } from "@cline/ui";
-import { LogOut, PenLine, Search, Settings, UserPlus } from "lucide-react";
+import { LogOut, PenLine, Search, Settings, SlidersHorizontal, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useSidebarPrefs } from "./sidebar-prefs";
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -74,6 +75,7 @@ export function WorkspaceMenu({
   onSearch: () => void;
   onCompose: () => void;
 }) {
+  const { openCustomize } = useSidebarPrefs();
   const mark = logoUrl ? (
     <img src={logoUrl} alt="" className="h-5 w-5 rounded object-cover" />
   ) : (
@@ -100,6 +102,10 @@ export function WorkspaceMenu({
               </Link>
             </DropdownMenuItem>
           ) : null}
+          <DropdownMenuItem onSelect={openCustomize}>
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            Customize sidebar
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <a href="/api/auth/logout">

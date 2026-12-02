@@ -24,6 +24,8 @@ import { registerShortcut } from "@cline/helpers/keyboard";
 import { Keyboard, LogOut } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { CustomizeSidebarDialog } from "./customize-sidebar-dialog";
+import { SidebarPrefsProvider } from "./sidebar-prefs";
 import { Sidebar, readSidebarState, writeSidebarState, type SidebarState } from "./sidebar";
 import { WorkspaceMenu } from "./workspace-menu";
 
@@ -159,6 +161,7 @@ export function AppShell({
   }
 
   return (
+    <SidebarPrefsProvider>
     <TooltipProvider delayDuration={300}>
       <div className={cn("flex text-foreground", isSettings ? "min-h-screen bg-background" : "h-screen overflow-hidden bg-sidebar")}>
         {isSettings ? null : (
@@ -220,6 +223,8 @@ export function AppShell({
           </ul>
         </DialogContent>
       </Dialog>
+      <CustomizeSidebarDialog />
     </TooltipProvider>
+    </SidebarPrefsProvider>
   );
 }

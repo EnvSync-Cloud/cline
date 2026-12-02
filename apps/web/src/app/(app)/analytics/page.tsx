@@ -1,8 +1,8 @@
 import { AnalyticsPanel } from "@/components/analytics/analytics-panel";
-import { analyticsStatus } from "@cline/integrations";
 
 export const dynamic = "force-dynamic";
 
-export default function AnalyticsPage() {
+export default async function AnalyticsPage() {
+  const { analyticsStatus } = await import("@cline/integrations");
   return <AnalyticsPanel status={analyticsStatus()} />;
 }

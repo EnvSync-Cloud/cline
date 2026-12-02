@@ -1,7 +1,6 @@
 import { isAnalyticsResponse, requireAnalyticsReader } from "@/lib/analytics/http";
 import { getRedis } from "@cline/cache";
 import { takeRateLimit } from "@cline/helpers";
-import { HogQLError, recordAudit, runHogQLQuery } from "@cline/integrations";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +29,7 @@ export async function POST(request: Request) {
   }
 
   const query = parsed.data.query;
+  const { HogQLError, recordAudit, runHogQLQuery } = await import("@cline/integrations");
   try {
     const result = await runHogQLQuery(query, parsed.data.limit);
     await recordAudit({

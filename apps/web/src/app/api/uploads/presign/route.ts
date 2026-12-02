@@ -44,7 +44,10 @@ export async function POST(request: Request): Promise<NextResponse> {
       entityId: body.ownerId,
       metadata: { objectKey: upload.objectKey, contentType: body.contentType },
     });
-    return NextResponse.json(upload);
+    return NextResponse.json({
+      ...upload,
+      uploadUrl: `/api/uploads/${upload.id}`,
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not prepare the upload";
     const status = message.includes("not configured") ? 503 : 400;

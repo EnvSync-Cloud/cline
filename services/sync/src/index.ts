@@ -22,7 +22,12 @@ async function presenceExtension(): Promise<Extension | null> {
   try {
     await client.connect();
     await client.ping();
-    return new PresenceRedis({ redis: client, identifier: "cline-sync" });
+    client.disconnect();
+    // Pass a standard ioredis client without lazyConnect/enableOfflineQueue:false
+    // so @hocuspocus/extension-redis duplicates connect immediately instead of throwing on publish.
+    const redis = new IORedis(env.REDIS_URL, { maxRetriesPerRequest: null });
+    redis.on("error", (err) => console.error("[sync] redis error:", err.message));
+    return new PresenceRedis({ redis, identifier: "cline-sync" });
   } catch (error) {
     console.error("[sync] redis presence disabled:", error instanceof Error ? error.message : error);
     client.disconnect();

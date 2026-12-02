@@ -65,7 +65,14 @@ export async function startImportAction(formData: FormData) {
     text = await file.text();
     fileName = file.name;
   }
+  const siteUrl = String(formData.get("siteUrl") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim();
   const credential = String(formData.get("credential") ?? "").trim();
+  const hasFile = text.trim().length > 0;
+  const jiraParts = [siteUrl, email, credential].filter(Boolean).length;
+  if (!hasFile && source === "jira" && jiraParts > 0 && jiraParts < 3) {
+    redirect("/settings/administration/import-export?error=Jira%20live%20import%20needs%20a%20site%20URL%2C%20email%2C%20and%20API%20token");
+  }
   let id = "";
   let error = "";
   try {
@@ -75,7 +82,9 @@ export async function startImportAction(formData: FormData) {
       fileText: text,
       fileName,
       actorId: admin.id,
-      credentialsProvided: credential.length > 0,
+      credentialsProvided: hasFile && Boolean(siteUrl || email || credential),
+      jira: !hasFile && source === "jira" && jiraParts === 3 ? { siteUrl, email, apiToken: credential } : undefined,
+      linear: !hasFile && source === "linear" && credential ? { apiKey: credential } : undefined,
     });
     id = job.id;
     await audit(job.status === "failed" ? "import.failed" : mode === "dry_run" ? "import.previewed" : "import.completed", "import_job", job.id, {

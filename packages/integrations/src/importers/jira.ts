@@ -148,6 +148,14 @@ export function parseJiraExport(text: string): NormalizedImport {
     const doc = emptyImport();
     const root = asRecord(parsed);
     const issues = Array.isArray(parsed) ? parsed : asArray(root?.issues ?? root?.data);
+    asArray(root?.projects).forEach((project) => {
+      const row = asRecord(project);
+      if (!row) return;
+      const id = textOf(row.id) || textOf(row.key);
+      const key = textOf(row.key) || id;
+      addTeam(doc, id, textOf(row.name) || key, key);
+      addProject(doc, id, textOf(row.name) || key, id);
+    });
     if (issues.length === 0 && root) doc.warnings.push({ code: "empty", message: "Jira export did not contain any issues." });
     issues.forEach((issue, index) => consumeIssue(doc, issue, index));
     if (doc.issues.length === 0 && countNormalized(doc).issues === 0 && !trimmed.startsWith("{") && !trimmed.startsWith("[")) return fromCsv(text);

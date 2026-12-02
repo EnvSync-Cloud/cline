@@ -1,8 +1,11 @@
 import type { ImportMode, ImportSource } from "@cline/config";
 import { createImportJob, failImportJob, finishImportJob, getImportJob, type ImportJobRecord } from "@cline/db";
 import { countNormalized, safeImportError, type ImportStats } from "@cline/helpers";
+import type { NormalizedImport } from "@cline/helpers";
 import { applyImport, matchImportUsers } from "./apply.js";
+import { fetchJiraCloud } from "./jira-live.js";
 import { parseJiraExport } from "./jira.js";
+import { fetchLinearWorkspace } from "./linear-live.js";
 import { parseLinearExport } from "./linear.js";
 import type { Importer, ImportRequest, ImportRunInput } from "./types.js";
 
@@ -18,8 +21,35 @@ function parseFile(source: ImportSource, text: string) {
   return source === "jira" ? parseJiraExport(text) : parseLinearExport(text);
 }
 
+function liveReady(input: ImportRunInput): boolean {
+  if (input.source === "jira") return Boolean(input.jira?.siteUrl?.trim() && input.jira.email?.trim() && input.jira.apiToken?.trim());
+  return Boolean(input.linear?.apiKey?.trim());
+}
+
+async function loadDocument(input: ImportRunInput): Promise<NormalizedImport> {
+  const fileText = input.fileText ?? "";
+  if (fileText.trim()) {
+    const doc = parseFile(input.source, fileText);
+    if (liveReady(input) || input.credentialsProvided) {
+      doc.warnings.push({ code: "credentials", message: "A file was provided, so live credentials were not used." });
+    }
+    return doc;
+  }
+  if (input.source === "jira" && input.jira && liveReady(input)) {
+    return parseJiraExport(JSON.stringify(await fetchJiraCloud(input.jira)));
+  }
+  if (input.source === "linear" && input.linear?.apiKey.trim()) {
+    return parseLinearExport(JSON.stringify(await fetchLinearWorkspace(input.linear)));
+  }
+  const doc = parseFile(input.source, fileText);
+  if (input.credentialsProvided) doc.warnings.push({ code: "credentials", message: "Live credentials were incomplete, so nothing was fetched." });
+  return doc;
+}
+
 export async function runImport(input: ImportRunInput): Promise<ImportJobRecord> {
-  const bytes = Buffer.byteLength(input.fileText ?? "");
+  const fileText = input.fileText ?? "";
+  const bytes = Buffer.byteLength(fileText);
+  const live = liveReady(input);
   const id = await createImportJob({
     source: input.source,
     mode: input.mode,
@@ -27,15 +57,13 @@ export async function runImport(input: ImportRunInput): Promise<ImportJobRecord>
     options: {
       fileName: input.fileName ?? "",
       bytes,
-      credentialsIgnored: Boolean(input.credentialsProvided),
+      live: live && !fileText.trim(),
+      filePreferred: (live || Boolean(input.credentialsProvided)) && Boolean(fileText.trim()),
     },
   });
   try {
     if (bytes > MAX_BYTES) throw new Error("Import file is larger than 2MB.");
-    const doc = parseFile(input.source, input.fileText ?? "");
-    if (input.credentialsProvided) {
-      doc.warnings.push({ code: "credentials", message: "Credentials were ignored. This import only reads the uploaded file." });
-    }
+    const doc = await loadDocument(input);
     if (doc.issues.length > MAX_ISSUES) throw new Error(`Import is capped at ${MAX_ISSUES} issues.`);
     const matched = await matchImportUsers(doc);
     const stats: ImportStats = {

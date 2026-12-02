@@ -20,14 +20,14 @@ Marks compare this workspace with the Linear product areas called out in `PLAN.m
 | Agents | ✅ | Delegation, agent comments, OAuth agent apps. |
 | Search | ✅ | Workspace search. |
 | Roadmap | 🟡 | Public roadmap feature flag and settings page. |
-| Releases | 🟡 | Release records and pages. No environment release tree (Item 63). |
+| Releases | ✅ | Release records, linked issues, and a dev → staging → prod map derived from deploy runs. |
 | GitHub | ✅ | App connection, PR/branch links, repo sync cron. |
 | API | 🟡 | REST `/api/v1`, OAuth apps, personal keys. No GraphQL API. |
-| MCP | ✅ | STDIO and HTTP MCP, including Phase 8 usage, export, and import tools. |
-| Import / export | 🟡 | Full JSON export. Jira and Linear import parse uploaded JSON/CSV only. No live Jira REST or Linear GraphQL calls. |
-| Usage | ✅ | Daily series, per-user breakdown, limits, storage snapshot cron, logged-time rollups. |
+| MCP | ✅ | STDIO and HTTP MCP, including usage, export, import, OpenTelemetry query, and release-tree tools. |
+| Import / export | ✅ | Full JSON export. Jira Cloud REST v3 and Linear GraphQL live fetch, plus JSON/CSV upload. Credentials are used for that run only. |
+| Usage | ✅ | Daily series, per-user breakdown, per-project logged time, limits, storage snapshot cron. |
 | Auth | ✅ | OIDC, invites, passkeys, dev login. Single organization, no tenant id. |
-| Analytics | ❌ | PostHog, OpenTelemetry query, and the release tree are deferred (Item 63). |
+| Analytics | 🟡 | PostHog: see /settings/integrations/posthog. OpenTelemetry query and the release tree are available. |
 | Customer asks | ❌ | No Linear Asks / customer request intake. |
 
-Settings routes that now have real pages are no longer Phase 8 stubs. Unknown settings routes still use the generic empty state.
+Settings routes that now have real pages are no longer phase stubs. An unknown settings URL shows an empty state.

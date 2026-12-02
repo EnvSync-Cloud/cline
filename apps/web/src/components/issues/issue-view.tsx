@@ -7,6 +7,7 @@ import type { EstimateScale } from "@cline/config/constants";
 import { useParams, useRouter } from "next/navigation";
 import { Paperclip, Timer } from "lucide-react";
 import { useEffect, useState } from "react";
+import { TOGGLE_DETAILS_EVENT } from "@/lib/shortcuts/events";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { IssueActivity } from "./issue-activity";
 import { IssueCommentComposer } from "./issue-comment-composer";
@@ -50,6 +51,7 @@ export function IssueView({
   const [feed, setFeed] = useState<IssueFeedItem[]>(detail.feed);
   const [composer, setComposer] = useState<"subissues" | "resources" | "time" | null>(null);
   const [mcpOpen, setMcpOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(true);
 
   function apply(next: IssueDetail) {
     setIssue(next.issue);
@@ -83,6 +85,14 @@ export function IssueView({
     return () => window.removeEventListener("cline:run-mcp", open);
   }, [embedded, issue.id]);
 
+  // `]` toggles the right-hand details panel (see lib/shortcuts).
+  useEffect(() => {
+    if (embedded) return;
+    const toggle = () => setDetailsOpen((value) => !value);
+    window.addEventListener(TOGGLE_DETAILS_EVENT, toggle);
+    return () => window.removeEventListener(TOGGLE_DETAILS_EVENT, toggle);
+  }, [embedded]);
+
   useEffect(() => {
     const timer = window.setInterval(() => {
       void loadIssueFeedAction(issue.id).then(setFeed).catch(() => undefined);
@@ -93,7 +103,8 @@ export function IssueView({
   useEffect(() => {
     if (embedded) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
+      // Radix calls preventDefault when an Escape press dismissed a popover or dialog, so do not also leave the page.
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
       if (document.querySelector("[role='dialog'], [data-radix-popper-content-wrapper]")) return;
@@ -121,7 +132,7 @@ export function IssueView({
   }
 
   return (
-    <div className={embedded ? "" : "flex min-h-screen flex-col lg:h-screen lg:overflow-hidden"}>
+    <div data-issue-key={embedded ? undefined : displayIssueKey(issue)} className={embedded ? "" : "flex min-h-screen flex-col lg:h-screen lg:overflow-hidden"}>
       <IssueHeader issue={issue} embedded={embedded} onChange={onIssue} />
       {embedded ? null : <ToolRunner issueId={issue.id} open={mcpOpen} onOpenChange={setMcpOpen} />}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -147,6 +158,7 @@ export function IssueView({
             <IssueCommentComposer issueId={issue.id} onPosted={refresh} onAttach={() => openComposer("resources")} />
           </div>
         </div>
+        {detailsOpen || embedded ? (
         <IssueProperties
           issue={issue}
           scale={scale}
@@ -165,6 +177,7 @@ export function IssueView({
           onIssue={onIssue}
           onRefresh={refresh}
         />
+        ) : null}
       </div>
     </div>
   );

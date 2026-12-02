@@ -6,11 +6,6 @@ import {
   Avatar,
   AvatarFallback,
   AvatarImage,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -20,25 +15,17 @@ import {
   TooltipProvider,
   cn,
 } from "@cline/ui";
-import { registerShortcut } from "@cline/helpers/keyboard";
+import { ShortcutsProvider } from "@/components/shortcuts/shortcuts-provider";
+import { TOGGLE_SIDEBAR_EVENT, openCommandMenu, openShortcutsSheet, requestCompose } from "@/lib/shortcuts/events";
 import { Keyboard, LogOut } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CustomizeSidebarDialog } from "./customize-sidebar-dialog";
 import { SidebarPrefsProvider } from "./sidebar-prefs";
 import { Sidebar, readSidebarState, writeSidebarState, type SidebarState } from "./sidebar";
 import { WorkspaceMenu } from "./workspace-menu";
 
-const SHORTCUTS = [
-  ["C", "New issue"],
-  ["J / K", "Move in column"],
-  ["Enter", "Open selected issue"],
-  ["Esc", "Close dialogs"],
-  ["S", "Cycle status"],
-  ["1 – 4", "Set status"],
-  ["⌘ K", "Command palette"],
-  ["?", "This cheatsheet"],
-];
+const SIDEBAR_HIDDEN_KEY = "cline:sidebar-hidden";
 
 function initials(name: string | null, email: string): string {
   const source = (name || email).trim();
@@ -79,14 +66,13 @@ export function AppShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const rail = pathname.startsWith("/docs/");
   const isSettings = pathname.startsWith("/settings");
   const nameOf = useDisplayName();
   const { preferences, updatePreferences } = usePreferences();
   const displayName = nameOf({ name, email });
   const [sidebar, setSidebar] = useState<SidebarState>(() => sidebarFrom(preferences.uiState));
-  const [cheatsheet, setCheatsheet] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
   const [unread, setUnread] = useState(inboxUnread);
   const migratedSidebar = useRef(false);
 
@@ -132,10 +118,24 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
-    return registerShortcut("shift+?", (event) => {
-      event.preventDefault();
-      setCheatsheet(true);
-    });
+    try {
+      setSidebarHidden(window.localStorage.getItem(SIDEBAR_HIDDEN_KEY) === "1");
+    } catch {
+      // Storage can be unavailable; the sidebar simply stays visible.
+    }
+    function toggle() {
+      setSidebarHidden((value) => {
+        const next = !value;
+        try {
+          window.localStorage.setItem(SIDEBAR_HIDDEN_KEY, next ? "1" : "0");
+        } catch {
+          // Ignore storage failures.
+        }
+        return next;
+      });
+    }
+    window.addEventListener(TOGGLE_SIDEBAR_EVENT, toggle);
+    return () => window.removeEventListener(TOGGLE_SIDEBAR_EVENT, toggle);
   }, []);
 
   function updateSidebar(next: SidebarState) {
@@ -144,29 +144,13 @@ export function AppShell({
     updatePreferences({ uiState: next });
   }
 
-  function openPalette() {
-    if (pathname === "/") {
-      window.dispatchEvent(new Event("cline:open-palette"));
-      return;
-    }
-    router.push("/?palette=1");
-  }
-
-  function compose() {
-    if (pathname === "/") {
-      window.dispatchEvent(new Event("cline:compose"));
-      return;
-    }
-    router.push(`/?compose=${Date.now()}`);
-  }
-
   return (
     <SidebarPrefsProvider>
     <TooltipProvider delayDuration={300}>
       <div className={cn("flex text-foreground", isSettings ? "min-h-screen bg-background" : "h-screen overflow-hidden bg-sidebar")}>
-        {isSettings ? null : (
+        {isSettings || sidebarHidden ? null : (
         <aside className={cn("flex shrink-0 flex-col bg-sidebar", rail ? "w-12" : "w-60")}>
-          <WorkspaceMenu name={workspaceName} logoUrl={logoUrl} isAdmin={role === "admin"} rail={rail} onSearch={openPalette} onCompose={compose} />
+          <WorkspaceMenu name={workspaceName} logoUrl={logoUrl} isAdmin={role === "admin"} rail={rail} onSearch={openCommandMenu} onCompose={requestCompose} />
           <Sidebar rail={rail} userId={userId} teams={teams} isAdmin={role === "admin"} state={sidebar} onChange={updateSidebar} inboxUnread={unread} />
           <div className={cn("p-2", rail && "flex justify-center")}>
             <DropdownMenu>
@@ -183,7 +167,7 @@ export function AppShell({
                   <span className="block truncate text-[11px] font-normal">{email}</span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => setCheatsheet(true)}>
+                <DropdownMenuItem onSelect={openShortcutsSheet}>
                   <Keyboard className="h-3.5 w-3.5" />
                   Keyboard shortcuts
                 </DropdownMenuItem>
@@ -202,27 +186,12 @@ export function AppShell({
         {isSettings ? (
           <div className="flex min-w-0 flex-1 flex-col">{children}</div>
         ) : (
-          <main className="my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-y-auto rounded-lg border border-border/60 bg-background shadow-[0_1px_2px_rgba(0,0,0,0.3)] [&_.min-h-screen]:min-h-full">
+          <main className={cn("my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-y-auto rounded-lg border border-border/60 bg-background shadow-[0_1px_2px_rgba(0,0,0,0.3)] [&_.min-h-screen]:min-h-full", sidebarHidden && "ml-2")}>
             {children}
           </main>
         )}
       </div>
-      <Dialog open={cheatsheet} onOpenChange={setCheatsheet}>
-        <DialogContent data-cheatsheet>
-          <DialogHeader>
-            <DialogTitle>Keyboard shortcuts</DialogTitle>
-            <DialogDescription>These work on the board when you are not typing.</DialogDescription>
-          </DialogHeader>
-          <ul className="flex flex-col gap-1.5">
-            {SHORTCUTS.map(([keys, label]) => (
-              <li key={keys} className="flex items-center justify-between gap-4 text-[13px]">
-                <span>{label}</span>
-                <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{keys}</kbd>
-              </li>
-            ))}
-          </ul>
-        </DialogContent>
-      </Dialog>
+      <ShortcutsProvider actorName={displayName} />
       <CustomizeSidebarDialog />
     </TooltipProvider>
     </SidebarPrefsProvider>

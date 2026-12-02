@@ -1,6 +1,8 @@
 "use client";
 
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, Popover, PopoverContent, PopoverTrigger, cn } from "@cline/ui";
+import { useShortcutAction } from "@/lib/shortcuts/events";
+import type { PickerTarget } from "@/lib/shortcuts/definitions";
 import { Check } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -25,6 +27,7 @@ export function RailPicker({
   trigger,
   placeholder,
   shortcut,
+  action,
   options,
   selected,
   multi,
@@ -35,6 +38,8 @@ export function RailPicker({
   trigger: ReactNode;
   placeholder: string;
   shortcut?: string;
+  /** Keyboard shortcut target: the picker opens when the shortcut manager dispatches this action. */
+  action?: PickerTarget;
   options: RailOption[];
   selected: string[];
   multi?: boolean;
@@ -43,6 +48,7 @@ export function RailPicker({
   empty?: string;
 }) {
   const [open, setOpen] = useState(false);
+  useShortcutAction(action, () => setOpen(true));
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>

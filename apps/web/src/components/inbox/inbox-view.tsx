@@ -36,6 +36,7 @@ export function InboxView({
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
       const index = items.findIndex((item) => item.id === selectedId);
       if (event.key === "j" || event.key === "k") {

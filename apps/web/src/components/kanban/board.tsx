@@ -3,6 +3,7 @@
 import { WORKFLOW_STATES, categoryToLegacyState, displayIssueKey, type WorkflowState } from "@cline/config/constants";
 import { generateKeyBetween } from "@cline/helpers/fractional-index";
 import { BOARD_SHORTCUTS, registerShortcut } from "@cline/helpers/keyboard";
+import { COMPOSE_EVENT, openCommandMenu } from "@/lib/shortcuts/events";
 import {
   Avatar,
   AvatarFallback,
@@ -14,7 +15,6 @@ import {
   CommandInput,
   CommandItem as CommandRow,
   CommandList,
-  CommandPalette,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -30,15 +30,14 @@ import {
   PopoverContent,
   PopoverTrigger,
   cn,
-  type PaletteCommand,
 } from "@cline/ui";
-import type { BoardData, BoardIssue, SearchHit } from "@cline/db";
+import type { BoardData, BoardIssue } from "@cline/db";
 import { ArrowRight, ChevronDown, Circle, CircleCheck, CircleDashed, CircleDot, FileText, Minus, Plug, Plus, Search, SignalHigh, SignalLow, SignalMedium, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { NewIssueDialog } from "@/components/issues/new-issue-dialog";
 import { useDisplayName } from "@/components/providers/preferences-provider";
-import { createBoardAction, createIssueAction, createViewAction, getIssueAction, moveIssueAction, publishBoardAction, searchWorkspaceAction } from "@/lib/actions";
+import { createBoardAction, createIssueAction, createViewAction, getIssueAction, moveIssueAction, publishBoardAction } from "@/lib/actions";
 
 const STATE_ICON: Record<WorkflowState, { icon: LucideIcon; className: string }> = {
   Backlog: { icon: CircleDashed, className: "text-zinc-400" },
@@ -108,16 +107,12 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   const [labels, setLabels] = useState(initial.labels);
   const [selectedId, setSelectedId] = useState<string | null>(initial.issues[0]?.id ?? null);
   const [composer, setComposer] = useState(false);
-  const [paletteOpen, setPaletteOpen] = useState(false);
   const [cycleFilter, setCycleFilter] = useState("all");
   const [labelFilter, setLabelFilter] = useState("all");
   const [error, setError] = useState<string | null>(null);
   const [published, setPublished] = useState<string | null>(null);
   const [boardDialog, setBoardDialog] = useState(false);
   const [viewDialog, setViewDialog] = useState(false);
-  const [paletteQuery, setPaletteQuery] = useState("");
-  const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
-  const [searching, setSearching] = useState(false);
   const search = useSearchParams();
   const issueParam = search.get("issue");
   const paletteParam = search.get("palette");
@@ -244,7 +239,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   }
 
   useEffect(() => {
-    if (paletteParam) setPaletteOpen(true);
+    if (paletteParam) openCommandMenu();
   }, [paletteParam]);
 
   useEffect(() => {
@@ -269,43 +264,14 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
     };
   }, [issueParam, router]);
 
+  // Claim the workspace "new issue" request so the composer opens with this board's team, board and project.
   useEffect(() => {
-    if (!paletteOpen) return;
-    const query = paletteQuery.trim();
-    if (!query) {
-      setSearchHits([]);
-      setSearching(false);
-      return;
-    }
-    let stale = false;
-    setSearching(true);
-    const handle = window.setTimeout(() => {
-      void searchWorkspaceAction(query)
-        .then((hits) => {
-          if (!stale) setSearchHits(hits);
-        })
-        .catch(() => {
-          if (!stale) setSearchHits([]);
-        })
-        .finally(() => {
-          if (!stale) setSearching(false);
-        });
-    }, 160);
-    return () => {
-      stale = true;
-      window.clearTimeout(handle);
+    const onCompose = (event: Event) => {
+      event.preventDefault();
+      setComposer(true);
     };
-  }, [paletteOpen, paletteQuery]);
-
-  useEffect(() => {
-    const onPalette = () => setPaletteOpen(true);
-    const onCompose = () => setComposer(true);
-    window.addEventListener("cline:open-palette", onPalette);
-    window.addEventListener("cline:compose", onCompose);
-    return () => {
-      window.removeEventListener("cline:open-palette", onPalette);
-      window.removeEventListener("cline:compose", onCompose);
-    };
+    window.addEventListener(COMPOSE_EVENT, onCompose);
+    return () => window.removeEventListener(COMPOSE_EVENT, onCompose);
   }, []);
 
   useEffect(() => {
@@ -345,15 +311,6 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
       document.querySelector(`[data-issue-id="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: "nearest" });
     }
     const cleanups = [
-      registerShortcut(BOARD_SHORTCUTS.palette, (event) => {
-        event.preventDefault();
-        setPaletteOpen((value) => !value);
-      }),
-      registerShortcut(BOARD_SHORTCUTS.create, (event) => {
-        if (blocked()) return;
-        event.preventDefault();
-        setComposer(true);
-      }),
       registerShortcut(BOARD_SHORTCUTS.down, (event) => {
         if (blocked()) return;
         event.preventDefault();
@@ -394,64 +351,6 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
     };
   });
 
-  const actionCommands: PaletteCommand[] = [
-    { id: "new", label: "New issue", shortcut: "C", group: "Issues", icon: <Plus className="h-3.5 w-3.5" />, onSelect: () => setComposer(true) },
-    {
-      id: "mcp",
-      label: "Run MCP tool…",
-      group: "Issues",
-      icon: <Plug className="h-3.5 w-3.5" />,
-      onSelect: () => {
-        if (selected) router.push(`/issues/${displayKey(selected)}?mcp=1`);
-        else router.push("/settings/account/connections");
-      },
-    },
-    { id: "docs", label: "Go to documents", group: "Navigate", icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => router.push("/docs") },
-    { id: "search-page", label: "Open search", group: "Navigate", icon: <Search className="h-3.5 w-3.5" />, onSelect: () => router.push("/search") },
-    ...columnDefs.slice(0, 9).map((column, index) => {
-      const status = STATE_ICON[column.legacy];
-      const StatusIcon = status.icon;
-      return {
-        id: `state-${column.id}`,
-        label: selected ? `Set ${displayKey(selected)} to ${column.name}` : `Create in ${column.name}`,
-        shortcut: String(index + 1),
-        group: "Status",
-        icon: <StatusIcon className={cn("h-3.5 w-3.5", status.className)} />,
-        onSelect: () => {
-          if (selected) void setState(selected.id, column.id);
-          else void createIn(column.id);
-        },
-      };
-    }),
-  ];
-  const searchCommands: PaletteCommand[] = searchHits.map((hit) => ({
-    id: `${hit.kind}-${hit.id}`,
-    label: hit.title,
-    hint: hit.kind === "issue" ? (hit.key ?? "Issue") : "Doc",
-    group: hit.kind === "issue" ? "Issues" : "Documents",
-    icon: hit.kind === "issue" ? <Circle className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />,
-    onSelect: () => {
-      if (hit.kind === "doc") {
-        router.push(`/docs/${hit.id}`);
-        return;
-      }
-      if (hit.key) {
-        router.push(`/issues/${hit.key}`);
-        return;
-      }
-      const existing = issuesRef.current.find((issue) => issue.id === hit.id);
-      if (existing) {
-        openIssue(existing);
-        return;
-      }
-      void getIssueAction(hit.id).then((issue) => {
-        if (!issue) return;
-        openIssue(issue);
-      });
-    },
-  }));
-  const commands = paletteQuery.trim() ? searchCommands : actionCommands;
-
   return (
     <section className="flex min-h-screen flex-col">
       <header className="flex h-12 items-center justify-between gap-3 border-b border-border px-4">
@@ -479,7 +378,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
           />
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setPaletteOpen(true)}>
+          <Button variant="ghost" size="sm" onClick={openCommandMenu}>
             Search
             <span className="text-muted-foreground">⌘K</span>
           </Button>
@@ -588,18 +487,6 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
           </KanbanOverlay>
         </Kanban>
       </div>
-      <CommandPalette
-        open={paletteOpen}
-        onOpenChange={(next) => {
-          setPaletteOpen(next);
-          if (!next) setPaletteQuery("");
-        }}
-        commands={commands}
-        onQueryChange={setPaletteQuery}
-        shouldFilter={!paletteQuery.trim()}
-        loading={searching}
-        placeholder="Search issues, docs, and commands"
-      />
       <TextDialog
         open={boardDialog}
         onOpenChange={setBoardDialog}

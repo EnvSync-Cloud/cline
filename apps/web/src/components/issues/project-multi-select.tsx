@@ -50,7 +50,8 @@ export function ProjectMultiSelect({
         </button>
       }
       placeholder="Set project..."
-      shortcut="P"
+      shortcut="⇧P"
+      action="project"
       empty={projects.length === 0 ? "No projects yet" : "No results"}
       multi
       selected={links.map((link) => link.projectId)}

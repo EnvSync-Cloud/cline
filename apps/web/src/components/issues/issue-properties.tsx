@@ -1,5 +1,6 @@
 "use client";
 
+import type { PickerTarget } from "@/lib/shortcuts/definitions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { listAssignableAgentsAction, loadIssueDeliveryAction, runDeployAction, setIssueDelegateAction, setIssueLabelsAction, setIssueMilestoneAction, setIssueProjectsAction, setIssueReleaseAction, setIssueSprintAction, setRoadmapVisibilityAction, transitionIssueAction, updateIssueAction } from "@/lib/actions";
 import { WORKFLOW_STATES, type WorkflowState } from "@cline/config/constants";
@@ -36,6 +37,7 @@ function Menu({
   muted,
   placeholder,
   shortcut,
+  action,
   options,
   selected,
   onSelect,
@@ -46,6 +48,7 @@ function Menu({
   muted?: boolean;
   placeholder: string;
   shortcut?: string;
+  action?: PickerTarget;
   options: RailOption[];
   selected: string[];
   onSelect: (id: string) => void;
@@ -60,6 +63,7 @@ function Menu({
       }
       placeholder={placeholder}
       shortcut={shortcut}
+      action={action}
       options={options}
       selected={selected}
       onSelect={onSelect}
@@ -261,6 +265,7 @@ export function IssueProperties({
             value={statusName}
             placeholder="Change status..."
             shortcut="S"
+            action="status"
             options={stateList.map((state) => ({ id: state.id, label: state.name, icon: <StatusIcon name={state.name} /> }))}
             selected={stateList.filter((state) => state.name === statusName || state.id === issue.workflowStateId).map((state) => state.id)}
             onSelect={pickState}
@@ -294,6 +299,7 @@ export function IssueProperties({
             muted={issue.priority === "none"}
             placeholder="Set priority..."
             shortcut="P"
+            action="priority"
             options={PRIORITIES.map((priority) => ({ id: priority, label: priority === "none" ? "No priority" : priority.charAt(0).toUpperCase() + priority.slice(1), icon: <PriorityIcon priority={priority} /> }))}
             selected={[issue.priority]}
             onSelect={(id) => void save({ id: issue.id, priority: id as (typeof PRIORITIES)[number] })}
@@ -307,6 +313,7 @@ export function IssueProperties({
             }
             placeholder="Assign to..."
             shortcut="A"
+            action="assignee"
             options={[none("No assignee"), ...members.map((member) => ({ id: member.id, label: member.name || member.email, icon: <UserDot name={member.name || member.email} />, keywords: [member.email] }))]}
             selected={[issue.assigneeId ?? NONE]}
             onSelect={(id) => void save({ id: issue.id, assigneeId: id === NONE ? null : id })}
@@ -371,6 +378,7 @@ export function IssueProperties({
             }
             placeholder="Add labels..."
             shortcut="L"
+            action="labels"
             multi
             options={labels.map((label) => ({ id: label.id, label: label.name, icon: <span className="h-2 w-2 rounded-full" style={{ background: label.color }} /> }))}
             selected={issue.labels.map((label) => label.id)}

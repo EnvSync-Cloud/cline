@@ -3,6 +3,7 @@
 import { Popover, PopoverContent, PopoverTrigger, cn } from "@cline/ui";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useShortcutAction } from "@/lib/shortcuts/events";
 import { RAIL_POPOVER, RAIL_ROW } from "./rail-picker";
 
 function iso(date: Date): string {
@@ -18,6 +19,7 @@ function parse(value: string | null): Date | null {
 export function RailDatePicker({ value, onChange, weekStartsOn = 1 }: { value: string | null; onChange: (value: string | null) => void; weekStartsOn?: 0 | 1 | 6 }) {
   const selected = parse(value);
   const [open, setOpen] = useState(false);
+  useShortcutAction("due-date", () => setOpen(true));
   const [cursor, setCursor] = useState(() => selected ?? new Date());
   const today = iso(new Date());
   const days = useMemo(() => {

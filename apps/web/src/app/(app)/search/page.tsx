@@ -14,6 +14,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       <form className="mt-4" action="/search">
         <input
           name="q"
+          autoFocus
           defaultValue={q}
           placeholder="Search docs and issues"
           className="h-9 w-full rounded-md border border-border bg-card px-3 text-sm"

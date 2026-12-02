@@ -23,7 +23,8 @@ export function EstimatePicker({ scale, value, onChange }: { scale: EstimateScal
         </button>
       }
       placeholder="Set estimate..."
-      shortcut="E"
+      shortcut="⇧E"
+      action="estimate"
       options={options}
       selected={[value == null ? "none" : String(value)]}
       onSelect={(id) => onChange(id === "none" ? null : Number(id))}

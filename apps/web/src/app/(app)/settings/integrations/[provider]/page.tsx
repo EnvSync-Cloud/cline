@@ -30,6 +30,7 @@ export default async function IntegrationProviderPage({ params }: { params: Prom
                 events: definition.webhook.events,
                 instructions: definition.webhook.instructions,
                 url: webhookUrl(definition.slug),
+                userProvidedSecret: Boolean(definition.webhook.userProvidedSecret),
               }
             : null
         }

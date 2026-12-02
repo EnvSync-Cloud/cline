@@ -237,6 +237,9 @@ importers:
       amqplib:
         specifier: 0.10.5
         version: 0.10.5
+      drizzle-orm:
+        specifier: ^0.38.3
+        version: 0.38.4(@types/react@19.3.3)(postgres@3.4.7)(react@19.3.1)
       nodemailer:
         specifier: 6.10.0
         version: 6.10.0

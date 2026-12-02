@@ -43,7 +43,9 @@ export async function connectProvider(providerId: IntegrationProvider, fields: R
   }
   if (provider.dedicatedPage && provider.fields.length === 0) throw new Error(`Configure ${provider.label} on its settings page.`);
   const { secrets, meta } = splitFields(provider, fields);
-  const webhookSecret = provider.webhook ? newWebhookSecret() : null;
+  const pasted = provider.webhook?.userProvidedSecret ? (fields.webhookSigningSecret ?? secrets.webhookSigningSecret ?? "").trim() : "";
+  if (provider.webhook?.userProvidedSecret && !pasted) throw new Error("Paste the vendor webhook signing secret.");
+  const webhookSecret = provider.webhook ? (pasted || newWebhookSecret()) : null;
   await upsertProviderConnection({
     provider: provider.id,
     scope: "workspace",
@@ -101,7 +103,7 @@ export async function providerCatalog() {
     docsUrl: provider.docsUrl,
     fields: provider.fields.map((field) => ({ ...field })),
     capabilities: provider.capabilities,
-    webhook: provider.webhook ? { header: provider.webhook.header, signature: provider.webhook.signature, events: provider.webhook.events, instructions: provider.webhook.instructions, url: webhookUrl(provider.slug) } : null,
+    webhook: provider.webhook ? { header: provider.webhook.header, signature: provider.webhook.signature, events: provider.webhook.events, instructions: provider.webhook.instructions, url: webhookUrl(provider.slug), userProvidedSecret: Boolean(provider.webhook.userProvidedSecret) } : null,
     dedicatedPage: provider.dedicatedPage ?? null,
     status: byId.get(provider.id) ?? null,
   }));

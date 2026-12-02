@@ -34,7 +34,7 @@ import {
   updateWorkspaceSettings,
 } from "@cline/db";
 import { decryptSecret, encryptSecret } from "@cline/helpers";
-import { createRepoWebhook, listRemoteRepos, pushReleaseTag, recordAudit, runRepositorySync, sendProjectEvent, workspaceGithubToken } from "@cline/integrations";
+import { createRepoWebhook, listRemoteRepos, pushReleaseTag, recordAudit, runRepositorySync, sendProjectEvent, syncIssuesToSheet, workspaceGithubToken } from "@cline/integrations";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { requireAdmin, requireUser } from "./actor.js";
@@ -236,4 +236,10 @@ export function registerPhase5Tools(server: McpServer) {
     }),
   );
   server.tool("set_github_login", "Set the signed-in user's GitHub login used by Reviews.", { login: z.string() }, async ({ login }) => write("user.github_login", "user", requireUser().id, () => setGithubLogin(requireUser().id, login), { login: login.trim() }));
+  server.tool("sync_google_sheet", "Write issues and projects into the connected Google Sheet. Admin only.", { spreadsheetId: z.string().optional() }, async ({ spreadsheetId }) =>
+    write("google_sheets.sync", "integration", "google_sheets", async () => {
+      requireAdmin();
+      return syncIssuesToSheet(spreadsheetId);
+    }),
+  );
 }

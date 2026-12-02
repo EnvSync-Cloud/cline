@@ -49,7 +49,7 @@ const SPECS: OAuthSpec[] = [
     slug: "google-sheets",
     authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
     tokenUrl: "https://oauth2.googleapis.com/token",
-    scopes: ["https://www.googleapis.com/auth/spreadsheets"],
+    scopes: ["https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/drive.file"],
     clientId: sheetsClientId,
     clientSecret: sheetsClientSecret,
     manualToken: false,

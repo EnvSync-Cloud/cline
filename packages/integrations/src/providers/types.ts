@@ -25,7 +25,7 @@ export type ProviderField = {
   options?: { value: string; label: string }[];
 };
 
-export type ProviderCapability = "read" | "write" | "webhook" | "embed" | "sync" | "oauth";
+export type ProviderCapability = "read" | "write" | "webhook" | "embed" | "sync" | "oauth" | "mcp";
 
 export type ProviderTestContext = {
   secrets: Record<string, string>;
@@ -64,6 +64,8 @@ export type ProviderDefinition = {
     header: string;
     events: string[];
     instructions: string;
+    /** When true, the admin pastes the vendor signing secret (stored encrypted) instead of Cline generating one. */
+    userProvidedSecret?: boolean;
   };
   oauth?: {
     authorizeUrl: string;

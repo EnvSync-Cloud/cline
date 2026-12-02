@@ -51,3 +51,9 @@ export { oauthSpec, signOAuthState, readOAuthState, newOAuthNonce, authorizeRedi
 export { searchNotion, getNotionPage, queryNotionDatabase, previewNotionUrl, notionIdFromUrl } from "./providers/notion.js";
 export { getFigmaFile, getFigmaNode, previewFigmaUrl, linkFigmaUrl, figmaRefFromUrl } from "./providers/figma.js";
 export { registerGitlabWebhook } from "./providers/gitlab.js";
+export { probeMcpServer } from "./providers/cursor-mcp.js";
+export { listMonitors, muteMonitor, datadogCaseUrl } from "./providers/datadog.js";
+export { runSumoSearchJob } from "./providers/sumo-logic.js";
+export { syncIssuesToSheet, createClineSpreadsheet, refreshSheetsAccessToken } from "./providers/google-sheets.js";
+export { createIssueFromSentryUrl, sentryIssueIdFromUrl } from "./providers/sentry.js";
+export { warpDeepLink, warpMcpConfig } from "./providers/warp.js";

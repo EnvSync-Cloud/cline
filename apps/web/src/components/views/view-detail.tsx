@@ -380,9 +380,9 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
   const countLabel = `${matched.length} ${matched.length === 1 ? "issue" : "issues"}`;
 
   return (
-    <section className="flex min-h-full flex-col bg-[#0f1012]" data-testid="view-detail">
+    <section className="flex min-h-full flex-col bg-surface-base" data-testid="view-detail">
       <TopBar
-        className="h-11 border-[#1f2127] bg-[#0f1012]"
+        className="h-11 border-surface-hover bg-surface-base"
         actions={
           <>
             <GhostButton onClick={() => openComposer()}>
@@ -402,7 +402,7 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
                   Display
                 </GhostButton>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-64 rounded-lg border-white/[0.1] bg-[#1c1d20] p-2">
+              <PopoverContent align="end" className="w-64 rounded-lg border-white/[0.1] bg-surface-overlay p-2">
                 <div className="px-1 pb-1 text-[11px] text-muted-foreground">Layout</div>
                 <div className="mb-2 grid grid-cols-2 gap-1 rounded-md bg-white/[0.04] p-0.5">
                   {(["list", "board"] as const).map((mode) => (
@@ -451,7 +451,7 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
               <MoreHorizontal />
             </IconButton>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-48 rounded-lg border-white/[0.1] bg-[#1c1d20] p-1">
+          <PopoverContent align="start" className="w-48 rounded-lg border-white/[0.1] bg-surface-overlay p-1">
             {data.canEdit ? (
               <MenuItem
                 icon={<Pencil className="h-3.5 w-3.5" />}
@@ -488,7 +488,7 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
         </Popover>
       </TopBar>
 
-      <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-[#1f2127] px-4" data-testid="view-filter-bar">
+      <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-surface-hover px-4" data-testid="view-filter-bar">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
           <FilterPopover view={view} board={data.board} teams={data.teams} clauses={clauses} onChange={setClauses} />
           {visibleChips.map((clause, index) => (
@@ -585,7 +585,7 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
                         setDropTarget(null);
                       }}
                       onClick={() => router.push(`/issues/${row.key}`)}
-                      className={cn("flex flex-col gap-1.5 rounded-md border border-white/[0.06] bg-[#141517] px-2.5 py-2 text-left hover:border-white/[0.12]", dragId === row.id && "opacity-50")}
+                      className={cn("flex flex-col gap-1.5 rounded-md border border-white/[0.06] bg-surface-panel px-2.5 py-2 text-left hover:border-white/[0.12]", dragId === row.id && "opacity-50")}
                     >
                       <div className="flex items-center gap-1.5">
                         <PriorityGlyph priority={row.priority} size={12} />
@@ -674,8 +674,8 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
       {editOpen ? (
         <div className="fixed inset-0 z-50 flex justify-end" data-testid="view-edit-panel">
           <button type="button" aria-label="Close edit view" className="absolute inset-0 bg-black/50" onClick={() => setEditOpen(false)} />
-          <aside className="relative flex h-full w-[min(22rem,100vw)] flex-col border-l border-[#1f2127] bg-[#141517] shadow-2xl">
-          <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#1f2127] px-4">
+          <aside className="relative flex h-full w-[min(22rem,100vw)] flex-col border-l border-surface-hover bg-surface-panel shadow-2xl">
+          <div className="flex h-11 shrink-0 items-center justify-between border-b border-surface-hover px-4">
             <h2 className="text-[13px] font-medium">Edit view</h2>
             <button type="button" onClick={() => setEditOpen(false)} className="text-muted-foreground hover:text-foreground" aria-label="Close">
               <X className="h-4 w-4" />
@@ -684,11 +684,11 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
           <div className="flex flex-1 flex-col gap-4 overflow-auto px-4 py-4">
             <label className="flex flex-col gap-1.5 text-[12px] text-muted-foreground">
               Name
-              <input value={name} onChange={(event) => setName(event.target.value)} disabled={locked} className="h-8 rounded-md border border-white/[0.08] bg-[#1c1d20] px-2.5 text-[13px] text-foreground outline-none focus:border-white/20 disabled:opacity-60" />
+              <input value={name} onChange={(event) => setName(event.target.value)} disabled={locked} className="h-8 rounded-md border border-white/[0.08] bg-surface-overlay px-2.5 text-[13px] text-foreground outline-none focus:border-white/20 disabled:opacity-60" />
             </label>
             <label className="flex flex-col gap-1.5 text-[12px] text-muted-foreground">
               Description
-              <textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={3} className="rounded-md border border-white/[0.08] bg-[#1c1d20] px-2.5 py-2 text-[13px] text-foreground outline-none focus:border-white/20" />
+              <textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={3} className="rounded-md border border-white/[0.08] bg-surface-overlay px-2.5 py-2 text-[13px] text-foreground outline-none focus:border-white/20" />
             </label>
             <div className="flex flex-wrap gap-1.5">
               <Picker
@@ -711,7 +711,7 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
                 <Picker
                   trigger={
                     <button type="button" className={propertyPillClass}>
-                      <span className="h-2.5 w-2.5 rounded-sm" style={{ background: team?.color ?? "#8a8f98" }} />
+                      <span className="h-2.5 w-2.5 rounded-sm" style={{ background: team?.color ?? "hsl(var(--ink-muted))" }} />
                       {team?.name ?? "Team"}
                     </button>
                   }
@@ -727,7 +727,7 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
               <Switch checked={shared} onCheckedChange={setShared} label="Shared" />
             </label>
           </div>
-          <div className="flex justify-end gap-2 border-t border-[#1f2127] px-4 py-3">
+          <div className="flex justify-end gap-2 border-t border-surface-hover px-4 py-3">
             <GhostButton onClick={() => setEditOpen(false)}>Cancel</GhostButton>
             <button type="button" disabled={pending || !data.canEdit} onClick={() => void save()} className="inline-flex h-7 items-center rounded-md bg-[#5e6ad2] px-3 text-[12px] font-medium text-white hover:bg-[#5e6ad2]/90 disabled:opacity-50">
               Save
@@ -839,7 +839,7 @@ function FilterPopover({
           Filter
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 overflow-hidden rounded-lg border-white/[0.1] bg-[#1c1d20] p-0">
+      <PopoverContent align="start" className="w-64 overflow-hidden rounded-lg border-white/[0.1] bg-surface-overlay p-0">
         <div className="border-b border-white/[0.06] px-2 py-1.5">
           <input
             autoFocus
@@ -865,7 +865,7 @@ function FilterPopover({
                     add({ field, op: defaults.op, value: query.trim() });
                   }}
                 >
-                  <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={field === "dueBefore" ? "YYYY-MM-DD" : "Estimate"} className="h-7 flex-1 rounded-md border border-white/[0.08] bg-[#141517] px-2 text-[12px] outline-none" />
+                  <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={field === "dueBefore" ? "YYYY-MM-DD" : "Estimate"} className="h-7 flex-1 rounded-md border border-white/[0.08] bg-surface-panel px-2 text-[12px] outline-none" />
                   <button type="submit" className="h-7 rounded-md bg-[#5e6ad2] px-2 text-[12px] text-white">
                     Add
                   </button>

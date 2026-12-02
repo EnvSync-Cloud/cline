@@ -10,7 +10,7 @@ export default async function ReleasesPage() {
   const releases = await listReleases();
   const trees = Object.fromEntries(await Promise.all(releases.map(async (release) => [release.id, await getReleaseTree(release.id)] as const)));
   return (
-    <section className="min-h-screen bg-[#0f1012]">
+    <section className="min-h-screen bg-surface-base">
       <header className="flex h-12 items-center border-b border-white/[0.06] px-4">
         <h1 className="text-[13px] font-medium">Releases</h1>
       </header>

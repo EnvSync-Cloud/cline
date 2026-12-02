@@ -83,7 +83,7 @@ export function BulkCommandModal({
             onStepChange("root");
           }
         }}
-        className="top-[16%] w-[min(560px,calc(100vw-2rem))] gap-0 overflow-hidden rounded-xl border-white/[0.1] bg-[#1f2024] p-0 shadow-2xl"
+        className="top-[16%] w-[min(560px,calc(100vw-2rem))] gap-0 overflow-hidden rounded-xl border-white/[0.1] bg-surface-hover p-0 shadow-2xl"
       >
         <DialogTitle className="sr-only">Bulk actions</DialogTitle>
         <Command className="max-h-[460px] rounded-none bg-transparent" loop>

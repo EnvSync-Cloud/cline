@@ -25,12 +25,12 @@ export type MilestoneStatsMap = MilestoneStats;
 
 const PRIORITY_ORDER = ["none", "urgent", "high", "medium", "low"];
 
-/** Linear property pill: #18191d fill, #26272d hairline, 28px tall. */
+/** Linear property pill: surface-raised fill, line hairline, 28px tall. */
 const pillClass =
-  "inline-flex h-7 items-center gap-1.5 rounded-full border border-[#26272d] bg-[#18191d] px-2.5 text-[12px] text-foreground/90 transition-colors hover:bg-[#1f2025] data-[state=open]:bg-[#1f2025] [&_svg]:shrink-0";
-const menuContent = "w-56 rounded-lg border border-[#2b2c31] bg-[#1c1d20] p-1 text-[13px] shadow-xl shadow-black/40";
+  "inline-flex h-7 items-center gap-1.5 rounded-full border border-line bg-surface-raised px-2.5 text-[12px] text-foreground/90 transition-colors hover:bg-surface-hover data-[state=open]:bg-surface-hover [&_svg]:shrink-0";
+const menuContent = "w-56 rounded-lg border border-line-strong bg-surface-overlay p-1 text-[13px] shadow-xl shadow-black/40";
 const menuItem = "h-8 gap-2 rounded-md px-2 text-[13px] focus:bg-white/[0.06] [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:text-muted-foreground";
-const menuSep = "my-1 bg-[#27282d]";
+const menuSep = "my-1 bg-line";
 
 function relativeTime(value: string): string {
   const diff = Date.now() - new Date(value).getTime();
@@ -254,7 +254,7 @@ function Overview({
         <Collapsible title="Resources" className="mt-8">
           <div className="flex flex-wrap items-center gap-1.5">
             {resourceDocs.map((doc) => (
-              <Link key={doc.id} href={`/docs/${doc.id}`} className="inline-flex h-7 max-w-[260px] items-center gap-1.5 rounded-md border border-[#26272d] bg-[#18191d] px-2 text-[12px] hover:bg-[#1f2025]">
+              <Link key={doc.id} href={`/docs/${doc.id}`} className="inline-flex h-7 max-w-[260px] items-center gap-1.5 rounded-md border border-line bg-surface-raised px-2 text-[12px] hover:bg-surface-hover">
                 {doc.icon ? <Emoji value={doc.icon} className="text-[12px] leading-none" /> : <FileText className="h-3.5 w-3.5 text-muted-foreground" />}
                 <span className="truncate">{doc.title || "Untitled"}</span>
               </Link>
@@ -263,7 +263,7 @@ function Overview({
         </Collapsible>
       ) : null}
 
-      <div className="mt-8 rounded-xl border border-[#23242a] bg-[#141518] p-4">
+      <div className="mt-8 rounded-xl border border-line bg-surface-panel p-4">
         <div className="flex items-center justify-between">
           <span className="text-[12px] text-muted-foreground">Latest update</span>
           <ProjectUpdateButton projectId={project.id} currentHealth={project.health} />
@@ -277,7 +277,7 @@ function Overview({
                   latest.health === "on_track" && "border-[#4cb782]/30 bg-[#4cb782]/10 text-[#4cb782]",
                   latest.health === "at_risk" && "border-[#f2c94c]/30 bg-[#f2c94c]/10 text-[#f2c94c]",
                   latest.health === "off_track" && "border-[#eb5757]/30 bg-[#eb5757]/10 text-[#eb5757]",
-                  !["on_track", "at_risk", "off_track"].includes(latest.health) && "border-[#26272d] text-foreground/90",
+                  !["on_track", "at_risk", "off_track"].includes(latest.health) && "border-line text-foreground/90",
                 )}
               >
                 <HealthGlyph health={latest.health} size={13} />
@@ -413,7 +413,7 @@ function PropertyPills({
             {teamMembers.length} {teamMembers.length === 1 ? "member" : "members"}
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-[260px] rounded-lg border border-[#2b2c31] bg-[#1c1d20] p-1 text-[13px]">
+        <PopoverContent align="start" className="w-[260px] rounded-lg border border-line-strong bg-surface-overlay p-1 text-[13px]">
           <p className="px-2 py-1.5 text-[11px] font-medium text-muted-foreground">Members of the project teams</p>
           {teamMembers.length === 0 ? <p className="px-2 py-2 text-[12px] text-muted-foreground">No members yet</p> : null}
           <div className="max-h-64 overflow-y-auto">

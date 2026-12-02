@@ -6,7 +6,7 @@ export function BulkBar({ count, estimate, onActions, onClear }: { count: number
   if (count === 0) return null;
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center">
-      <div className="pointer-events-auto flex items-center gap-2.5 rounded-xl border border-white/[0.1] bg-[#1f2024] px-3 py-1.5 text-[13px] shadow-2xl">
+      <div className="pointer-events-auto flex items-center gap-2.5 rounded-xl border border-white/[0.1] bg-surface-hover px-3 py-1.5 text-[13px] shadow-2xl">
         <span className="font-medium text-foreground">{count} selected</span>
         <span className="inline-flex items-center gap-1 text-muted-foreground tabular-nums" title="Total estimate">
           <Triangle className="h-3 w-3" />

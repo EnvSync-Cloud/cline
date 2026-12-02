@@ -59,8 +59,8 @@ export function ProjectIconPicker({ projectId, icon, color }: { projectId: strin
           {localIcon && !isProjectIconToken(localIcon) ? <Emoji value={localIcon} className="text-[18px] leading-none" /> : <ProjectGlyph icon={localIcon} color={localColor} size={18} />}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" sideOffset={6} className="w-[340px] rounded-xl border border-[#2a2b30] bg-[#1c1d20] p-0 text-[13px] shadow-2xl shadow-black/50">
-        <div className="flex items-center gap-4 border-b border-[#27282d] px-3">
+      <PopoverContent align="start" sideOffset={6} className="w-[340px] rounded-xl border border-line-strong bg-surface-overlay p-0 text-[13px] shadow-2xl shadow-black/50">
+        <div className="flex items-center gap-4 border-b border-line px-3">
           {(["icons", "emojis"] as const).map((item) => (
             <button
               key={item}
@@ -91,7 +91,7 @@ export function ProjectIconPicker({ projectId, icon, color }: { projectId: strin
                     title={swatch.name}
                     aria-label={swatch.name}
                     onClick={() => save({ color: swatch.value })}
-                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ring-offset-[#1c1d20] transition-transform hover:scale-110"
+                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ring-offset-surface-overlay transition-transform hover:scale-110"
                     style={{ background: swatch.value }}
                   >
                     {active ? <Check className="h-3.5 w-3.5 text-black/70" strokeWidth={3} /> : null}
@@ -103,7 +103,7 @@ export function ProjectIconPicker({ projectId, icon, color }: { projectId: strin
                 title="Custom color"
                 aria-label="Custom color"
                 onClick={() => colorInput.current?.click()}
-                className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#34353b] text-muted-foreground hover:text-foreground"
+                className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line-strong text-muted-foreground hover:text-foreground"
                 style={{ background: "conic-gradient(from 0deg, #eb5757, #f2c94c, #4cb782, #26b5ce, #5e6ad2, #e26aa2, #eb5757)" }}
               >
                 <Pipette className="h-3 w-3 text-white mix-blend-difference" />
@@ -111,7 +111,7 @@ export function ProjectIconPicker({ projectId, icon, color }: { projectId: strin
               </button>
             </div>
             <div className="px-3 pt-2.5">
-              <div className="flex h-8 items-center gap-2 rounded-md border border-[#2b2c31] bg-[#17181b] px-2 focus-within:border-[#5e6ad2]/70">
+              <div className="flex h-8 items-center gap-2 rounded-md border border-line-strong bg-surface-raised px-2 focus-within:border-[#5e6ad2]/70">
                 <Search className="h-3.5 w-3.5 text-muted-foreground" />
                 <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search icons..." className="h-full min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground/70" />
               </div>

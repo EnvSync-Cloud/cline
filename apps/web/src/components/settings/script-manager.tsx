@@ -65,12 +65,12 @@ export function ScriptManager({
             );
           }}
         >
-          <div className="rounded-[8px] border border-[#24252a] bg-[#17181b]">
+          <div className="rounded-[8px] border border-line bg-surface-raised">
             <div className="px-5 pb-3 pt-5">
-              <input autoFocus required value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="Script name" aria-label="Script name" className="w-full bg-transparent text-[18px] font-semibold text-[#e6e6e8] outline-none placeholder:text-[#4b4c52]" />
-              <input value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder="What this script does…" aria-label="Description" className="mt-1 w-full bg-transparent text-[13px] text-[#8a8b91] outline-none placeholder:text-[#4b4c52]" />
+              <input autoFocus required value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="Script name" aria-label="Script name" className="w-full bg-transparent text-[18px] font-semibold text-ink outline-none placeholder:text-ink-faint" />
+              <input value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder="What this script does…" aria-label="Description" className="mt-1 w-full bg-transparent text-[13px] text-ink-muted outline-none placeholder:text-ink-faint" />
             </div>
-            <div className="flex items-center gap-1.5 border-t border-[#222327] px-4 py-2.5">
+            <div className="flex items-center gap-1.5 border-t border-surface-hover px-4 py-2.5">
               <PropertyPill
                 icon={<Terminal />}
                 placeholder="Language"
@@ -81,15 +81,15 @@ export function ScriptManager({
                 ]}
                 onChange={(language) => setDraft({ ...draft, language: language as Draft["language"] })}
               />
-              <label className="ml-1 flex items-center gap-1.5 text-[12px] text-[#8a8b91]">
+              <label className="ml-1 flex items-center gap-1.5 text-[12px] text-ink-muted">
                 Timeout
                 <input type="number" min={1000} max={60000} step={1000} value={draft.timeoutMs} onChange={(event) => setDraft({ ...draft, timeoutMs: Number(event.target.value) })} aria-label="Timeout milliseconds" className={cn(settingsInputClass, "h-7 w-[84px] tabular-nums")} />
                 ms
               </label>
             </div>
-            <div className="border-t border-[#222327] p-3">
-              <textarea value={draft.source} onChange={(event) => setDraft({ ...draft, source: event.target.value })} aria-label="Source" rows={12} spellCheck={false} className={cn(settingsTextareaClass, "min-h-[220px] border-[#222327] bg-[#121315] font-mono text-[12px]")} />
-              <p className="mt-2 text-[12px] text-[#6b6c72]">JavaScript reads <code className="text-[#a0a1a7]">payload</code>. Shell reads the same JSON on stdin. The runner never receives workspace secrets.</p>
+            <div className="border-t border-surface-hover p-3">
+              <textarea value={draft.source} onChange={(event) => setDraft({ ...draft, source: event.target.value })} aria-label="Source" rows={12} spellCheck={false} className={cn(settingsTextareaClass, "min-h-[220px] border-surface-hover bg-surface-panel font-mono text-[12px]")} />
+              <p className="mt-2 text-[12px] text-ink-faint">JavaScript reads <code className="text-ink-muted">payload</code>. Shell reads the same JSON on stdin. The runner never receives workspace secrets.</p>
             </div>
           </div>
           <div className="flex items-center justify-end gap-2">
@@ -122,15 +122,15 @@ export function ScriptManager({
             <SettingsEmpty title="No deploy scripts yet" description="Create a script, then bind it to a workflow stage." />
           ) : (
             scripts.map((script) => (
-              <div key={script.id} role="button" tabIndex={0} onClick={() => setDraft({ id: script.id, name: script.name, description: script.description, language: script.language, source: script.source, timeoutMs: script.timeoutMs })} className="group flex min-h-[52px] cursor-pointer items-center gap-3 border-t border-[#1f2127] px-3 py-2 first:border-t-0 hover:bg-white/[0.02]">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#2b2c31] bg-[#1f2024] text-[#8a8b91]">
+              <div key={script.id} role="button" tabIndex={0} onClick={() => setDraft({ id: script.id, name: script.name, description: script.description, language: script.language, source: script.source, timeoutMs: script.timeoutMs })} className="group flex min-h-[52px] cursor-pointer items-center gap-3 border-t border-surface-hover px-3 py-2 first:border-t-0 hover:bg-white/[0.02]">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line-strong bg-surface-hover text-ink-muted">
                   <Terminal className="h-3.5 w-3.5" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-[#e6e6e8]">{script.name}</p>
-                  <p className="truncate text-[12px] text-[#8a8b91]">{script.description || "No description"}</p>
+                  <p className="truncate text-[13px] font-medium text-ink">{script.name}</p>
+                  <p className="truncate text-[12px] text-ink-muted">{script.description || "No description"}</p>
                 </div>
-                <span className="inline-flex h-[22px] items-center rounded-full border border-[#2b2c31] px-2 text-[11px] text-[#a0a1a7]">{script.language === "javascript" ? "JavaScript" : "Shell"}</span>
+                <span className="inline-flex h-[22px] items-center rounded-full border border-line-strong px-2 text-[11px] text-ink-muted">{script.language === "javascript" ? "JavaScript" : "Shell"}</span>
                 <RowMenu
                   label={`${script.name} actions`}
                   actions={[
@@ -158,7 +158,7 @@ export function ScriptManager({
         <SettingsList>
           {binding ? (
             <form
-              className="flex flex-wrap items-center gap-1.5 border-b border-[#1f2127] bg-[#1a1b1e] px-3 py-2.5"
+              className="flex flex-wrap items-center gap-1.5 border-b border-surface-hover bg-surface-raised px-3 py-2.5"
               onSubmit={(event) => {
                 event.preventDefault();
                 void run(() => bindDeployScriptAction({ scriptId: binding.scriptId, trigger: binding.trigger, workflowStateId: binding.workflowStateId || null, teamId: binding.teamId || null }), "Trigger added").then((ok) => ok && setBinding(null));
@@ -187,10 +187,10 @@ export function ScriptManager({
           ) : null}
           {bindings.length === 0 && !binding ? <p className="px-4 py-4 text-[13px] text-muted-foreground">No triggers yet.</p> : null}
           {bindings.map((item) => (
-            <div key={item.id} className="group flex h-[44px] items-center gap-3 border-t border-[#1f2127] px-3 text-[13px] first:border-t-0">
-              <Zap className="h-3.5 w-3.5 text-[#8a8b91]" />
-              <span className="font-medium text-[#e6e6e8]">{scriptName(item.scriptId)}</span>
-              <span className="flex-1 truncate text-[#8a8b91]">{triggerText(item)}</span>
+            <div key={item.id} className="group flex h-[44px] items-center gap-3 border-t border-surface-hover px-3 text-[13px] first:border-t-0">
+              <Zap className="h-3.5 w-3.5 text-ink-muted" />
+              <span className="font-medium text-ink">{scriptName(item.scriptId)}</span>
+              <span className="flex-1 truncate text-ink-muted">{triggerText(item)}</span>
               <RowMenu label="Trigger actions" actions={[{ label: "Remove trigger", icon: <Trash2 />, danger: true, onSelect: () => void run(() => unbindDeployScriptAction(item.id), "Trigger removed") }]} />
             </div>
           ))}
@@ -205,19 +205,19 @@ export function ScriptManager({
             const ok = item.status === "succeeded" || item.exitCode === 0;
             const open = openRun === item.id;
             return (
-              <div key={item.id} className="border-t border-[#1f2127] first:border-t-0">
+              <div key={item.id} className="border-t border-surface-hover first:border-t-0">
                 <button type="button" onClick={() => setOpenRun(open ? null : item.id)} className="flex h-[40px] w-full items-center gap-3 px-3 text-left text-[13px] hover:bg-white/[0.02]">
-                  <ChevronRight className={cn("h-3.5 w-3.5 text-[#6b6c72] transition-transform", open ? "rotate-90" : "")} />
+                  <ChevronRight className={cn("h-3.5 w-3.5 text-ink-faint transition-transform", open ? "rotate-90" : "")} />
                   <span className="h-2 w-2 rounded-full" style={{ background: ok ? "#4cb782" : item.status === "running" || item.status === "queued" ? "#f2c94c" : "#eb5757" }} />
-                  <span className="text-[#e6e6e8]">{item.status}</span>
-                  <span className="flex-1 truncate text-[#8a8b91]">{item.trigger}</span>
-                  <span className="text-[12px] tabular-nums text-[#6b6c72]">exit {item.exitCode ?? "—"}</span>
+                  <span className="text-ink">{item.status}</span>
+                  <span className="flex-1 truncate text-ink-muted">{item.trigger}</span>
+                  <span className="text-[12px] tabular-nums text-ink-faint">exit {item.exitCode ?? "—"}</span>
                 </button>
                 {open ? (
                   <div className="px-3 pb-3">
-                    {item.stdout ? <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-[#222327] bg-[#121315] p-2 font-mono text-[11px] text-[#a0a1a7]">{item.stdout}</pre> : null}
+                    {item.stdout ? <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-surface-hover bg-surface-panel p-2 font-mono text-[11px] text-ink-muted">{item.stdout}</pre> : null}
                     {item.stderr ? <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-red-500/20 bg-red-500/[0.04] p-2 font-mono text-[11px] text-red-300">{item.stderr}</pre> : null}
-                    {!item.stdout && !item.stderr ? <p className="text-[12px] text-[#6b6c72]">No output.</p> : null}
+                    {!item.stdout && !item.stderr ? <p className="text-[12px] text-ink-faint">No output.</p> : null}
                   </div>
                 ) : null}
               </div>

@@ -134,14 +134,14 @@ export function TeamLabels({ team, labels, inheritedCount }: { team: TeamLite; l
                     type="button"
                     aria-label={`Color ${color}`}
                     onClick={() => setDraft({ ...draft, color })}
-                    className="h-5 w-5 rounded-full ring-offset-2 ring-offset-[#18191d]"
-                    style={{ background: color, boxShadow: draft.color === color ? "0 0 0 2px #18191d, 0 0 0 3.5px #fff" : undefined }}
+                    className="h-5 w-5 rounded-full ring-offset-2 ring-offset-surface-raised"
+                    style={{ background: color, boxShadow: draft.color === color ? "0 0 0 2px hsl(var(--surface-raised)), 0 0 0 3.5px #fff" : undefined }}
                   />
                 ))}
                 <input className={`${settingsInputClass} ml-2 w-24`} value={draft.color} onChange={(event) => setDraft({ ...draft, color: event.target.value })} aria-label="Color" />
               </div>
               {!draft.group ? (
-                <select className={`${settingsInputClass} [&>option]:bg-[#1a1b1f]`} value={draft.parentId} onChange={(event) => setDraft({ ...draft, parentId: event.target.value })} aria-label="Group">
+                <select className={`${settingsInputClass} [&>option]:bg-surface-raised`} value={draft.parentId} onChange={(event) => setDraft({ ...draft, parentId: event.target.value })} aria-label="Group">
                   <option value="">No group</option>
                   {(draft.id ? active.filter((label) => label.id !== draft.id) : groups.length ? groups : active).map((label) => (
                     <option key={label.id} value={label.id}>

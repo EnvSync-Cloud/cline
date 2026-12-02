@@ -77,7 +77,7 @@ function Pill({ children, tone = "accent" }: { children: ReactNode; tone?: "acce
 
 function AccessToggles(props: { dcrFlag: boolean | null; checked: (scope: string) => boolean; onToggle: (scope: string) => void }) {
   return (
-    <div className="flex flex-col divide-y divide-white/[0.06] rounded-md border border-white/[0.06] bg-[#0f1012]">
+    <div className="flex flex-col divide-y divide-white/[0.06] rounded-md border border-white/[0.06] bg-surface-base">
       {ACCESS_SCOPES.map((scope) => {
         const meta = OAUTH_APP_CAPABILITY_LABELS[scope];
         return (
@@ -116,8 +116,8 @@ function CopyField({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-1">
       <span className="text-[12px] font-medium text-muted-foreground">{label}</span>
-      <div className="flex items-start gap-2 rounded-md border border-white/[0.06] bg-[#0f1012] px-2.5 py-2">
-        <code className="min-w-0 flex-1 break-all font-mono text-[12px] leading-relaxed text-[#e6e6e8]">{value}</code>
+      <div className="flex items-start gap-2 rounded-md border border-white/[0.06] bg-surface-base px-2.5 py-2">
+        <code className="min-w-0 flex-1 break-all font-mono text-[12px] leading-relaxed text-ink">{value}</code>
         <button
           type="button"
           aria-label={`Copy ${label}`}
@@ -150,7 +150,7 @@ function AppPills({ app, dcrFlag }: { app: OAuthAppView; dcrFlag: boolean | null
 }
 
 const dialogClass =
-  "top-1/2 flex max-h-[min(88vh,46rem)] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border-white/[0.06] bg-[#141517] p-0 text-[13px] text-[#e6e6e8] shadow-[0_16px_48px_rgba(0,0,0,0.55)]";
+  "top-1/2 flex max-h-[min(88vh,46rem)] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border-white/[0.06] bg-surface-panel p-0 text-[13px] text-ink shadow-[0_16px_48px_rgba(0,0,0,0.55)]";
 
 export function OAuthAppsPanel({ issuer }: { issuer?: string }) {
   const [apps, setApps] = useState<OAuthAppView[]>([]);

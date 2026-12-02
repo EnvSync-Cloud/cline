@@ -42,15 +42,15 @@ function Section({ title, description, action, children }: { title: string; desc
 
 function FieldRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-[44px] items-center justify-between gap-4 border-t border-[#1f2127] px-4 py-2 first:border-t-0">
-      <span className="text-[13px] text-[#c9c9cc]">{label}</span>
+    <div className="flex min-h-[44px] items-center justify-between gap-4 border-t border-surface-hover px-4 py-2 first:border-t-0">
+      <span className="text-[13px] text-ink">{label}</span>
       <div className="flex items-center gap-2">{children}</div>
     </div>
   );
 }
 
 function statusDot(connector: Connector) {
-  if (!connector.enabled) return { color: "#6b6c72", text: "Disabled" };
+  if (!connector.enabled) return { color: "hsl(var(--ink-faint))", text: "Disabled" };
   if (connector.status === "ok") return { color: "#4cb782", text: `Connected · ${connector.tools.length} ${connector.tools.length === 1 ? "tool" : "tools"}` };
   if (connector.status === "error") return { color: "#eb5757", text: connector.lastError || "Connection failed" };
   return { color: "#f2c94c", text: "Not tested yet" };
@@ -140,7 +140,7 @@ export function McpAdminPanel() {
       >
         {adding ? (
           <form
-            className="bg-[#1a1b1e]"
+            className="bg-surface-raised"
             onSubmit={(event) => {
               event.preventDefault();
               if (canSave) void add();
@@ -171,7 +171,7 @@ export function McpAdminPanel() {
             <FieldRow label="Members can use this connector">
               <SettingsSwitch label="Members can use this connector" checked={membersAllowed} onCheckedChange={setMembersAllowed} />
             </FieldRow>
-            <div className="flex justify-end gap-2 border-t border-[#1f2127] px-3 py-2">
+            <div className="flex justify-end gap-2 border-t border-surface-hover px-3 py-2">
               <button type="button" className={settingsGhostButtonClass} onClick={reset}>
                 Cancel
               </button>
@@ -184,11 +184,11 @@ export function McpAdminPanel() {
 
         {!adding && connectors.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-9 text-center">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#2b2c31] bg-[#1f2024] text-[#8a8b91]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-line-strong bg-surface-hover text-ink-muted">
               <Plug className="h-4 w-4" />
             </span>
-            <p className="mt-3 text-[13px] font-medium text-[#e6e6e8]">{data ? "No connectors yet" : "Loading…"}</p>
-            <p className="mt-1 max-w-[360px] text-[12px] text-[#8a8b91]">Add an MCP server to give agents tools like error tracking, docs search or internal APIs.</p>
+            <p className="mt-3 text-[13px] font-medium text-ink">{data ? "No connectors yet" : "Loading…"}</p>
+            <p className="mt-1 max-w-[360px] text-[12px] text-ink-muted">Add an MCP server to give agents tools like error tracking, docs search or internal APIs.</p>
             {data ? (
               <button type="button" className={cn(settingsButtonClass, "mt-4 h-7 px-2.5")} onClick={() => setAdding(true)}>
                 <Plus /> Add connector
@@ -200,18 +200,18 @@ export function McpAdminPanel() {
         {connectors.map((connector) => {
           const dot = statusDot(connector);
           return (
-            <div key={connector.id} className="flex min-h-[56px] items-center gap-3 border-t border-[#1f2127] px-4 py-2.5 first:border-t-0">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#2b2c31] bg-[#1f2024] text-[12px] font-semibold uppercase text-[#c9c9cc]">{connector.name.slice(0, 1)}</span>
+            <div key={connector.id} className="flex min-h-[56px] items-center gap-3 border-t border-surface-hover px-4 py-2.5 first:border-t-0">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line-strong bg-surface-hover text-[12px] font-semibold uppercase text-ink">{connector.name.slice(0, 1)}</span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="truncate text-[13px] font-medium text-[#e6e6e8]">{connector.name}</span>
-                  {!connector.allowedRoles.includes("member") ? <span className="rounded border border-[#2b2c31] px-1 text-[10px] text-[#8a8b91]">Admins only</span> : null}
+                  <span className="truncate text-[13px] font-medium text-ink">{connector.name}</span>
+                  {!connector.allowedRoles.includes("member") ? <span className="rounded border border-line-strong px-1 text-[10px] text-ink-muted">Admins only</span> : null}
                 </div>
-                <div className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] text-[#8a8b91]">
+                <div className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] text-ink-muted">
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: dot.color }} />
                   <span className="truncate">{dot.text}</span>
-                  <span className="text-[#4a4b51]">·</span>
-                  <span className="truncate font-mono text-[11px] text-[#6b6c72]">{connector.url}</span>
+                  <span className="text-ink-faint">·</span>
+                  <span className="truncate font-mono text-[11px] text-ink-faint">{connector.url}</span>
                 </div>
               </div>
               <SettingsSwitch label={`Enable ${connector.name}`} checked={connector.enabled} onCheckedChange={(checked) => void act(() => setConnectorEnabledAction(connector.id, checked))} />
@@ -229,16 +229,16 @@ export function McpAdminPanel() {
 
       {connectors.length ? (
         <Section title="Recent calls" description="Tool name and outcome only. Arguments are never logged.">
-          {calls.length === 0 ? <p className="px-4 py-[18px] text-center text-[13px] text-[#6b6c72]">No calls yet</p> : null}
+          {calls.length === 0 ? <p className="px-4 py-[18px] text-center text-[13px] text-ink-faint">No calls yet</p> : null}
           {calls.map((call) => {
             const meta = (call.metadata ?? {}) as { tool?: string; name?: string; ok?: boolean; error?: string | null };
             const ok = meta.ok ?? !meta.error;
             return (
-              <div key={call.id} className="flex h-[40px] items-center gap-3 border-t border-[#1f2127] px-4 first:border-t-0">
+              <div key={call.id} className="flex h-[40px] items-center gap-3 border-t border-surface-hover px-4 first:border-t-0">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: ok ? "#4cb782" : "#eb5757" }} />
-                <span className="truncate font-mono text-[12px] text-[#e6e6e8]">{meta.tool ?? meta.name ?? "tool"}</span>
-                <span className="truncate text-[12px] text-[#6b6c72]">{nameOf(call.connectorId)}</span>
-                <span className="ml-auto shrink-0 text-[12px] text-[#6b6c72]">
+                <span className="truncate font-mono text-[12px] text-ink">{meta.tool ?? meta.name ?? "tool"}</span>
+                <span className="truncate text-[12px] text-ink-faint">{nameOf(call.connectorId)}</span>
+                <span className="ml-auto shrink-0 text-[12px] text-ink-faint">
                   {call.actorEmail || "Someone"} · {relativeDate(call.createdAt)}
                 </span>
               </div>

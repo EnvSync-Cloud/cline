@@ -159,7 +159,7 @@ export function AnalyticsPanel({ status }: { status: AnalyticsStatus }) {
         </span>
       </header>
       <div className="flex flex-col gap-4 p-4">
-        <section className="rounded-lg border border-white/[0.06] bg-[#0f1012] p-3">
+        <section className="rounded-lg border border-white/[0.06] bg-surface-base p-3">
           <h2 className="text-[13px] font-medium text-foreground">PostHog</h2>
           <dl className="mt-3 grid grid-cols-[108px_minmax(0,1fr)] gap-y-1 text-[12px]">
             <dt className="text-muted-foreground">Ingest host</dt>
@@ -190,7 +190,7 @@ export function AnalyticsPanel({ status }: { status: AnalyticsStatus }) {
           })}
         </div>
 
-        <section className="overflow-hidden rounded-lg border border-white/[0.06] bg-[#0f1012]">
+        <section className="overflow-hidden rounded-lg border border-white/[0.06] bg-surface-base">
           <textarea
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -240,7 +240,7 @@ export function AnalyticsPanel({ status }: { status: AnalyticsStatus }) {
               </div>
             </div>
             {numeric >= 0 ? (
-              <div className="rounded-lg border border-white/[0.06] bg-[#0f1012] p-3">
+              <div className="rounded-lg border border-white/[0.06] bg-surface-base p-3">
                 <p className="mb-2 text-[12px] text-muted-foreground">{columns[numeric] ?? "Value"}</p>
                 {chart === "bar" ? <DailyBars values={series} /> : <LineChart values={series} />}
               </div>

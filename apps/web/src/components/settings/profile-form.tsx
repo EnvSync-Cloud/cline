@@ -8,7 +8,7 @@ import { Upload } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 
 const controlClass =
-  "h-8 w-[240px] rounded-md border border-[#2a2b32] bg-[#18191d] px-2.5 text-[13px] text-[#e6e7ec] outline-none transition-colors placeholder:text-[#7d7e88] hover:border-[#34353c] focus:border-[#5e6ad2] focus:ring-1 focus:ring-[#5e6ad2]/40 disabled:opacity-50";
+  "h-8 w-[240px] rounded-md border border-line-strong bg-surface-raised px-2.5 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-muted hover:border-line-strong focus:border-[#5e6ad2] focus:ring-1 focus:ring-[#5e6ad2]/40 disabled:opacity-50";
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : "Could not save.";
@@ -28,8 +28,8 @@ function ProfileRow({
   return (
     <div className="flex min-h-[68px] items-center justify-between gap-6 px-5 py-4" data-profile-row={name}>
       <div className="min-w-0">
-        <div className="text-[13px] font-medium text-[#e6e7ec]">{label}</div>
-        {description ? <p className="mt-0.5 text-[12px] leading-snug text-[#7d7e88]">{description}</p> : null}
+        <div className="text-[13px] font-medium text-ink">{label}</div>
+        {description ? <p className="mt-0.5 text-[12px] leading-snug text-ink-muted">{description}</p> : null}
       </div>
       <div className="flex shrink-0 items-center justify-end gap-2" data-profile-control={name}>
         {children}
@@ -68,11 +68,11 @@ function ProfileTimeZoneField({
         }}
       />
       {query ? (
-        <ul className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-md border border-[#2a2b32] bg-[#18191d] p-1 text-[13px] text-[#e6e7ec] shadow-lg">
+        <ul className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-md border border-line-strong bg-surface-raised p-1 text-[13px] text-ink shadow-lg">
           <li>
             <button
               type="button"
-              className="block w-full rounded px-2 py-1 text-left text-[#c8c9d1] hover:bg-[#22232a]"
+              className="block w-full rounded px-2 py-1 text-left text-ink hover:bg-surface-hover"
               onMouseDown={() => {
                 onChange("");
                 setQuery("");
@@ -85,7 +85,7 @@ function ProfileTimeZoneField({
             <li key={zone}>
               <button
                 type="button"
-                className="block w-full rounded px-2 py-1 text-left hover:bg-[#22232a]"
+                className="block w-full rounded px-2 py-1 text-left hover:bg-surface-hover"
                 onMouseDown={() => {
                   onChange(zone);
                   setQuery("");
@@ -95,7 +95,7 @@ function ProfileTimeZoneField({
               </button>
             </li>
           ))}
-          {matches.length === 0 ? <li className="px-2 py-1 text-[#7d7e88]">No matches</li> : null}
+          {matches.length === 0 ? <li className="px-2 py-1 text-ink-muted">No matches</li> : null}
         </ul>
       ) : null}
     </div>
@@ -140,13 +140,13 @@ export function ProfileForm({ profile }: { profile: ProfileRecord }) {
   return (
     <div className="px-8 py-10">
       <div className="mx-auto w-full max-w-[680px]">
-        <h1 className="text-[22px] font-semibold tracking-tight text-[#e6e7ec]">Profile</h1>
-        <div data-profile-card className="mt-8 divide-y divide-[#1f2127] overflow-hidden rounded-xl border border-[#23242a] bg-[#141518]">
+        <h1 className="text-[22px] font-semibold tracking-tight text-ink">Profile</h1>
+        <div data-profile-card className="mt-8 divide-y divide-surface-hover overflow-hidden rounded-xl border border-line bg-surface-panel">
         <ProfileRow name="picture" label="Profile picture" description={avatar ? undefined : "PNG, JPEG, WebP or GIF"}>
           {avatar ? (
             <button
               type="button"
-              className="text-[12px] text-[#7d7e88] transition-colors hover:text-[#e6e7ec] disabled:opacity-50"
+              className="text-[12px] text-ink-muted transition-colors hover:text-ink disabled:opacity-50"
               disabled={pending}
               onClick={() => void save({ avatarMediaId: null }, "Avatar removed")}
             >
@@ -182,7 +182,7 @@ export function ProfileForm({ profile }: { profile: ProfileRecord }) {
           </button>
         </ProfileRow>
         <ProfileRow name="email" label="Email">
-          <span className="text-[13px] text-[#c8c9d1]">{profile.email}</span>
+          <span className="text-[13px] text-ink">{profile.email}</span>
         </ProfileRow>
         <ProfileRow name="name" label="Full name">
           <input

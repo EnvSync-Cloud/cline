@@ -81,7 +81,7 @@ export function WorkflowManager({ workflows, projects, boards }: { workflows: Wo
       }
     >
       <div className="flex items-center gap-2">
-        <span className="text-[13px] text-[#8a8b91]">Workflow</span>
+        <span className="text-[13px] text-ink-muted">Workflow</span>
         <WorkflowSelect workflows={workflows} selectedId={selectedId} onChange={choose} />
       </div>
 
@@ -104,12 +104,12 @@ export function WorkflowManager({ workflows, projects, boards }: { workflows: Wo
             </div>
             <SettingsList>
               {selected.states.map((state) => (
-                <div key={state.id} className="group flex h-[40px] items-center gap-2.5 border-t border-[#1f2127] px-3 text-[13px] first:border-t-0">
+                <div key={state.id} className="group flex h-[40px] items-center gap-2.5 border-t border-surface-hover px-3 text-[13px] first:border-t-0">
                   <StatusRing category={state.category === "unstarted" ? "planned" : state.category} color={CATEGORY_COLOR[state.category]} />
-                  <span className="text-[#e6e6e8]">{state.name}</span>
-                  <span className="text-[12px] text-[#6b6c72]">{humanize(state.category)}</span>
+                  <span className="text-ink">{state.name}</span>
+                  <span className="text-[12px] text-ink-faint">{humanize(state.category)}</span>
                   {state.isRelease ? (
-                    <span className="inline-flex h-[20px] items-center gap-1 rounded-full border border-[#2b2c31] px-1.5 text-[11px] text-[#a0a1a7]">
+                    <span className="inline-flex h-[20px] items-center gap-1 rounded-full border border-line-strong px-1.5 text-[11px] text-ink-muted">
                       <Rocket className="h-3 w-3" /> Release
                     </span>
                   ) : null}
@@ -119,7 +119,7 @@ export function WorkflowManager({ workflows, projects, boards }: { workflows: Wo
               ))}
               {adding ? (
                 <form
-                  className="flex h-[44px] items-center gap-2 border-t border-[#1f2127] bg-[#1a1b1e] px-3 first:border-t-0"
+                  className="flex h-[44px] items-center gap-2 border-t border-surface-hover bg-surface-raised px-3 first:border-t-0"
                   onSubmit={(event) => {
                     event.preventDefault();
                     void run(() => saveWorkflowStateAction({ workflowId: selected.id, name: adding.name, category: adding.category, isRelease: adding.isRelease }), "State added").then((ok) => ok && setAdding(null));
@@ -132,7 +132,7 @@ export function WorkflowManager({ workflows, projects, boards }: { workflows: Wo
                     options={WORKFLOW_CATEGORIES.map((item) => ({ value: item, label: humanize(item), icon: <StatusRing category={item === "unstarted" ? "planned" : item} color={CATEGORY_COLOR[item]} /> }))}
                     onChange={(category) => setAdding({ ...adding, category: category as WorkflowCategory })}
                   />
-                  <span className="flex items-center gap-1.5 text-[12px] text-[#8a8b91]">
+                  <span className="flex items-center gap-1.5 text-[12px] text-ink-muted">
                     Release <SettingsSwitch label="Release stage" checked={adding.isRelease} onCheckedChange={(isRelease) => setAdding({ ...adding, isRelease })} />
                   </span>
                   <button type="button" className={settingsGhostButtonClass} onClick={() => setAdding(null)}>
@@ -156,7 +156,7 @@ export function WorkflowManager({ workflows, projects, boards }: { workflows: Wo
               <SettingsList className="overflow-x-auto">
                 <table className="w-full text-[12px]">
                   <thead>
-                    <tr className="border-b border-[#1f2127] text-[#6b6c72]">
+                    <tr className="border-b border-surface-hover text-ink-faint">
                       <th className="h-[34px] px-3 text-left font-normal">From → To</th>
                       {selected.states.map((state) => (
                         <th key={state.id} className="h-[34px] px-2 text-center font-normal">
@@ -167,15 +167,15 @@ export function WorkflowManager({ workflows, projects, boards }: { workflows: Wo
                   </thead>
                   <tbody>
                     {selected.states.map((from) => (
-                      <tr key={from.id} className="border-t border-[#1f2127] first:border-t-0">
-                        <td className="h-[38px] px-3 text-[13px] text-[#e6e6e8]">{from.name}</td>
+                      <tr key={from.id} className="border-t border-surface-hover first:border-t-0">
+                        <td className="h-[38px] px-3 text-[13px] text-ink">{from.name}</td>
                         {selected.states.map((to) => {
                           const key = `${from.id}:${to.id}`;
                           const on = edges.has(key);
                           return (
                             <td key={to.id} className="px-2 text-center">
                               {from.id === to.id ? (
-                                <span className="text-[#3a3b41]">—</span>
+                                <span className="text-line-strong">—</span>
                               ) : (
                                 <button
                                   type="button"
@@ -190,7 +190,7 @@ export function WorkflowManager({ workflows, projects, boards }: { workflows: Wo
                                       return next;
                                     })
                                   }
-                                  className={cn("mx-auto flex h-4 w-4 items-center justify-center rounded-[4px] border transition-colors", on ? "border-[#5e6ad2] bg-[#5e6ad2] text-white" : "border-[#3a3b41] hover:border-[#55565d]")}
+                                  className={cn("mx-auto flex h-4 w-4 items-center justify-center rounded-[4px] border transition-colors", on ? "border-[#5e6ad2] bg-[#5e6ad2] text-white" : "border-line-strong hover:border-line-strong")}
                                 >
                                   {on ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
                                 </button>
@@ -202,7 +202,7 @@ export function WorkflowManager({ workflows, projects, boards }: { workflows: Wo
                     ))}
                   </tbody>
                 </table>
-                <div className="flex items-center justify-end gap-2 border-t border-[#1f2127] px-3 py-2.5">
+                <div className="flex items-center justify-end gap-2 border-t border-surface-hover px-3 py-2.5">
                   {edgesDirty ? (
                     <button type="button" className={settingsGhostButtonClass} onClick={() => setEdges(edgeSet(selected))}>
                       Reset
@@ -278,13 +278,13 @@ function WorkflowSelect({
           )}
         >
           <span className="flex min-w-0 items-center gap-2">
-            <GitBranch className="h-3.5 w-3.5 shrink-0 text-[#a0a1a7]" />
-            <span className="truncate text-[13px] text-[#e6e6e8]">{current?.name ?? "Choose a workflow"}</span>
+            <GitBranch className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
+            <span className="truncate text-[13px] text-ink">{current?.name ?? "Choose a workflow"}</span>
             {current?.isDefault ? (
-              <span className="shrink-0 rounded-full border border-[#2b2c31] px-1.5 text-[11px] leading-[16px] text-[#8a8b91]">Default</span>
+              <span className="shrink-0 rounded-full border border-line-strong px-1.5 text-[11px] leading-[16px] text-ink-muted">Default</span>
             ) : null}
           </span>
-          <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-[#6b6c72]" />
+          <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-ink-faint" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className={cn(settingsMenuClass, "w-64")}>
@@ -306,7 +306,7 @@ function WorkflowSelect({
                 <GitBranch className="text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate text-left">{workflow.name}</span>
                 {workflow.isDefault ? <span className={settingsMenuHintClass}>Default</span> : null}
-                {on ? <Check className="text-[#e6e6e8]" /> : null}
+                {on ? <Check className="text-ink" /> : null}
               </button>
             );
           })}

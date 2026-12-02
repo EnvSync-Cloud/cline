@@ -46,17 +46,17 @@ const RESULT_MESSAGES: Record<string, [string, string?]> = {
 
 function StatusBadge({ status }: { status: "none" | AppSummary["status"] }) {
   const map = {
-    none: ["Not registered", "bg-[#26272c] text-[#9b9ca3]"],
+    none: ["Not registered", "bg-line text-ink-muted"],
     pending_install: ["Registered — awaiting install", "bg-amber-500/10 text-amber-300"],
     connected: ["Connected", "bg-emerald-500/10 text-emerald-300"],
-    disconnected: ["Disconnected", "bg-[#26272c] text-[#9b9ca3]"],
+    disconnected: ["Disconnected", "bg-line text-ink-muted"],
   } as const;
   const [label, tone] = map[status];
   return <span className={cn("inline-flex h-[22px] items-center gap-1.5 rounded-full px-2 text-[12px] font-medium", tone)}>{label}</span>;
 }
 
 function Mono({ children }: { children: React.ReactNode }) {
-  return <span className="font-mono text-[12px] text-[#c8c9ce]">{children}</span>;
+  return <span className="font-mono text-[12px] text-ink">{children}</span>;
 }
 
 export function GithubConnections() {
@@ -96,7 +96,7 @@ export function GithubConnections() {
     }
   }
 
-  if (!status) return <div className="h-[180px] animate-pulse rounded-[8px] border border-[#24252a] bg-[#17181b]" />;
+  if (!status) return <div className="h-[180px] animate-pulse rounded-[8px] border border-line bg-surface-raised" />;
   const app = status.app;
   const registerHref = `/api/integrations/github/manifest/start${org.trim() ? `?org=${encodeURIComponent(org.trim())}` : ""}`;
 
@@ -109,7 +109,7 @@ export function GithubConnections() {
         {app ? (
           <>
             <SettingsRow label="App" description={app.ownerLogin ? `Owned by ${app.ownerLogin}` : "Owned by a personal account"}>
-              <a className="inline-flex items-center gap-1 text-[13px] text-[#c8c9ce] hover:text-foreground" href={app.htmlUrl} target="_blank" rel="noreferrer">
+              <a className="inline-flex items-center gap-1 text-[13px] text-ink hover:text-foreground" href={app.htmlUrl} target="_blank" rel="noreferrer">
                 <Mono>{app.slug}</Mono>
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>

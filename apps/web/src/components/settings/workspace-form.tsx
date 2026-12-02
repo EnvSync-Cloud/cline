@@ -198,7 +198,7 @@ export function WorkspaceForm({ settings, logoUrl }: { settings: WorkspaceSettin
               className={cn(settingsInputClass, "w-full")}
             />
             {zoneQuery !== null ? (
-              <div className="absolute right-0 z-20 mt-1 max-h-48 w-full overflow-auto rounded-lg border border-white/[0.09] bg-[#1b1c20] p-1 shadow-xl">
+              <div className="absolute right-0 z-20 mt-1 max-h-48 w-full overflow-auto rounded-lg border border-white/[0.09] bg-surface-overlay p-1 shadow-xl">
                 {zoneMatches.length === 0 ? <div className="px-2 py-1.5 text-[12px] text-muted-foreground">No matching time zone</div> : null}
                 {zoneMatches.map((zone) => (
                   <button

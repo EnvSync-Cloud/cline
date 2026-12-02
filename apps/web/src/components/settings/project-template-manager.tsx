@@ -63,9 +63,9 @@ export function ProjectTemplateManager({ templates, statuses }: { templates: Pro
             void save(form, form.id ? "Template saved" : "Template created").then((ok) => ok && setForm(null));
           }}
         >
-          <div className="rounded-[8px] border border-[#24252a] bg-[#17181b]">
+          <div className="rounded-[8px] border border-line bg-surface-raised">
             <div className="px-5 pb-4 pt-5">
-              <span className="mb-3 flex h-8 w-8 items-center justify-center rounded-md border border-[#2b2c31] bg-[#1f2024] text-[#8a8b91]">
+              <span className="mb-3 flex h-8 w-8 items-center justify-center rounded-md border border-line-strong bg-surface-hover text-ink-muted">
                 <Box className="h-4 w-4" />
               </span>
               <input
@@ -75,7 +75,7 @@ export function ProjectTemplateManager({ templates, statuses }: { templates: Pro
                 onChange={(event) => setForm({ ...form, name: event.target.value })}
                 placeholder="Template name"
                 aria-label="Template name"
-                className="w-full bg-transparent text-[18px] font-semibold text-[#e6e6e8] outline-none placeholder:text-[#4b4c52]"
+                className="w-full bg-transparent text-[18px] font-semibold text-ink outline-none placeholder:text-ink-faint"
               />
               <textarea
                 value={form.bodyMd}
@@ -83,10 +83,10 @@ export function ProjectTemplateManager({ templates, statuses }: { templates: Pro
                 placeholder="Write a summary that is copied onto new projects… Markdown is supported."
                 aria-label="Summary"
                 rows={7}
-                className="mt-2 w-full resize-y bg-transparent text-[13px] leading-relaxed text-[#c9c9cc] outline-none placeholder:text-[#4b4c52]"
+                className="mt-2 w-full resize-y bg-transparent text-[13px] leading-relaxed text-ink outline-none placeholder:text-ink-faint"
               />
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 border-t border-[#222327] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-surface-hover px-4 py-3">
               <PropertyPill
                 icon={<StatusRing category="backlog" />}
                 placeholder="Status"
@@ -150,28 +150,28 @@ export function ProjectTemplateManager({ templates, statuses }: { templates: Pro
             const priority = template.defaults.priority ?? "none";
             const health = template.defaults.health ?? "none";
             return (
-              <div key={template.id} className="group flex min-h-[52px] items-center gap-3 border-t border-[#1f2127] pl-3 pr-2 first:border-t-0 hover:bg-white/[0.02] focus-within:bg-white/[0.02]">
+              <div key={template.id} className="group flex min-h-[52px] items-center gap-3 border-t border-surface-hover pl-3 pr-2 first:border-t-0 hover:bg-white/[0.02] focus-within:bg-white/[0.02]">
                 <button type="button" aria-label={`Edit ${template.name}`} onClick={() => setForm(toForm(template))} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 text-left outline-none">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#2b2c31] bg-[#1f2024] text-[#8a8b91]">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line-strong bg-surface-hover text-ink-muted">
                     <Box className="h-3.5 w-3.5" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium text-[#e6e6e8]">{template.name}</span>
-                    <span className="block truncate text-[12px] text-[#8a8b91]">{template.bodyMd.split("\n").find((line) => line.trim()) || "No summary"}</span>
+                    <span className="block truncate text-[13px] font-medium text-ink">{template.name}</span>
+                    <span className="block truncate text-[12px] text-ink-muted">{template.bodyMd.split("\n").find((line) => line.trim()) || "No summary"}</span>
                   </span>
                   <span className="hidden shrink-0 items-center gap-1 md:flex">
                     {status ? (
-                      <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-[#2b2c31] px-2 text-[12px] text-[#a0a1a7]">
+                      <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-line-strong px-2 text-[12px] text-ink-muted">
                         <StatusRing category={status.category} color={status.color} /> {status.name}
                       </span>
                     ) : null}
                     {priority !== "none" ? (
-                      <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-[#2b2c31] px-2 text-[12px] text-[#a0a1a7]">
+                      <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-line-strong px-2 text-[12px] text-ink-muted">
                         <PriorityIcon priority={priority} /> {priorityLabel(priority)}
                       </span>
                     ) : null}
                     {health !== "none" ? (
-                      <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-[#2b2c31] px-2 text-[12px] text-[#a0a1a7]">
+                      <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-line-strong px-2 text-[12px] text-ink-muted">
                         <HealthDot value={health} /> {healthLabel(health)}
                       </span>
                     ) : null}

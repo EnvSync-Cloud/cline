@@ -14,7 +14,7 @@ export default async function ReleasePage({ params }: { params: Promise<{ id: st
   if (!release) notFound();
   const tree = await getReleaseTree(id);
   return (
-    <section className="min-h-screen bg-[#0f1012]">
+    <section className="min-h-screen bg-surface-base">
       <header className="flex h-12 items-center border-b border-white/[0.06] px-4">
         <h1 className="text-[13px] font-medium">{release.name}</h1>
       </header>

@@ -38,11 +38,11 @@ function Section({ title, description, action, children }: { title: string; desc
 
 function Row({ icon, title, subtitle, children }: { icon: ReactNode; title: ReactNode; subtitle?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="group flex min-h-[56px] items-center gap-3 border-t border-[#1f2127] px-4 py-2.5 first:border-t-0">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#2b2c31] bg-[#1f2024] text-[#8a8b91] [&_svg]:h-4 [&_svg]:w-4">{icon}</span>
+    <div className="group flex min-h-[56px] items-center gap-3 border-t border-surface-hover px-4 py-2.5 first:border-t-0">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line-strong bg-surface-hover text-ink-muted [&_svg]:h-4 [&_svg]:w-4">{icon}</span>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-medium text-[#e6e6e8]">{title}</div>
-        {subtitle ? <div className="mt-0.5 truncate text-[12px] text-[#8a8b91]">{subtitle}</div> : null}
+        <div className="truncate text-[13px] font-medium text-ink">{title}</div>
+        {subtitle ? <div className="mt-0.5 truncate text-[12px] text-ink-muted">{subtitle}</div> : null}
       </div>
       {children ? <div className="flex shrink-0 items-center gap-2">{children}</div> : null}
     </div>
@@ -54,7 +54,7 @@ function ago(value: string | null): string {
 }
 
 function Empty({ text }: { text: string }) {
-  return <p className="px-4 py-[18px] text-center text-[13px] text-[#6b6c72]">{text}</p>;
+  return <p className="px-4 py-[18px] text-center text-[13px] text-ink-faint">{text}</p>;
 }
 
 type SecurityState = Awaited<ReturnType<typeof loadSecurityAction>>;
@@ -139,7 +139,7 @@ export function SecurityPanel() {
       {others.length ? (
         <SettingsList className="-mt-6">
           <div className="flex h-[48px] items-center justify-between px-4">
-            <span className="text-[13px] text-[#e6e6e8]">
+            <span className="text-[13px] text-ink">
               {others.length} other {others.length === 1 ? "session" : "sessions"}
             </span>
             <button type="button" className={cn(settingsButtonClass, "h-7 px-2.5")} onClick={() => window.confirm("Sign out every other device?") && run(() => revokeOtherSessionsAction())}>
@@ -167,7 +167,7 @@ export function SecurityPanel() {
       >
         {name !== null ? (
           <form
-            className="flex items-center gap-2 border-b border-[#1f2127] bg-[#1a1b1e] px-3 py-2"
+            className="flex items-center gap-2 border-b border-surface-hover bg-surface-raised px-3 py-2"
             onSubmit={(event) => {
               event.preventDefault();
               void addPasskey().catch(passkeyError);
@@ -208,10 +208,10 @@ export function SecurityPanel() {
         }
       >
         {token ? (
-          <div className="border-b border-[#1f2127] bg-[#4cb782]/[0.05] px-4 py-3">
+          <div className="border-b border-surface-hover bg-[#4cb782]/[0.05] px-4 py-3">
             <p className="text-[12px] text-[#7fd1a6]">Copy this key now. It won't be shown again.</p>
             <div className="mt-2 flex items-center gap-2">
-              <code className="min-w-0 flex-1 select-all truncate rounded-md border border-[#24252a] bg-[#121315] px-2.5 py-1.5 font-mono text-[12px] text-[#e6e6e8]">{token}</code>
+              <code className="min-w-0 flex-1 select-all truncate rounded-md border border-line bg-surface-panel px-2.5 py-1.5 font-mono text-[12px] text-ink">{token}</code>
               <button type="button" className={cn(settingsButtonClass, "h-7 px-2.5")} onClick={() => void navigator.clipboard.writeText(token).then(() => toast("Copied"))}>
                 <Copy /> Copy
               </button>
@@ -223,7 +223,7 @@ export function SecurityPanel() {
         ) : null}
         {creatingKey ? (
           <form
-            className="flex flex-wrap items-center gap-2 border-b border-[#1f2127] bg-[#1a1b1e] px-3 py-2"
+            className="flex flex-wrap items-center gap-2 border-b border-surface-hover bg-surface-raised px-3 py-2"
             onSubmit={(event) => {
               event.preventDefault();
               void createKey().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Could not create the key"));
@@ -249,7 +249,7 @@ export function SecurityPanel() {
         ) : null}
         {keys.length === 0 && !creatingKey ? <Empty text="No API keys created" /> : null}
         {keys.map((key) => (
-          <Row key={key.id} icon={<KeyRound />} title={<span>{key.name} <span className="font-mono text-[12px] font-normal text-[#6b6c72]">cln_pat_{key.prefix}_…</span></span>} subtitle={`${key.scopes.join(", ") || "No scopes"} · Last used ${ago(key.lastUsedAt)}`}>
+          <Row key={key.id} icon={<KeyRound />} title={<span>{key.name} <span className="font-mono text-[12px] font-normal text-ink-faint">cln_pat_{key.prefix}_…</span></span>} subtitle={`${key.scopes.join(", ") || "No scopes"} · Last used ${ago(key.lastUsedAt)}`}>
             <RowMenu label={`${key.name} actions`} actions={[{ label: "Revoke key", icon: <Trash2 />, danger: true, onSelect: () => window.confirm(`Revoke “${key.name}”? Anything using it stops working.`) && run(() => revokeApiKeyAction(key.id)) }]} />
           </Row>
         ))}

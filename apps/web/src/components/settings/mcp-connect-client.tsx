@@ -56,11 +56,11 @@ export function McpConnectClient({ serverUrl }: { serverUrl: string }) {
         <h2 className="text-[13px] font-medium text-foreground">Connect your AI client</h2>
         <p className="mt-0.5 text-[12px] text-muted-foreground">Point Cursor or Claude Desktop at this workspace over MCP. Tools use your permissions.</p>
       </div>
-      <div className="overflow-hidden rounded-xl border border-[#23242a] bg-[#141518]">
-        <div className="flex min-h-[44px] items-center justify-between gap-4 border-b border-[#23242a] px-4 py-2.5">
+      <div className="overflow-hidden rounded-xl border border-line bg-surface-panel">
+        <div className="flex min-h-[44px] items-center justify-between gap-4 border-b border-line px-4 py-2.5">
           <div className="min-w-0">
-            <div className="text-[13px] font-medium text-[#e6e6e8]">Server URL</div>
-            <p className="mt-0.5 truncate font-mono text-[12px] text-[#8a8b91]" data-testid="mcp-server-url">
+            <div className="text-[13px] font-medium text-ink">Server URL</div>
+            <p className="mt-0.5 truncate font-mono text-[12px] text-ink-muted" data-testid="mcp-server-url">
               {serverUrl}
             </p>
           </div>
@@ -69,21 +69,21 @@ export function McpConnectClient({ serverUrl }: { serverUrl: string }) {
             {copied === "url" ? "Copied" : "Copy"}
           </button>
         </div>
-        <div className="flex min-h-[44px] items-center justify-between gap-4 border-b border-[#23242a] px-4 py-2.5">
+        <div className="flex min-h-[44px] items-center justify-between gap-4 border-b border-line px-4 py-2.5">
           <div className="min-w-0">
-            <div className="text-[13px] font-medium text-[#e6e6e8]">Transport</div>
-            <p className="mt-0.5 text-[12px] text-[#8a8b91]">Streamable HTTP</p>
+            <div className="text-[13px] font-medium text-ink">Transport</div>
+            <p className="mt-0.5 text-[12px] text-ink-muted">Streamable HTTP</p>
           </div>
         </div>
-        <div className="flex min-h-[44px] items-center justify-between gap-4 border-b border-[#23242a] px-4 py-2.5">
+        <div className="flex min-h-[44px] items-center justify-between gap-4 border-b border-line px-4 py-2.5">
           <div className="min-w-0">
-            <div className="text-[13px] font-medium text-[#e6e6e8]">Authentication</div>
-            <p className="mt-0.5 text-[12px] leading-snug text-[#8a8b91]">
-              <span className="font-mono text-[11px] text-[#c9c9cc]">Authorization: Bearer cln_pat_…</span> from a{" "}
+            <div className="text-[13px] font-medium text-ink">Authentication</div>
+            <p className="mt-0.5 text-[12px] leading-snug text-ink-muted">
+              <span className="font-mono text-[11px] text-ink">Authorization: Bearer cln_pat_…</span> from a{" "}
               <Link href="/settings/account/security" className="text-[#a5b4fc] hover:underline">
                 Personal API key
               </Link>
-              . OAuth tokens (<span className="font-mono text-[11px] text-[#c9c9cc]">cln_oat_</span>) also work.
+              . OAuth tokens (<span className="font-mono text-[11px] text-ink">cln_oat_</span>) also work.
             </p>
           </div>
           <Link href="/settings/account/security" className={cn(settingsButtonClass, "h-7 px-2.5")}>
@@ -92,7 +92,7 @@ export function McpConnectClient({ serverUrl }: { serverUrl: string }) {
         </div>
         <div className="px-4 py-3">
           <div className="mb-2.5 flex items-center justify-between gap-3">
-            <div className="inline-flex rounded-[6px] border border-[#23242a] bg-[#1a1b1e] p-0.5" role="tablist" aria-label="Client config">
+            <div className="inline-flex rounded-[6px] border border-line bg-surface-raised p-0.5" role="tablist" aria-label="Client config">
               {(
                 [
                   ["cursor", "Cursor"],
@@ -106,7 +106,7 @@ export function McpConnectClient({ serverUrl }: { serverUrl: string }) {
                   aria-selected={tab === id}
                   className={cn(
                     "h-6 rounded-[5px] px-2 text-[12px] font-medium transition-colors",
-                    tab === id ? "bg-[#26272c] text-[#e6e6e8]" : "text-[#8a8b91] hover:text-[#e6e6e8]",
+                    tab === id ? "bg-line text-ink" : "text-ink-muted hover:text-ink",
                   )}
                   onClick={() => setTab(id)}
                 >
@@ -120,18 +120,18 @@ export function McpConnectClient({ serverUrl }: { serverUrl: string }) {
             </button>
           </div>
           {tab === "claude" ? (
-            <p className="mb-2 text-[12px] leading-snug text-[#8a8b91]">
-              Claude Desktop’s config file only launches local stdio processes, so this uses <span className="font-mono text-[11px] text-[#c9c9cc]">mcp-remote</span> to speak Streamable HTTP. Paste it into{" "}
-              <span className="font-mono text-[11px] text-[#c9c9cc]">claude_desktop_config.json</span> and replace the placeholder with your key.
+            <p className="mb-2 text-[12px] leading-snug text-ink-muted">
+              Claude Desktop’s config file only launches local stdio processes, so this uses <span className="font-mono text-[11px] text-ink">mcp-remote</span> to speak Streamable HTTP. Paste it into{" "}
+              <span className="font-mono text-[11px] text-ink">claude_desktop_config.json</span> and replace the placeholder with your key.
             </p>
           ) : (
-            <p className="mb-2 text-[12px] leading-snug text-[#8a8b91]">
-              Add this to <span className="font-mono text-[11px] text-[#c9c9cc]">~/.cursor/mcp.json</span> or <span className="font-mono text-[11px] text-[#c9c9cc]">.cursor/mcp.json</span>, then replace the placeholder with your key.
+            <p className="mb-2 text-[12px] leading-snug text-ink-muted">
+              Add this to <span className="font-mono text-[11px] text-ink">~/.cursor/mcp.json</span> or <span className="font-mono text-[11px] text-ink">.cursor/mcp.json</span>, then replace the placeholder with your key.
             </p>
           )}
           <pre
             data-testid="mcp-client-snippet"
-            className="overflow-x-auto rounded-[8px] border border-[#23242a] bg-[#0f1012] px-3 py-2.5 font-mono text-[12px] leading-relaxed text-[#c9c9cc]"
+            className="overflow-x-auto rounded-[8px] border border-line bg-surface-base px-3 py-2.5 font-mono text-[12px] leading-relaxed text-ink"
           >
             {snippet}
           </pre>
@@ -145,11 +145,11 @@ export function McpConnectClient({ serverUrl }: { serverUrl: string }) {
 export function McpConnectHint({ className }: { className?: string } = {}) {
   return (
     <section data-testid="mcp-connect-hint" className={className}>
-      <div className="overflow-hidden rounded-xl border border-[#23242a] bg-[#141518]">
+      <div className="overflow-hidden rounded-xl border border-line bg-surface-panel">
         <div className="flex min-h-[44px] items-center justify-between gap-4 px-4 py-2.5">
           <div className="min-w-0">
-            <div className="text-[13px] font-medium text-[#e6e6e8]">Connect your AI client</div>
-            <p className="mt-0.5 text-[12px] leading-snug text-[#8a8b91]">Point Cursor or Claude Desktop at this workspace over MCP. Tools use your permissions.</p>
+            <div className="text-[13px] font-medium text-ink">Connect your AI client</div>
+            <p className="mt-0.5 text-[12px] leading-snug text-ink-muted">Point Cursor or Claude Desktop at this workspace over MCP. Tools use your permissions.</p>
           </div>
           <Link href="/settings/integrations/mcp" className={cn(settingsButtonClass, "h-7 px-2.5")}>
             View setup

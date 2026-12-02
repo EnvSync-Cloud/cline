@@ -226,7 +226,7 @@ export function AgentHome({ userId, firstName, sendKey }: { userId: string; firs
   }
 
   const composer = (
-    <div className="rounded-2xl border border-white/[0.06] bg-[#141517] p-2.5">
+    <div className="rounded-2xl border border-white/[0.06] bg-surface-panel p-2.5">
       <textarea
         ref={box}
         rows={1}
@@ -245,14 +245,14 @@ export function AgentHome({ userId, firstName, sendKey }: { userId: string; firs
         <div className="relative flex items-center gap-1">
           <button
             type="button"
-            className="inline-flex h-7 max-w-[220px] items-center gap-1 rounded-full border border-white/[0.06] bg-[#0f1012] px-2.5 text-[12px] text-foreground"
+            className="inline-flex h-7 max-w-[220px] items-center gap-1 rounded-full border border-white/[0.06] bg-surface-base px-2.5 text-[12px] text-foreground"
             onClick={() => (provider?.configured ? setMenuOpen((open) => !open) : setSettingsOpen(true))}
           >
             <span className="truncate">{provider?.model || "Add model"}</span>
             <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" />
           </button>
           {menuOpen ? (
-            <div className="absolute bottom-9 left-0 z-30 w-56 rounded-lg border border-white/[0.06] bg-[#141517] p-1 shadow-lg">
+            <div className="absolute bottom-9 left-0 z-30 w-56 rounded-lg border border-white/[0.06] bg-surface-panel p-1 shadow-lg">
               {modelChoices.map((model) => (
                 <button key={model} type="button" className="block w-full truncate rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-white/[0.04]" onClick={() => void pickModel(model)}>
                   {model}
@@ -286,7 +286,7 @@ export function AgentHome({ userId, firstName, sendKey }: { userId: string; firs
   );
 
   return (
-    <div className="flex h-[calc(100dvh-1rem)] min-h-0 flex-col overflow-hidden bg-[#0f1012] text-[13px]">
+    <div className="flex h-[calc(100dvh-1rem)] min-h-0 flex-col overflow-hidden bg-surface-base text-[13px]">
       <TopBar
         actions={
           <>
@@ -315,7 +315,7 @@ export function AgentHome({ userId, firstName, sendKey }: { userId: string; firs
         {historyOpen ? (
           <>
             <button type="button" aria-label="Close conversations" className="absolute inset-0 z-10 bg-black/40 md:hidden" onClick={() => setHistoryOpen(false)} />
-            <aside className="absolute inset-y-0 left-0 z-20 flex w-60 flex-col border-r border-white/[0.06] bg-[#141517] md:static">
+            <aside className="absolute inset-y-0 left-0 z-20 flex w-60 flex-col border-r border-white/[0.06] bg-surface-panel md:static">
               <div className="flex h-10 items-center px-3 text-[12px] text-muted-foreground">Conversations</div>
               <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
                 {threads.length === 0 ? <p className="px-2 py-1 text-[12px] text-muted-foreground">No conversations</p> : null}
@@ -349,7 +349,7 @@ export function AgentHome({ userId, firstName, sendKey }: { userId: string; firs
               {notice ? <p className="mt-3 text-[12px] text-[#f2c94c]">{notice}</p> : null}
               <div className="mt-4 flex max-w-[680px] flex-wrap justify-center gap-2">
                 {PROMPTS.map((prompt) => (
-                  <button key={prompt} type="button" className="rounded-full border border-white/[0.06] bg-[#141517] px-3 py-1 text-[12px] text-muted-foreground hover:text-foreground" onClick={() => void send(prompt)}>
+                  <button key={prompt} type="button" className="rounded-full border border-white/[0.06] bg-surface-panel px-3 py-1 text-[12px] text-muted-foreground hover:text-foreground" onClick={() => void send(prompt)}>
                     {prompt}
                   </button>
                 ))}

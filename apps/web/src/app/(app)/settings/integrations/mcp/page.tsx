@@ -13,7 +13,7 @@ export default async function IntegrationsMcpPage() {
     <SettingsPage title="MCP" description="Connect Cursor or Claude Desktop to this workspace. Tools run with your permissions.">
       <McpConnectClient serverUrl={serverUrl} />
       {session?.user.role === "admin" ? (
-        <p className="px-0.5 text-[12px] text-[#8a8b91]">
+        <p className="px-0.5 text-[12px] text-ink-muted">
           Admins can also{" "}
           <Link href="/settings/administration/mcp" className="text-[#a5b4fc] hover:underline">
             manage workspace MCP connectors

@@ -28,7 +28,7 @@ function useSave() {
 }
 
 const readOnlyValue = (icon: React.ReactNode, text: string) => (
-  <span className="inline-flex items-center gap-2 text-[13px] text-[#a0a1a7]">
+  <span className="inline-flex items-center gap-2 text-[13px] text-ink-muted">
     {icon}
     {text}
   </span>
@@ -76,7 +76,7 @@ export function InitiativeDefaultsForm({ defaults, readOnly }: { defaults: { sta
           )}
         </SettingsRow>
       </SettingsSection>
-      {readOnly ? <p className="text-[12px] text-[#6b6c72]">Only admins can change these defaults.</p> : null}
+      {readOnly ? <p className="text-[12px] text-ink-faint">Only admins can change these defaults.</p> : null}
     </SettingsShell>
   );
 }
@@ -84,7 +84,7 @@ export function InitiativeDefaultsForm({ defaults, readOnly }: { defaults: { sta
 export function ReleaseDefaultsForm({ defaults, readOnly }: { defaults: { status: string }; readOnly?: boolean }) {
   const save = useSave();
   const [status, setStatus] = useState(defaults.status);
-  const icon = (item: string) => (item === "released" ? <Rocket className="h-3.5 w-3.5 text-[#4cb782]" /> : item === "archived" ? <Archive className="h-3.5 w-3.5 text-[#8a8b91]" /> : <CircleDashed className="h-3.5 w-3.5 text-[#8a8b91]" />);
+  const icon = (item: string) => (item === "released" ? <Rocket className="h-3.5 w-3.5 text-[#4cb782]" /> : item === "archived" ? <Archive className="h-3.5 w-3.5 text-ink-muted" /> : <CircleDashed className="h-3.5 w-3.5 text-ink-muted" />);
   return (
     <SettingsShell title="Releases" description="Marking a release as released moves its issues forward when their workflow allows it.">
       <SettingsSection title="Defaults">
@@ -105,7 +105,7 @@ export function ReleaseDefaultsForm({ defaults, readOnly }: { defaults: { status
           )}
         </SettingsRow>
       </SettingsSection>
-      {readOnly ? <p className="text-[12px] text-[#6b6c72]">Only admins can change these defaults.</p> : null}
+      {readOnly ? <p className="text-[12px] text-ink-faint">Only admins can change these defaults.</p> : null}
     </SettingsShell>
   );
 }

@@ -53,7 +53,7 @@ export function IntegrationsDirectory({ cards }: { cards: CatalogCard[] }) {
   return (
     <div className="flex flex-col gap-6">
       <label className="relative block">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6b6c72]" />
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -61,38 +61,38 @@ export function IntegrationsDirectory({ cards }: { cards: CatalogCard[] }) {
           className={`${settingsInputClass} pl-8`}
         />
       </label>
-      {categories.length === 0 ? <p className="text-[13px] text-[#8a8b91]">No integrations match that search.</p> : null}
+      {categories.length === 0 ? <p className="text-[13px] text-ink-muted">No integrations match that search.</p> : null}
       {categories.map((category) => (
         <section key={category}>
           <h2 className="mb-2 px-0.5 text-[13px] font-medium text-foreground">{category}</h2>
-          <div className="overflow-hidden rounded-[8px] border border-[#24252a] bg-[#17181b]">
+          <div className="overflow-hidden rounded-[8px] border border-line bg-surface-raised">
             {groups.get(category)!.map((card) => (
-              <Link key={card.id} href={card.href} className="group flex min-h-[72px] items-center gap-3 border-t border-[#1f2127] px-4 py-3 first:border-t-0 hover:bg-white/[0.02]">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-[#2b2c31] bg-[#1f2024] text-[12px] font-semibold uppercase text-[#a5b4fc]">
+              <Link key={card.id} href={card.href} className="group flex min-h-[72px] items-center gap-3 border-t border-surface-hover px-4 py-3 first:border-t-0 hover:bg-white/[0.02]">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-line-strong bg-surface-hover text-[12px] font-semibold uppercase text-[#a5b4fc]">
                   {card.label.slice(0, 1)}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
-                    <span className="text-[13px] font-medium text-[#e6e6e8]">{card.label}</span>
+                    <span className="text-[13px] font-medium text-ink">{card.label}</span>
                     {card.connected ? (
                       <span className="inline-flex h-[18px] items-center rounded-full border border-[#4cb782]/30 bg-[#4cb782]/[0.08] px-1.5 text-[10px] text-[#7fd1a6]">Connected</span>
                     ) : (
-                      <span className="inline-flex h-[18px] items-center rounded-full border border-[#2b2c31] px-1.5 text-[10px] text-[#8a8b91]">Connect</span>
+                      <span className="inline-flex h-[18px] items-center rounded-full border border-line-strong px-1.5 text-[10px] text-ink-muted">Connect</span>
                     )}
                   </span>
-                  <span className="mt-0.5 block truncate text-[12px] text-[#8a8b91]">{card.description}</span>
+                  <span className="mt-0.5 block truncate text-[12px] text-ink-muted">{card.description}</span>
                   {card.capabilities.length > 0 ? (
                     <span className="mt-1.5 flex flex-wrap gap-1">
                       {card.capabilities.map((cap) => (
-                        <span key={cap} className="rounded-[4px] border border-[#2b2c31] px-1.5 py-px text-[10px] uppercase tracking-wide text-[#8a8b91]">
+                        <span key={cap} className="rounded-[4px] border border-line-strong px-1.5 py-px text-[10px] uppercase tracking-wide text-ink-muted">
                           {cap}
                         </span>
                       ))}
                     </span>
                   ) : null}
                 </span>
-                <span className="hidden text-[12px] text-[#8a8b91] sm:inline">{card.statusLabel}</span>
-                <ChevronRight className="h-4 w-4 text-[#6b6c72] transition-colors group-hover:text-[#e6e6e8]" />
+                <span className="hidden text-[12px] text-ink-muted sm:inline">{card.statusLabel}</span>
+                <ChevronRight className="h-4 w-4 text-ink-faint transition-colors group-hover:text-ink" />
               </Link>
             ))}
           </div>

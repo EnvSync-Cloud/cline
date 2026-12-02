@@ -246,7 +246,7 @@ export function NewIssueDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
-          "top-[12%] w-[calc(100vw-2rem)] gap-0 overflow-visible rounded-xl border-white/[0.1] bg-[#1a1b1e] p-0 shadow-2xl transition-[max-width] duration-150",
+          "top-[12%] w-[calc(100vw-2rem)] gap-0 overflow-visible rounded-xl border-white/[0.1] bg-surface-raised p-0 shadow-2xl transition-[max-width] duration-150",
           expanded ? "max-w-[860px]" : "max-w-[680px]",
         )}
         onKeyDown={(event) => {

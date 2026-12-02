@@ -7,7 +7,7 @@ import { Check } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 /** Shared Linear dark popover chrome for every dropdown in the issue right rail. */
-export const RAIL_POPOVER = "z-50 w-[236px] overflow-hidden rounded-lg border border-white/[0.1] bg-[#1c1d21] p-0 text-popover-foreground shadow-2xl";
+export const RAIL_POPOVER = "z-50 w-[236px] overflow-hidden rounded-lg border border-white/[0.1] bg-surface-overlay p-0 text-popover-foreground shadow-2xl";
 
 export type RailOption = {
   id: string;

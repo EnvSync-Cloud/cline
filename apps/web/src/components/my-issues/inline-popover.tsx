@@ -28,7 +28,7 @@ export function stopRow(event: SyntheticEvent) {
 
 export function HintPill({ children }: { children: ReactNode }) {
   return (
-    <kbd className="pointer-events-none inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center gap-0.5 rounded-[4px] border border-white/[0.08] bg-white/[0.04] px-1 font-sans text-[11px] leading-none text-[#8a8f98]">
+    <kbd className="pointer-events-none inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center gap-0.5 rounded-[4px] border border-white/[0.08] bg-white/[0.04] px-1 font-sans text-[11px] leading-none text-ink-muted">
       {children}
     </kbd>
   );
@@ -160,9 +160,9 @@ export function InlinePopover({
         }}
         onEscapeKeyDown={() => triggerRef.current?.focus()}
         style={{ width }}
-        className="overflow-hidden rounded-lg border border-[#2a2b30] bg-[#1c1d20] p-0 text-[13px] text-[#e2e4e9] shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
+        className="overflow-hidden rounded-lg border border-line-strong bg-surface-overlay p-0 text-[13px] text-ink shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
       >
-        <div className="flex h-9 items-center gap-2 border-b border-[#2a2b30] px-3">
+        <div className="flex h-9 items-center gap-2 border-b border-line-strong px-3">
           <input
             autoFocus
             value={query}
@@ -170,18 +170,18 @@ export function InlinePopover({
             onKeyDown={onKeyDown}
             placeholder={placeholder}
             aria-label={placeholder}
-            className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-[#6b6f76]"
+            className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-ink-faint"
           />
           {hint ? <HintPill>{hint}</HintPill> : null}
         </div>
         <div ref={listRef} role="listbox" className="max-h-[300px] overflow-y-auto p-1">
-          {visible.length === 0 ? <div className="px-2.5 py-3 text-[12.5px] text-[#6b6f76]">{emptyText}</div> : null}
+          {visible.length === 0 ? <div className="px-2.5 py-3 text-[12.5px] text-ink-faint">{emptyText}</div> : null}
           {visible.map((item, index) => {
             const header = item.section && item.section !== lastSection ? item.section : null;
             lastSection = item.section;
             return (
               <div key={item.id}>
-                {header ? <div className={cn("px-2.5 pb-1 text-[11.5px] font-medium text-[#6b6f76]", index > 0 ? "mt-1 border-t border-[#2a2b30] pt-2" : "pt-1")}>{header}</div> : null}
+                {header ? <div className={cn("px-2.5 pb-1 text-[11.5px] font-medium text-ink-faint", index > 0 ? "mt-1 border-t border-line-strong pt-2" : "pt-1")}>{header}</div> : null}
                 <button
                   type="button"
                   role="option"
@@ -192,18 +192,18 @@ export function InlinePopover({
                     event.stopPropagation();
                     choose(item);
                   }}
-                  className={cn("flex h-8 w-full items-center gap-2.5 rounded-[5px] px-2.5 text-left text-[13px] outline-none", index === active ? "bg-white/[0.06] text-foreground" : "text-[#d0d3d8]")}
+                  className={cn("flex h-8 w-full items-center gap-2.5 rounded-[5px] px-2.5 text-left text-[13px] outline-none", index === active ? "bg-white/[0.06] text-foreground" : "text-ink")}
                 >
                   {item.checkbox ? (
                     <span className={cn("flex h-[14px] w-[14px] shrink-0 items-center justify-center rounded-[4px] border", item.checked ? "border-[#5e6ad2] bg-[#5e6ad2] text-white" : "border-white/[0.22]")}>
                       {item.checked ? <Check className="h-2.5 w-2.5" strokeWidth={3.5} /> : null}
                     </span>
                   ) : null}
-                  {item.icon ? <span className="flex w-4 shrink-0 items-center justify-center text-[#8a8f98]">{item.icon}</span> : null}
+                  {item.icon ? <span className="flex w-4 shrink-0 items-center justify-center text-ink-muted">{item.icon}</span> : null}
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  {item.meta ? <span className="shrink-0 text-[12px] text-[#6b6f76]">{item.meta}</span> : null}
-                  {!item.checkbox && item.checked ? <Check className="h-3.5 w-3.5 shrink-0 text-[#d0d3d8]" /> : null}
-                  {item.shortcut ? <span className="w-3 shrink-0 text-right text-[12px] tabular-nums text-[#6b6f76]">{item.shortcut}</span> : null}
+                  {item.meta ? <span className="shrink-0 text-[12px] text-ink-faint">{item.meta}</span> : null}
+                  {!item.checkbox && item.checked ? <Check className="h-3.5 w-3.5 shrink-0 text-ink" /> : null}
+                  {item.shortcut ? <span className="w-3 shrink-0 text-right text-[12px] tabular-nums text-ink-faint">{item.shortcut}</span> : null}
                 </button>
               </div>
             );

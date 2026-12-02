@@ -43,7 +43,7 @@ export function ProjectStatusManager({ statuses, readOnly }: { statuses: Project
 
   const editor = (current: Draft) => (
     <form
-      className="flex h-[44px] items-center gap-2 border-t border-[#1f2127] bg-[#1a1b1e] px-3 first:border-t-0"
+      className="flex h-[44px] items-center gap-2 border-t border-surface-hover bg-surface-raised px-3 first:border-t-0"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -75,16 +75,16 @@ export function ProjectStatusManager({ statuses, readOnly }: { statuses: Project
           const rows = statuses.filter((status) => status.category === category).sort((a, b) => a.position - b.position);
           const adding = draft && !draft.id && draft.category === category;
           return (
-            <div key={category} className={index ? "border-t border-[#24252a]" : ""}>
-              <div className="flex h-9 items-center justify-between bg-[#1a1b1e] px-3">
-                <span className="text-[12px] font-medium text-[#8a8b91]">
-                  {CATEGORY_LABEL[category]} <span className="ml-1 text-[#6b6c72]">{rows.length}</span>
+            <div key={category} className={index ? "border-t border-line" : ""}>
+              <div className="flex h-9 items-center justify-between bg-surface-raised px-3">
+                <span className="text-[12px] font-medium text-ink-muted">
+                  {CATEGORY_LABEL[category]} <span className="ml-1 text-ink-faint">{rows.length}</span>
                 </span>
                 {!readOnly ? (
                   <button
                     type="button"
                     aria-label={`Add ${CATEGORY_LABEL[category]} status`}
-                    className="flex h-6 w-6 items-center justify-center rounded-md text-[#8a8b91] hover:bg-[#26272c] hover:text-[#e6e6e8]"
+                    className="flex h-6 w-6 items-center justify-center rounded-md text-ink-muted hover:bg-line hover:text-ink"
                     onClick={() => setDraft({ id: null, name: "", category, color: CATEGORY_COLOR[category] })}
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -95,10 +95,10 @@ export function ProjectStatusManager({ statuses, readOnly }: { statuses: Project
                 draft?.id === status.id ? (
                   <div key={status.id}>{editor(draft)}</div>
                 ) : (
-                  <div key={status.id} className="group flex h-[40px] items-center gap-2.5 border-t border-[#1f2127] px-3 text-[13px] hover:bg-white/[0.02]" onDoubleClick={() => !readOnly && setDraft({ id: status.id, name: status.name, category: status.category, color: status.color })}>
+                  <div key={status.id} className="group flex h-[40px] items-center gap-2.5 border-t border-surface-hover px-3 text-[13px] hover:bg-white/[0.02]" onDoubleClick={() => !readOnly && setDraft({ id: status.id, name: status.name, category: status.category, color: status.color })}>
                     <StatusRing category={status.category} color={status.color} />
-                    <span className="flex-1 truncate text-[#e6e6e8]">{status.name}</span>
-                    {status.inUse ? <span className="text-[12px] text-[#6b6c72]">In use</span> : null}
+                    <span className="flex-1 truncate text-ink">{status.name}</span>
+                    {status.inUse ? <span className="text-[12px] text-ink-faint">In use</span> : null}
                     {!readOnly ? (
                       <RowMenu
                         label={`${status.name} actions`}
@@ -120,12 +120,12 @@ export function ProjectStatusManager({ statuses, readOnly }: { statuses: Project
                 ),
               )}
               {adding ? editor(draft) : null}
-              {rows.length === 0 && !adding ? <p className="border-t border-[#1f2127] px-3 py-2.5 text-[12px] text-[#6b6c72]">No statuses</p> : null}
+              {rows.length === 0 && !adding ? <p className="border-t border-surface-hover px-3 py-2.5 text-[12px] text-ink-faint">No statuses</p> : null}
             </div>
           );
         })}
       </SettingsList>
-      {readOnly ? <p className="text-[12px] text-[#6b6c72]">Only admins can change project statuses.</p> : null}
+      {readOnly ? <p className="text-[12px] text-ink-faint">Only admins can change project statuses.</p> : null}
     </SettingsShell>
   );
 }

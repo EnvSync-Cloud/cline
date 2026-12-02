@@ -140,7 +140,7 @@ export function IntegrationProviderPanel({ slug, label, description, docsUrl, fi
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-[13px] text-[#8a8b91]">
+      <p className="text-[13px] text-ink-muted">
         {description}{" "}
         <a href={docsUrl} target="_blank" rel="noreferrer" className="text-[#a5b4fc] hover:underline">
           Docs
@@ -148,26 +148,26 @@ export function IntegrationProviderPanel({ slug, label, description, docsUrl, fi
       </p>
       <div className="flex flex-wrap gap-1">
         {capabilities.map((cap) => (
-          <span key={cap} className="rounded-[4px] border border-[#2b2c31] px-1.5 py-px text-[10px] uppercase tracking-wide text-[#8a8b91]">
+          <span key={cap} className="rounded-[4px] border border-line-strong px-1.5 py-px text-[10px] uppercase tracking-wide text-ink-muted">
             {cap}
           </span>
         ))}
-        <span className={connected ? "rounded-full border border-[#4cb782]/30 bg-[#4cb782]/[0.08] px-2 text-[11px] text-[#7fd1a6]" : "rounded-full border border-[#2b2c31] px-2 text-[11px] text-[#8a8b91]"}>
+        <span className={connected ? "rounded-full border border-[#4cb782]/30 bg-[#4cb782]/[0.08] px-2 text-[11px] text-[#7fd1a6]" : "rounded-full border border-line-strong px-2 text-[11px] text-ink-muted"}>
           {connected ? "Connected" : "Not connected"}
         </span>
-        {initial.externalLogin ? <span className="text-[12px] text-[#8a8b91]">{initial.externalLogin}</span> : null}
+        {initial.externalLogin ? <span className="text-[12px] text-ink-muted">{initial.externalLogin}</span> : null}
       </div>
 
       {fields.length > 0 ? (
-        <section className="rounded-[8px] border border-[#24252a] bg-[#17181b] p-4">
-          <h2 className="mb-3 text-[13px] font-medium text-[#e6e6e8]">Credentials</h2>
+        <section className="rounded-[8px] border border-line bg-surface-raised p-4">
+          <h2 className="mb-3 text-[13px] font-medium text-ink">Credentials</h2>
           <div className="flex flex-col gap-3">
             {fields.map((field) => (
               <label key={field.key} className="flex flex-col gap-1">
-                <span className="text-[12px] text-[#c4c4c8]">
+                <span className="text-[12px] text-ink">
                   {field.label}
                   {field.required ? " *" : ""}
-                  {masked[field.key] ? <span className="ml-2 text-[#6b6c72]">saved {masked[field.key]}</span> : null}
+                  {masked[field.key] ? <span className="ml-2 text-ink-faint">saved {masked[field.key]}</span> : null}
                 </span>
                 {field.kind === "select" && field.options ? (
                   <select className={settingsInputClass} value={values[field.key] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))}>
@@ -188,7 +188,7 @@ export function IntegrationProviderPanel({ slug, label, description, docsUrl, fi
                     className={settingsInputClass}
                   />
                 )}
-                {field.help ? <span className="text-[11px] text-[#6b6c72]">{field.help}</span> : null}
+                {field.help ? <span className="text-[11px] text-ink-faint">{field.help}</span> : null}
               </label>
             ))}
           </div>
@@ -196,19 +196,19 @@ export function IntegrationProviderPanel({ slug, label, description, docsUrl, fi
             <button type="button" disabled={busy !== null} onClick={() => void onSave()} className="h-8 rounded-md bg-[#5e6ad2] px-3 text-[13px] text-white disabled:opacity-50">
               {connected ? "Save" : "Connect"}
             </button>
-            <button type="button" disabled={busy !== null || !connected} onClick={() => void onTest()} className="h-8 rounded-md border border-[#2b2c31] px-3 text-[13px] text-[#e6e6e8] disabled:opacity-50">
+            <button type="button" disabled={busy !== null || !connected} onClick={() => void onTest()} className="h-8 rounded-md border border-line-strong px-3 text-[13px] text-ink disabled:opacity-50">
               Test connection
             </button>
           </div>
         </section>
       ) : (
-        <p className="text-[13px] text-[#8a8b91]">This integration is configured on its dedicated page.</p>
+        <p className="text-[13px] text-ink-muted">This integration is configured on its dedicated page.</p>
       )}
 
       {extraSection === "trigger-rules" ? (
-        <section className="rounded-[8px] border border-[#24252a] bg-[#17181b] p-4">
-          <h2 className="mb-2 text-[13px] font-medium text-[#e6e6e8]">Event rules</h2>
-          <p className="mb-2 text-[12px] text-[#8a8b91]">JSON list of {"{ event, taskId, filter? }"}. event is issue.created, issue.completed, or issue.assigned. filter is matched against the issue title.</p>
+        <section className="rounded-[8px] border border-line bg-surface-raised p-4">
+          <h2 className="mb-2 text-[13px] font-medium text-ink">Event rules</h2>
+          <p className="mb-2 text-[12px] text-ink-muted">JSON list of {"{ event, taskId, filter? }"}. event is issue.created, issue.completed, or issue.assigned. filter is matched against the issue title.</p>
           <textarea value={rulesText} onChange={(event) => setRulesText(event.target.value)} rows={8} className={`${settingsInputClass} w-full font-mono text-[12px]`} />
           <button
             type="button"
@@ -237,9 +237,9 @@ export function IntegrationProviderPanel({ slug, label, description, docsUrl, fi
       ) : null}
 
       {extraSection === "discord" ? (
-        <section className="rounded-[8px] border border-[#24252a] bg-[#17181b] p-4">
-          <h2 className="mb-2 text-[13px] font-medium text-[#e6e6e8]">Project webhooks</h2>
-          <p className="mb-2 text-[12px] text-[#8a8b91]">
+        <section className="rounded-[8px] border border-line bg-surface-raised p-4">
+          <h2 className="mb-2 text-[13px] font-medium text-ink">Project webhooks</h2>
+          <p className="mb-2 text-[12px] text-ink-muted">
             Existing project update webhooks stay on{" "}
             <a href="/settings/projects/updates" className="text-[#a5b4fc] hover:underline">
               Settings → Projects → Updates
@@ -247,13 +247,13 @@ export function IntegrationProviderPanel({ slug, label, description, docsUrl, fi
             . URLs are not shown here. Inbound Discord interactions are not supported.
           </p>
           <ul className="mb-3 flex flex-col gap-1">
-            {(discordHooks ?? []).length === 0 ? <li className="text-[12px] text-[#6b6c72]">No project webhooks yet.</li> : null}
+            {(discordHooks ?? []).length === 0 ? <li className="text-[12px] text-ink-faint">No project webhooks yet.</li> : null}
             {(discordHooks ?? []).map((hook) => (
-              <li key={hook.id} className="text-[12px] text-[#c4c4c8]">
+              <li key={hook.id} className="text-[12px] text-ink">
                 <a href="/settings/projects/updates" className="text-[#a5b4fc] hover:underline">
                   {hook.projectId ?? "workspace"} · {hook.enabled ? "enabled" : "disabled"}
                 </a>
-                <span className="text-[#6b6c72]"> · {hook.events.join(", ")}</span>
+                <span className="text-ink-faint"> · {hook.events.join(", ")}</span>
               </li>
             ))}
           </ul>
@@ -275,7 +275,7 @@ export function IntegrationProviderPanel({ slug, label, description, docsUrl, fi
                 }
               })();
             }}
-            className="h-8 rounded-md border border-[#2b2c31] px-3 text-[13px] text-[#e6e6e8] disabled:opacity-50"
+            className="h-8 rounded-md border border-line-strong px-3 text-[13px] text-ink disabled:opacity-50"
           >
             Send test message
           </button>
@@ -283,42 +283,42 @@ export function IntegrationProviderPanel({ slug, label, description, docsUrl, fi
       ) : null}
 
       {webhook ? (
-        <section className="rounded-[8px] border border-[#24252a] bg-[#17181b] p-4">
-          <h2 className="mb-2 text-[13px] font-medium text-[#e6e6e8]">Webhook</h2>
-          <p className="mb-2 text-[12px] text-[#8a8b91]">{webhook.instructions}</p>
+        <section className="rounded-[8px] border border-line bg-surface-raised p-4">
+          <h2 className="mb-2 text-[13px] font-medium text-ink">Webhook</h2>
+          <p className="mb-2 text-[12px] text-ink-muted">{webhook.instructions}</p>
           <div className="flex items-center gap-2">
-            <code className="min-w-0 flex-1 truncate rounded-md border border-[#2b2c31] bg-[#1a1b1e] px-2 py-1.5 text-[12px] text-[#e6e6e8]">{webhook.url}</code>
-            <button type="button" onClick={() => void copy(webhook.url)} className="h-8 rounded-md border border-[#2b2c31] px-2 text-[12px] text-[#e6e6e8]">
+            <code className="min-w-0 flex-1 truncate rounded-md border border-line-strong bg-surface-raised px-2 py-1.5 text-[12px] text-ink">{webhook.url}</code>
+            <button type="button" onClick={() => void copy(webhook.url)} className="h-8 rounded-md border border-line-strong px-2 text-[12px] text-ink">
               Copy
             </button>
           </div>
-          <p className="mt-2 text-[11px] text-[#6b6c72]">
+          <p className="mt-2 text-[11px] text-ink-faint">
             Signature: {webhook.signature} via {webhook.header}
           </p>
           {webhook.userProvidedSecret ? (
-            <p className="mt-2 text-[12px] text-[#8a8b91]">The signing secret is the value you paste in the form above. It is stored encrypted and is not generated by Cline.</p>
+            <p className="mt-2 text-[12px] text-ink-muted">The signing secret is the value you paste in the form above. It is stored encrypted and is not generated by Cline.</p>
           ) : revealedSecret ? (
             <div className="mt-3 rounded-md border border-[#5e6ad2]/40 bg-[#5e6ad2]/10 p-2">
               <p className="text-[11px] text-[#a5b4fc]">Signing secret (shown once)</p>
               <div className="mt-1 flex items-center gap-2">
-                <code className="min-w-0 flex-1 truncate text-[12px] text-[#e6e6e8]">{revealedSecret}</code>
+                <code className="min-w-0 flex-1 truncate text-[12px] text-ink">{revealedSecret}</code>
                 <button type="button" onClick={() => void copy(revealedSecret)} className="text-[12px] text-[#a5b4fc]">
                   Copy
                 </button>
               </div>
             </div>
           ) : (
-            <p className="mt-2 text-[12px] text-[#8a8b91]">The signing secret is hidden after it is created. Rotate it to reveal a new one.</p>
+            <p className="mt-2 text-[12px] text-ink-muted">The signing secret is hidden after it is created. Rotate it to reveal a new one.</p>
           )}
           {webhook.userProvidedSecret ? null : (
-            <button type="button" disabled={busy !== null || !connected} onClick={() => void onRotate()} className="mt-3 h-8 rounded-md border border-[#2b2c31] px-3 text-[13px] text-[#e6e6e8] disabled:opacity-50">
+            <button type="button" disabled={busy !== null || !connected} onClick={() => void onRotate()} className="mt-3 h-8 rounded-md border border-line-strong px-3 text-[13px] text-ink disabled:opacity-50">
               Rotate signing secret
             </button>
           )}
           {webhook.events.length > 0 ? (
             <ul className="mt-3 flex flex-col gap-1">
               {webhook.events.map((event) => (
-                <li key={event} className="text-[12px] text-[#c4c4c8]">
+                <li key={event} className="text-[12px] text-ink">
                   {event}
                 </li>
               ))}
@@ -333,11 +333,11 @@ export function IntegrationProviderPanel({ slug, label, description, docsUrl, fi
         <section>
           {confirmDisconnect ? (
             <div className="flex items-center gap-2">
-              <span className="text-[13px] text-[#e6e6e8]">Disconnect {label}?</span>
+              <span className="text-[13px] text-ink">Disconnect {label}?</span>
               <button type="button" disabled={busy !== null} onClick={() => void onDisconnect()} className="h-8 rounded-md bg-red-500/80 px-3 text-[13px] text-white">
                 Confirm
               </button>
-              <button type="button" onClick={() => setConfirmDisconnect(false)} className="h-8 px-2 text-[13px] text-[#8a8b91]">
+              <button type="button" onClick={() => setConfirmDisconnect(false)} className="h-8 px-2 text-[13px] text-ink-muted">
                 Cancel
               </button>
             </div>

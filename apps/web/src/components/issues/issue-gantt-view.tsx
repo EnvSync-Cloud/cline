@@ -83,7 +83,7 @@ function todayDay(): number {
 }
 
 const BAR_TONE: Record<CanonicalKey, { bar: string; text: string; dot: string }> = {
-  backlog: { bar: "border-[#4b4f57] bg-[#2a2c31]", text: "text-[#b4b8bf]", dot: "bg-[#6b6f76]" },
+  backlog: { bar: "border-[#4b4f57] bg-[#2a2c31]", text: "text-[#b4b8bf]", dot: "bg-ink-faint" },
   unstarted: { bar: "border-[#596070] bg-[#30343d]", text: "text-[#d0d4db]", dot: "bg-[#9aa1ad]" },
   started: { bar: "border-[#5e6ad2] bg-[#5e6ad2]/30", text: "text-[#dfe2ff]", dot: "bg-[#5e6ad2]" },
   completed: { bar: "border-[#3d8f6a] bg-[#1f4a3a]", text: "text-[#b7ecd2]", dot: "bg-[#4cb782]" },
@@ -316,8 +316,8 @@ export function IssueGanttView({ issues, workflowMap, statusMode = "native", nat
   const bodyHeight = groups.reduce((sum, group) => sum + 30 + (collapsed.has(group.id) ? 0 : group.rows.length * ROW_H), 0);
 
   return (
-    <div className={cn("flex min-h-0 flex-1 flex-col bg-[#0f1012] text-[13px]", className)} data-testid="issue-gantt-view">
-      <div className="flex h-10 shrink-0 items-center gap-3 border-b border-white/[0.06] bg-[#0f1012] px-4">
+    <div className={cn("flex min-h-0 flex-1 flex-col bg-surface-base text-[13px]", className)} data-testid="issue-gantt-view">
+      <div className="flex h-10 shrink-0 items-center gap-3 border-b border-white/[0.06] bg-surface-base px-4">
         <Segmented
           label="Group by"
           value={groupBy}
@@ -360,8 +360,8 @@ export function IssueGanttView({ issues, workflowMap, statusMode = "native", nat
       <div ref={scroller} className="relative min-h-0 flex-1 overflow-auto overscroll-x-contain">
         <div className="relative" style={{ width: SIDEBAR + width, minHeight: "100%" }}>
           {/* Header */}
-          <div className="sticky top-0 z-30 flex h-[46px] border-b border-white/[0.06] bg-[#0f1012]">
-            <div className="sticky left-0 z-40 flex shrink-0 items-end border-r border-white/[0.06] bg-[#0f1012] px-4 pb-1.5 text-[12px] text-muted-foreground" style={{ width: SIDEBAR }}>
+          <div className="sticky top-0 z-30 flex h-[46px] border-b border-white/[0.06] bg-surface-base">
+            <div className="sticky left-0 z-40 flex shrink-0 items-end border-r border-white/[0.06] bg-surface-base px-4 pb-1.5 text-[12px] text-muted-foreground" style={{ width: SIDEBAR }}>
               {rows.length} {rows.length === 1 ? "issue" : "issues"}
             </div>
             <div className="relative shrink-0" style={{ width }} data-testid="gantt-date-header">
@@ -401,7 +401,7 @@ export function IssueGanttView({ issues, workflowMap, statusMode = "native", nat
             const isOpen = !collapsed.has(group.id);
             return (
               <div key={group.id} data-testid="gantt-group">
-                <div className="sticky z-10 flex h-[30px] border-b border-white/[0.05] bg-[#141517]" style={{ top: 46 }}>
+                <div className="sticky z-10 flex h-[30px] border-b border-white/[0.05] bg-surface-panel" style={{ top: 46 }}>
                   <button
                     type="button"
                     onClick={() =>
@@ -413,7 +413,7 @@ export function IssueGanttView({ issues, workflowMap, statusMode = "native", nat
                       })
                     }
                     aria-expanded={isOpen}
-                    className="sticky left-0 z-10 flex shrink-0 items-center gap-2 border-r border-white/[0.06] bg-[#141517] px-3 text-left"
+                    className="sticky left-0 z-10 flex shrink-0 items-center gap-2 border-r border-white/[0.06] bg-surface-panel px-3 text-left"
                     style={{ width: SIDEBAR }}
                     data-testid="gantt-group-header"
                   >
@@ -435,7 +435,7 @@ export function IssueGanttView({ issues, workflowMap, statusMode = "native", nat
                           <button
                             type="button"
                             onClick={() => open(row)}
-                            className="sticky left-0 z-10 flex shrink-0 items-center gap-2 border-r border-white/[0.06] bg-[#0f1012] px-3 text-left group-hover/row:bg-[#131416]"
+                            className="sticky left-0 z-10 flex shrink-0 items-center gap-2 border-r border-white/[0.06] bg-surface-base px-3 text-left group-hover/row:bg-surface-panel"
                             style={{ width: SIDEBAR }}
                           >
                             <StatusIcon name={statusMode === "unified" ? CANONICAL_ICON_NAME[row.canonical] : row.nativeLabel} />
@@ -499,7 +499,7 @@ export function IssueGanttView({ issues, workflowMap, statusMode = "native", nat
                                 />
                                 {(span.end - span.start + 1) * px <= 120 ? <span className="pointer-events-none absolute left-full ml-2 max-w-[260px] truncate whitespace-nowrap text-[12px] text-muted-foreground">{row.title}</span> : null}
                                 {dragging || tip === row.id ? (
-                                  <span className="pointer-events-none absolute bottom-full left-0 z-30 mb-1.5 whitespace-nowrap rounded-md border border-white/[0.1] bg-[#1c1d20] px-2 py-1 text-[11px] text-foreground shadow-lg">
+                                  <span className="pointer-events-none absolute bottom-full left-0 z-30 mb-1.5 whitespace-nowrap rounded-md border border-white/[0.1] bg-surface-overlay px-2 py-1 text-[11px] text-foreground shadow-lg">
                                     <span className="font-mono text-muted-foreground">{row.key}</span> · {labelOf(span.start)} → <span className={dragging ? "text-[#aab2ff]" : undefined}>{labelOf(span.end)}</span>
                                     {dragging ? null : <span className="text-muted-foreground"> · due</span>}
                                   </span>

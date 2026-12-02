@@ -104,27 +104,27 @@ export function NotificationsForm({
           return (
             <div key={key}>
               <button type="button" onClick={() => setOpen(expanded ? null : key)} aria-expanded={expanded} className="flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-white/[0.02]">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#2b2c31] bg-[#1f2024] text-[#8a8b91]">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line-strong bg-surface-hover text-ink-muted">
                   <Icon className="h-4 w-4" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-medium text-[#e6e6e8]">{label}</span>
-                  <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#8a8b91]">
-                    <span className="h-1.5 w-1.5 rounded-full" style={{ background: on ? "#4cb782" : "#6b6c72" }} />
+                  <span className="block text-[13px] font-medium text-ink">{label}</span>
+                  <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-ink-muted">
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ background: on ? "#4cb782" : "hsl(var(--ink-faint))" }} />
                     {on ? (on === prefs.length ? "Enabled" : `Enabled for ${on} of ${prefs.length} events`) : "Disabled"}
                   </span>
                 </span>
-                <ChevronRight className={cn("h-4 w-4 text-[#6b6c72] transition-transform", expanded ? "rotate-90" : "")} />
+                <ChevronRight className={cn("h-4 w-4 text-ink-faint transition-transform", expanded ? "rotate-90" : "")} />
               </button>
               {expanded ? (
-                <div className="border-t border-[#222327] bg-[#141518] pb-1">
+                <div className="border-t border-surface-hover bg-surface-panel pb-1">
                   <div className="flex h-[40px] items-center justify-between px-4 pl-[60px]">
-                    <span className="text-[12px] text-[#6b6c72]">{hint}</span>
+                    <span className="text-[12px] text-ink-faint">{hint}</span>
                     <SettingsSwitch label={`All ${label} notifications`} checked={on === prefs.length} disabled={pending} onCheckedChange={(checked) => void setAll(key, checked)} />
                   </div>
                   {prefs.map((pref) => (
                     <div key={pref.eventType} className="flex h-[36px] items-center justify-between px-4 pl-[60px]">
-                      <span className="text-[13px] text-[#c9c9cc]">{EVENT_LABELS[pref.eventType]}</span>
+                      <span className="text-[13px] text-ink">{EVENT_LABELS[pref.eventType]}</span>
                       <SettingsSwitch label={`${EVENT_LABELS[pref.eventType]} ${label}`} checked={pref[key]} disabled={pending} onCheckedChange={(checked) => void setChannel(pref.eventType, key, checked)} />
                     </div>
                   ))}
@@ -143,7 +143,7 @@ export function NotificationsForm({
           <>
             <SettingsRow label="Window" description="Start and end time">
               <input type="time" value={clock(settings.quietStart)} disabled={pending} aria-label="Quiet hours start" className={cn(settingsInputClass, "w-[104px] [color-scheme:dark]")} onChange={(event) => void saveSettings({ quietStart: event.target.value || null })} />
-              <span className="text-[12px] text-[#6b6c72]">to</span>
+              <span className="text-[12px] text-ink-faint">to</span>
               <input type="time" value={clock(settings.quietEnd)} disabled={pending} aria-label="Quiet hours end" className={cn(settingsInputClass, "w-[104px] [color-scheme:dark]")} onChange={(event) => void saveSettings({ quietEnd: event.target.value || null })} />
             </SettingsRow>
             <SettingsRow label="Time zone">

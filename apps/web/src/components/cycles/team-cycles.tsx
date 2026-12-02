@@ -32,7 +32,7 @@ const TABS: { value: CycleStatus; label: string }[] = [
   { value: "upcoming", label: "Upcoming" },
   { value: "completed", label: "Completed" },
 ];
-const MENU = "border-[#2a2b31] bg-[#1c1d20] text-[13px]";
+const MENU = "border-line-strong bg-surface-overlay text-[13px]";
 const UNSTARTED_COLOR = "rgba(255,255,255,0.10)";
 
 type Team = { id: string; name: string; color: string; key: string };
@@ -43,7 +43,7 @@ function CycleGlyph({ status, percent, size = 16 }: { status: CycleStatus; perce
   const r = (size - stroke) / 2 - 0.5;
   const c = 2 * Math.PI * r;
   const ring = status === "completed" ? 100 : status === "active" ? Math.max(6, percent) : 0;
-  const tone = status === "completed" ? "#6b6f76" : status === "active" ? COMPLETED_COLOR : "#6b6f76";
+  const tone = status === "active" ? COMPLETED_COLOR : "hsl(var(--ink-faint))";
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden className="shrink-0">
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth={stroke} strokeDasharray={status === "upcoming" ? "1.6 1.8" : undefined} />
@@ -60,7 +60,7 @@ function CycleGlyph({ status, percent, size = 16 }: { status: CycleStatus; perce
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
       ) : null}
-      <path d={`M${size / 2 - 1.6} ${size / 2 - 2.6} L${size / 2 + 2.6} ${size / 2} L${size / 2 - 1.6} ${size / 2 + 2.6} Z`} fill={status === "active" ? "#e6e6e6" : "#8a8f98"} />
+      <path d={`M${size / 2 - 1.6} ${size / 2 - 2.6} L${size / 2 + 2.6} ${size / 2} L${size / 2 - 1.6} ${size / 2 + 2.6} Z`} fill={status === "active" ? "hsl(var(--ink))" : "hsl(var(--ink-muted))"} />
     </svg>
   );
 }
@@ -139,7 +139,7 @@ function SettingsPopover({ team, settings, adminHref }: { team: Team; settings: 
         </TooltipTrigger>
         <TooltipContent>Cycle settings</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" className="w-[300px] border-[#2a2b31] bg-[#1c1d20] p-0 text-[13px] shadow-2xl">
+      <PopoverContent align="end" className="w-[300px] border-line-strong bg-surface-overlay p-0 text-[13px] shadow-2xl">
         <div className="flex h-10 items-center justify-between border-b border-white/[0.06] px-3">
           <span className="font-medium text-foreground">Cycle settings</span>
           <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
@@ -174,7 +174,7 @@ function VelocityStrip({ items, velocity, active }: { items: CycleSummary[]; vel
   const nextCapacity = next ? capacityOf(next, velocity) : null;
   const window = velocity.sample > 0 ? `Last ${velocity.sample} completed ${velocity.sample === 1 ? "cycle" : "cycles"}` : "No completed cycles yet";
   return (
-    <div className="flex divide-x divide-white/[0.06] overflow-hidden rounded-lg border border-white/[0.06] bg-[#141517]">
+    <div className="flex divide-x divide-white/[0.06] overflow-hidden rounded-lg border border-white/[0.06] bg-surface-panel">
       <StatCell label="Completion rate" hint={window}>
         {velocity.sample > 0 ? `${velocity.completionRate}%` : "—"}
       </StatCell>
@@ -318,7 +318,7 @@ function CycleRow({
           {day}
         </span>
         <span
-          className={cn("absolute left-[40.5px] top-[20px] h-2 w-2 rounded-full border", item.status === "active" ? "border-[#5e6ad2] bg-[#5e6ad2]" : item.status === "completed" ? "border-[#6b6f76] bg-[#6b6f76]" : "border-white/30 bg-[#141517]")}
+          className={cn("absolute left-[40.5px] top-[20px] h-2 w-2 rounded-full border", item.status === "active" ? "border-[#5e6ad2] bg-[#5e6ad2]" : item.status === "completed" ? "border-ink-faint bg-ink-faint" : "border-white/30 bg-surface-panel")}
         />
       </div>
       <div
@@ -481,7 +481,7 @@ export function TeamCycles({
     .sort((a, b) => (tab === "completed" ? (b.cycle.number ?? 0) - (a.cycle.number ?? 0) : (a.cycle.number ?? 0) - (b.cycle.number ?? 0)));
 
   return (
-    <section className="flex h-screen min-w-0 flex-1 flex-col bg-[#0f1012]">
+    <section className="flex h-screen min-w-0 flex-1 flex-col bg-surface-base">
       <header className="flex h-11 shrink-0 items-center gap-1.5 border-b border-white/[0.06] px-4 text-[13px]">
         <Link href={`/teams/${team.key}`} className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-muted-foreground hover:bg-white/[0.05] hover:text-foreground">
           <TeamSquare name={team.name} color={team.color} />
@@ -529,7 +529,7 @@ export function TeamCycles({
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
             <div className="mx-auto flex max-w-[1180px] flex-col gap-4">
               <VelocityStrip items={items} velocity={velocity} active={active} />
-              <div className="overflow-hidden rounded-lg border border-white/[0.06] bg-[#141517]">
+              <div className="overflow-hidden rounded-lg border border-white/[0.06] bg-surface-panel">
                 <div className="flex h-9 items-center gap-2 border-b border-white/[0.06] pl-4 pr-3 text-[13px]">
                   <span className="font-medium text-foreground">{tab === "active" ? "Current cycle" : tab === "upcoming" ? "Upcoming cycles" : "Completed cycles"}</span>
                   <span className="text-[12px] tabular-nums text-muted-foreground">{shown.length}</span>

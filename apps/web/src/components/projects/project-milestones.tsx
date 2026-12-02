@@ -11,7 +11,7 @@ import { useProjectRunner } from "./use-project-runner";
 
 export type MilestoneStats = Record<string, { total: number; done: number }>;
 
-const menuContent = "w-40 rounded-lg border border-[#2b2c31] bg-[#1c1d20] p-1 text-[13px] shadow-xl shadow-black/40";
+const menuContent = "w-40 rounded-lg border border-line-strong bg-surface-overlay p-1 text-[13px] shadow-xl shadow-black/40";
 const menuItem = "h-8 gap-2 rounded-md px-2 text-[13px] focus:bg-white/[0.06] [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:text-muted-foreground";
 
 /** Linear milestones: subtle rows with yellow diamond, inline name, target date popover, progress, `...` menu. */
@@ -55,10 +55,10 @@ function DateButton({ value, onChange }: { value: string | null; onChange: (valu
           {value ? formatLinearDate(value) : "Set target date"}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-56 rounded-lg border border-[#2b2c31] bg-[#1c1d20] p-3 text-[13px]">
+      <PopoverContent align="end" className="w-56 rounded-lg border border-line-strong bg-surface-overlay p-3 text-[13px]">
         <label className="flex items-center justify-between gap-2">
           <span className="text-muted-foreground">Target date</span>
-          <input type="date" defaultValue={value ?? ""} onChange={(event) => onChange(event.target.value || null)} className="h-7 rounded-md border border-[#2b2c31] bg-transparent px-2 text-[12px] [color-scheme:dark]" />
+          <input type="date" defaultValue={value ?? ""} onChange={(event) => onChange(event.target.value || null)} className="h-7 rounded-md border border-line-strong bg-transparent px-2 text-[12px] [color-scheme:dark]" />
         </label>
         {value ? (
           <button type="button" onClick={() => onChange(null)} className="mt-2 inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-[12px] text-muted-foreground hover:bg-white/[0.06] hover:text-foreground">
@@ -81,7 +81,7 @@ function MilestoneRow({ milestone, stats }: { milestone: ProjectMilestone; stats
   const done = Boolean(milestone.completedAt);
 
   return (
-    <div className="rounded-lg border border-[#202126] bg-[#18191c] transition-colors hover:border-[#2a2b31]">
+    <div className="rounded-lg border border-surface-hover bg-surface-raised transition-colors hover:border-line-strong">
       <div className="flex h-10 items-center gap-2 px-3">
         <button
           type="button"
@@ -137,7 +137,7 @@ function MilestoneRow({ milestone, stats }: { milestone: ProjectMilestone; stats
               <Check />
               {done ? "Reopen" : "Mark complete"}
             </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-[#27282d]" />
+            <DropdownMenuSeparator className="bg-line" />
             <DropdownMenuItem className={cn(menuItem, "text-red-400 focus:text-red-400 [&_svg]:text-red-400")} onSelect={() => void run(() => deleteMilestoneAction(milestone.id))}>
               <Trash2 />
               Delete
@@ -181,7 +181,7 @@ function DraftRow({ projectId, onClose }: { projectId: string; onClose: () => vo
   }
 
   return (
-    <div className="rounded-lg border border-[#2b2c31] bg-[#18191c]">
+    <div className="rounded-lg border border-line-strong bg-surface-raised">
       <div className="flex h-10 items-center gap-2 px-3">
         <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center text-[#f2c94c] [&_svg]:h-3.5 [&_svg]:w-3.5">
           <DiamondGlyph />

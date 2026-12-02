@@ -37,9 +37,9 @@ function StateIcon({ state }: { state: string }) {
   const progress = state === "In Progress";
   return (
     <svg viewBox="0 0 14 14" className="h-3.5 w-3.5">
-      <circle cx="7" cy="7" r="5.5" fill={done ? "#5e6ad2" : "none"} stroke={done ? "#5e6ad2" : progress ? "#f2c94c" : "#8a8b91"} strokeWidth="1.5" strokeDasharray={state === "Backlog" ? "2 1.6" : undefined} />
+      <circle cx="7" cy="7" r="5.5" fill={done ? "#5e6ad2" : "none"} stroke={done ? "#5e6ad2" : progress ? "#f2c94c" : "hsl(var(--ink-muted))"} strokeWidth="1.5" strokeDasharray={state === "Backlog" ? "2 1.6" : undefined} />
       {progress ? <path d="M7 3.5 A3.5 3.5 0 0 1 7 10.5 Z" fill="#f2c94c" /> : null}
-      {done ? <path d="M4.4 7.1 6.2 8.9 9.7 5.3" stroke="#141518" strokeWidth="1.6" fill="none" strokeLinecap="round" /> : null}
+      {done ? <path d="M4.4 7.1 6.2 8.9 9.7 5.3" stroke="hsl(var(--surface-panel))" strokeWidth="1.6" fill="none" strokeLinecap="round" /> : null}
     </svg>
   );
 }
@@ -156,7 +156,7 @@ export function IssueTemplateManager({
     }
     if (template.labelIds.length) {
       const first = labels.find((label) => label.id === template.labelIds[0]);
-      out.push({ key: "l", icon: <span className="h-2 w-2 rounded-full" style={{ background: first?.color ?? "#8a8b91" }} />, text: template.labelIds.length === 1 ? first?.name ?? "1 label" : `${template.labelIds.length} labels` });
+      out.push({ key: "l", icon: <span className="h-2 w-2 rounded-full" style={{ background: first?.color ?? "hsl(var(--ink-muted))" }} />, text: template.labelIds.length === 1 ? first?.name ?? "1 label" : `${template.labelIds.length} labels` });
     }
     return out;
   }
@@ -170,7 +170,7 @@ export function IssueTemplateManager({
           void save(form, form.id ? "Template saved" : "Template created").then((ok) => ok && setForm(null));
         }}
       >
-        <div className="rounded-[8px] border border-[#24252a] bg-[#17181b]">
+        <div className="rounded-[8px] border border-line bg-surface-raised">
           <div className="px-5 pb-3 pt-5">
             <input
               autoFocus
@@ -179,23 +179,23 @@ export function IssueTemplateManager({
               onChange={(event) => setForm({ ...form, name: event.target.value })}
               placeholder="Template name"
               aria-label="Template name"
-              className="w-full bg-transparent text-[18px] font-semibold text-[#e6e6e8] outline-none placeholder:text-[#4b4c52]"
+              className="w-full bg-transparent text-[18px] font-semibold text-ink outline-none placeholder:text-ink-faint"
             />
             <input
               value={form.description}
               onChange={(event) => setForm({ ...form, description: event.target.value })}
               placeholder="Add a short description…"
               aria-label="Description"
-              className="mt-1 w-full bg-transparent text-[13px] text-[#8a8b91] outline-none placeholder:text-[#4b4c52]"
+              className="mt-1 w-full bg-transparent text-[13px] text-ink-muted outline-none placeholder:text-ink-faint"
             />
           </div>
-          <div className="border-t border-[#222327] px-5 py-4">
+          <div className="border-t border-surface-hover px-5 py-4">
             <input
               value={form.titleTemplate}
               onChange={(event) => setForm({ ...form, titleTemplate: event.target.value })}
               placeholder="Issue title"
               aria-label="Title template"
-              className="w-full bg-transparent text-[15px] font-medium text-[#e6e6e8] outline-none placeholder:text-[#4b4c52]"
+              className="w-full bg-transparent text-[15px] font-medium text-ink outline-none placeholder:text-ink-faint"
             />
             <textarea
               value={form.bodyMd}
@@ -203,10 +203,10 @@ export function IssueTemplateManager({
               placeholder={"Add description… Markdown is supported. Use {{date}} and {{user}} tokens."}
               aria-label="Body"
               rows={8}
-              className="mt-2 w-full resize-y bg-transparent text-[13px] leading-relaxed text-[#c9c9cc] outline-none placeholder:text-[#4b4c52]"
+              className="mt-2 w-full resize-y bg-transparent text-[13px] leading-relaxed text-ink outline-none placeholder:text-ink-faint"
             />
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-[#222327] px-4 py-3">
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-surface-hover px-4 py-3">
             {!defaultTeamId ? (
               <PropertyPill
                 icon={<Users />}
@@ -278,10 +278,10 @@ export function IssueTemplateManager({
             <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", showPreview ? "rotate-180" : "")} />
           </button>
           {showPreview && preview ? (
-            <div className="mt-2 rounded-[8px] border border-[#24252a] bg-[#17181b] px-4 py-3 text-[13px]">
-              <p className="font-medium text-[#e6e6e8]">{preview.title || "Untitled issue"}</p>
-              <p className="mt-1.5 whitespace-pre-wrap text-[#8a8b91]">{preview.description || "No description"}</p>
-              {preview.dueDate ? <p className="mt-2 text-[12px] text-[#6b6c72]">Due {preview.dueDate}</p> : null}
+            <div className="mt-2 rounded-[8px] border border-line bg-surface-raised px-4 py-3 text-[13px]">
+              <p className="font-medium text-ink">{preview.title || "Untitled issue"}</p>
+              <p className="mt-1.5 whitespace-pre-wrap text-ink-muted">{preview.description || "No description"}</p>
+              {preview.dueDate ? <p className="mt-2 text-[12px] text-ink-faint">Due {preview.dueDate}</p> : null}
             </div>
           ) : null}
         </div>
@@ -319,20 +319,20 @@ export function IssueTemplateManager({
   const newTemplate = () => setForm({ ...empty, teamId: defaultTeamId });
 
   const renderRow = (template: IssueTemplateRecord) => (
-    <div key={template.id} role="button" tabIndex={0} onClick={() => setForm(toForm(template))} onKeyDown={(event) => event.key === "Enter" && setForm(toForm(template))} className="group flex min-h-[52px] cursor-pointer items-center gap-3 border-t border-[#1f2127] px-3 py-2 first:border-t-0 hover:bg-white/[0.02]">
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#2b2c31] bg-[#1f2024] text-[#8a8b91]">
+    <div key={template.id} role="button" tabIndex={0} onClick={() => setForm(toForm(template))} onKeyDown={(event) => event.key === "Enter" && setForm(toForm(template))} className="group flex min-h-[52px] cursor-pointer items-center gap-3 border-t border-surface-hover px-3 py-2 first:border-t-0 hover:bg-white/[0.02]">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line-strong bg-surface-hover text-ink-muted">
         <FileText className="h-3.5 w-3.5" />
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate text-[13px] font-medium text-[#e6e6e8]">{template.name}</span>
-          {template.archivedAt ? <span className="rounded-full border border-[#2b2c31] px-1.5 text-[11px] text-[#8a8b91]">Archived</span> : null}
+          <span className="truncate text-[13px] font-medium text-ink">{template.name}</span>
+          {template.archivedAt ? <span className="rounded-full border border-line-strong px-1.5 text-[11px] text-ink-muted">Archived</span> : null}
         </div>
-        <p className="truncate text-[12px] text-[#8a8b91]">{template.description || template.titleTemplate || template.bodyMd.split("\n")[0] || "No description"}</p>
+        <p className="truncate text-[12px] text-ink-muted">{template.description || template.titleTemplate || template.bodyMd.split("\n")[0] || "No description"}</p>
       </div>
       <div className="hidden shrink-0 items-center gap-1 md:flex">
         {badges(template).map((badge) => (
-          <span key={badge.key} className="inline-flex h-[22px] items-center gap-1 rounded-full border border-[#2b2c31] px-2 text-[11px] text-[#a0a1a7]">
+          <span key={badge.key} className="inline-flex h-[22px] items-center gap-1 rounded-full border border-line-strong px-2 text-[11px] text-ink-muted">
             {badge.icon}
             <span className="max-w-[100px] truncate">{badge.text}</span>
           </span>
@@ -368,9 +368,9 @@ export function IssueTemplateManager({
           const rows = active.filter((template) => (template.teamId ?? null) === scope.id);
           return (
             <section key={scope.id ?? "workspace"}>
-              <h2 className="mb-2 px-0.5 text-[13px] font-medium text-[#e6e6e8]">{scope.name}</h2>
+              <h2 className="mb-2 px-0.5 text-[13px] font-medium text-ink">{scope.name}</h2>
               <SettingsList>
-                {rows.length ? rows.map(renderRow) : <p className="px-4 py-4 text-[12px] text-[#8a8b91]">No templates in {scope.id ? teamLabel(scope.id) : "the workspace"} yet.</p>}
+                {rows.length ? rows.map(renderRow) : <p className="px-4 py-4 text-[12px] text-ink-muted">No templates in {scope.id ? teamLabel(scope.id) : "the workspace"} yet.</p>}
               </SettingsList>
             </section>
           );

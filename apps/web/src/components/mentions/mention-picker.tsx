@@ -52,7 +52,7 @@ export function MentionPicker({
       data-mention-picker=""
       onMouseDown={(event) => event.preventDefault()}
       className={cn(
-        "absolute left-0 z-50 max-h-[248px] w-[280px] max-w-full overflow-y-auto rounded-lg border border-[#2b2c31] bg-[#1c1d20] p-1 text-[13px] shadow-[0_8px_24px_rgba(0,0,0,0.45)]",
+        "absolute left-0 z-50 max-h-[248px] w-[280px] max-w-full overflow-y-auto rounded-lg border border-line-strong bg-surface-overlay p-1 text-[13px] shadow-[0_8px_24px_rgba(0,0,0,0.45)]",
         placement === "up" ? "bottom-full mb-1.5" : "top-full mt-1.5",
       )}
     >
@@ -70,8 +70,8 @@ export function MentionPicker({
             className={cn("flex h-[30px] w-full items-center gap-2 rounded-md px-2 text-left", index === activeIndex ? "bg-white/[0.06]" : "hover:bg-white/[0.04]")}
           >
             <MemberAvatar member={member} name={name} />
-            <span className="min-w-0 truncate text-[#e6e7ec]">{name}</span>
-            <span className="ml-auto min-w-0 shrink truncate pl-2 text-[12px] text-[#7d7e88]">{member.email.split("@")[0]}</span>
+            <span className="min-w-0 truncate text-ink">{name}</span>
+            <span className="ml-auto min-w-0 shrink truncate pl-2 text-[12px] text-ink-muted">{member.email.split("@")[0]}</span>
           </button>
         );
       })}

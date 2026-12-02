@@ -4,7 +4,7 @@ import { AGENT_PRESET_INFO, AGENT_PRESETS, type AgentPreset, type AgentProviderP
 import { cn } from "@cline/ui";
 import { useEffect, useId, useState } from "react";
 
-const inputClass = "h-8 w-full rounded-md border border-white/[0.06] bg-[#0f1012] px-2 text-[13px] text-foreground outline-none focus:border-white/20";
+const inputClass = "h-8 w-full rounded-md border border-white/[0.06] bg-surface-base px-2 text-[13px] text-foreground outline-none focus:border-white/20";
 
 export function ProviderDialog({
   open,
@@ -158,7 +158,7 @@ export function ProviderDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-[440px] rounded-xl border border-white/[0.06] bg-[#141517] p-4 text-[13px] shadow-xl"
+        className="w-full max-w-[440px] rounded-xl border border-white/[0.06] bg-surface-panel p-4 text-[13px] shadow-xl"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <h2 id={titleId} className="text-[15px] font-medium">

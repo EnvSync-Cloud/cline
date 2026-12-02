@@ -5,7 +5,7 @@ import { useId, useMemo, useState } from "react";
 import { cn } from "@cline/ui";
 import { dayOf, enumerateDays, isWeekend, shortDay, weekdayOf, type CycleStatus, type DayPoint } from "./cycle-utils";
 
-export const SCOPE_COLOR = "#8a8f98";
+export const SCOPE_COLOR = "hsl(var(--ink-muted))";
 export const STARTED_COLOR = "#f2c94c";
 export const COMPLETED_COLOR = "#5e6ad2";
 const IDEAL_COLOR = "#7c84f0";
@@ -198,7 +198,7 @@ export function BurnupChart({
             y={H - 4}
             textAnchor={i === 0 && n > 1 ? "start" : i === labelIndexes.length - 1 && n > 1 ? "end" : "middle"}
             fontSize="10.5"
-            fill="#8a8f98"
+            fill="hsl(var(--ink-muted))"
           >
             {shortDay(series[index]?.day)}
           </text>
@@ -219,7 +219,7 @@ export function BurnupChart({
         {hover != null ? <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={base} stroke="rgba(255,255,255,0.28)" strokeWidth="1" /> : null}
       </svg>
       {active ? (
-        <div className="pointer-events-none absolute top-0 z-10 w-[140px] -translate-x-1/2 rounded-md border border-white/[0.08] bg-[#1c1d1f] px-2.5 py-2 text-[11px] shadow-xl" style={{ left: `${tipLeft}%` }}>
+        <div className="pointer-events-none absolute top-0 z-10 w-[140px] -translate-x-1/2 rounded-md border border-white/[0.08] bg-surface-overlay px-2.5 py-2 text-[11px] shadow-xl" style={{ left: `${tipLeft}%` }}>
           <div className="mb-1 font-medium text-foreground">{shortDay(active.day)}</div>
           {(
             [

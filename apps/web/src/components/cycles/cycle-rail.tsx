@@ -49,7 +49,7 @@ function breakdown(issues: BoardIssue[], tab: Tab): Row[] {
   return [...map.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
 }
 
-const MENU = "w-48 border-[#2a2b31] bg-[#1c1d20] text-[13px]";
+const MENU = "w-48 border-line-strong bg-surface-overlay text-[13px]";
 
 export function CycleRail({
   cycle,
@@ -101,7 +101,7 @@ export function CycleRail({
   const chip = status === "active" ? "Current" : status === "upcoming" ? "Upcoming" : "Completed";
 
   return (
-    <aside className="flex w-[340px] shrink-0 flex-col overflow-y-auto border-l border-white/[0.06] bg-[#0f1012]">
+    <aside className="flex w-[340px] shrink-0 flex-col overflow-y-auto border-l border-white/[0.06] bg-surface-base">
       <div className="border-b border-white/[0.06] px-5 pb-4 pt-4">
         <div className="flex items-center gap-1.5">
           <span className={cn("inline-flex h-6 items-center rounded-[5px] px-2 text-[12px]", status === "active" ? "bg-white/[0.07] text-foreground" : "bg-white/[0.05] text-muted-foreground")}>{chip}</span>
@@ -194,7 +194,7 @@ export function CycleRail({
               : ["Capacity", capacity != null ? `${capacity}%` : "—", points_ > 0 ? `${scope} issues · ${points_} pts` : `${scope} issues in scope`],
           ] as const
         ).map(([label, value, hint]) => (
-          <div key={label} className="bg-[#0f1012] px-5 py-3">
+          <div key={label} className="bg-surface-base px-5 py-3">
             <p className="text-[12px] text-muted-foreground">{label}</p>
             <p className="mt-1 text-[15px] font-medium tabular-nums text-foreground">{value}</p>
             <p className="mt-0.5 truncate text-[11px] text-muted-foreground/80">{hint}</p>
@@ -240,7 +240,7 @@ export function CycleRail({
                   ) : tab === "status" ? (
                     <StatusIcon name={row.name} />
                   ) : (
-                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: row.color ?? "#6b6f76" }} />
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: row.color ?? "hsl(var(--ink-faint))" }} />
                   )}
                   <span className="min-w-0 flex-1 truncate text-foreground">{row.name}</span>
                   <span className="flex h-1 w-14 shrink-0 overflow-hidden rounded-full bg-white/[0.08]">

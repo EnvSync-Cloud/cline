@@ -95,7 +95,7 @@ export function LabelManager({
 
   function renderRow(label: LabelRecord, depth: number, group?: { count: number; collapsed: boolean }) {
     return (
-      <div key={label.id} className={cn(COLS, "group h-[38px] border-t border-[#1f2127] px-3 text-[13px] first:border-t-0 hover:bg-white/[0.02]")} onDoubleClick={() => edit(label)}>
+      <div key={label.id} className={cn(COLS, "group h-[38px] border-t border-surface-hover px-3 text-[13px] first:border-t-0 hover:bg-white/[0.02]")} onDoubleClick={() => edit(label)}>
         <div className="flex min-w-0 items-center gap-2" style={{ paddingLeft: depth * 22 }}>
           {group ? (
             <button
@@ -108,14 +108,14 @@ export function LabelManager({
             </button>
           ) : null}
           <span className={"h-2.5 w-2.5 shrink-0 rounded-full"} style={{ background: label.color, ...(group ? { boxShadow: `0 0 0 2px ${label.color}33` } : {}) }} />
-          <span className={cn("truncate", group ? "font-medium text-[#e6e6e8]" : "text-[#e6e6e8]")}>{label.name}</span>
-          {group ? <span className="text-[12px] text-[#6b6c72]">{group.count}</span> : null}
-          {label.archivedAt ? <span className="rounded-full border border-[#2b2c31] px-1.5 text-[11px] text-[#8a8b91]">Archived</span> : null}
+          <span className={cn("truncate", group ? "font-medium text-ink" : "text-ink")}>{label.name}</span>
+          {group ? <span className="text-[12px] text-ink-faint">{group.count}</span> : null}
+          {label.archivedAt ? <span className="rounded-full border border-line-strong px-1.5 text-[11px] text-ink-muted">Archived</span> : null}
         </div>
-        <span className="truncate text-[#8a8b91]">{label.description || ""}</span>
-        <span className="truncate text-[#8a8b91]">{teamName(label.teamId)}</span>
-        <span className="tabular-nums text-[#8a8b91]">{usageOf(label)}</span>
-        <span className="text-[#8a8b91]">{relativeDate(meta.createdAt[label.id])}</span>
+        <span className="truncate text-ink-muted">{label.description || ""}</span>
+        <span className="truncate text-ink-muted">{teamName(label.teamId)}</span>
+        <span className="tabular-nums text-ink-muted">{usageOf(label)}</span>
+        <span className="text-ink-muted">{relativeDate(meta.createdAt[label.id])}</span>
         <div className="flex justify-end">
           <RowMenu actions={rowActions(label)} label={`${label.name} actions`} />
         </div>
@@ -147,7 +147,7 @@ export function LabelManager({
 
         {draft && !draft.id ? (
           <form
-            className="flex items-center gap-2 rounded-[8px] border border-[#2b2c31] bg-[#1a1b1e] p-2"
+            className="flex items-center gap-2 rounded-[8px] border border-line-strong bg-surface-raised p-2"
             onSubmit={(event) => {
               event.preventDefault();
               void submit();
@@ -174,7 +174,7 @@ export function LabelManager({
         ) : null}
 
         <SettingsList>
-          <div className={cn(COLS, "h-[34px] border-b border-[#1f2127] px-3 text-[12px] text-[#6b6c72]")}>
+          <div className={cn(COLS, "h-[34px] border-b border-surface-hover px-3 text-[12px] text-ink-faint")}>
             <span>Name</span>
             <span>Description</span>
             <span>Used in</span>
@@ -231,7 +231,7 @@ export function LabelManager({
       </div>
 
       <Dialog open={Boolean(draft?.id)} onOpenChange={(next) => (!next ? setDraft(null) : null)}>
-        <DialogContent className="w-[min(440px,calc(100vw-2rem))] rounded-[10px] border-[#2b2c31] bg-[#1f2024] p-0">
+        <DialogContent className="w-[min(440px,calc(100vw-2rem))] rounded-[10px] border-line-strong bg-surface-hover p-0">
           {draft?.id ? (
             <form
               onSubmit={(event) => {
@@ -241,7 +241,7 @@ export function LabelManager({
             >
               <div className="px-4 pb-2 pt-4">
                 <DialogTitle className="text-[14px] font-medium">{draft.group ? "Edit label group" : "Edit label"}</DialogTitle>
-                <DialogDescription className="mt-0.5 text-[12px] text-[#8a8b91]">Changes apply everywhere this label is used.</DialogDescription>
+                <DialogDescription className="mt-0.5 text-[12px] text-ink-muted">Changes apply everywhere this label is used.</DialogDescription>
               </div>
               <div className="flex flex-col gap-2 px-4 py-2">
                 <div className="flex items-center gap-2">
@@ -250,7 +250,7 @@ export function LabelManager({
                 </div>
                 <input value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder="Description (optional)" aria-label="Description" className={settingsInputClass} />
                 {!draft.group ? (
-                  <div className="flex items-center gap-2 text-[12px] text-[#8a8b91]">
+                  <div className="flex items-center gap-2 text-[12px] text-ink-muted">
                     Group
                     <PropertyPill
                       placeholder="No group"
@@ -261,7 +261,7 @@ export function LabelManager({
                   </div>
                 ) : null}
               </div>
-              <div className="mt-2 flex justify-end gap-2 border-t border-[#27282d] px-4 py-3">
+              <div className="mt-2 flex justify-end gap-2 border-t border-line px-4 py-3">
                 <button type="button" className={settingsGhostButtonClass} onClick={() => setDraft(null)}>
                   Cancel
                 </button>
@@ -275,16 +275,16 @@ export function LabelManager({
       </Dialog>
 
       <Dialog open={Boolean(merge)} onOpenChange={(next) => (!next ? setMerge(null) : null)}>
-        <DialogContent className="w-[min(420px,calc(100vw-2rem))] rounded-[10px] border-[#2b2c31] bg-[#1f2024] p-0">
+        <DialogContent className="w-[min(420px,calc(100vw-2rem))] rounded-[10px] border-line-strong bg-surface-hover p-0">
           {merge ? (
             <div>
               <div className="px-4 pb-2 pt-4">
                 <DialogTitle className="text-[14px] font-medium">Merge “{merge.name}”</DialogTitle>
-                <DialogDescription className="mt-0.5 text-[12px] text-[#8a8b91]">
+                <DialogDescription className="mt-0.5 text-[12px] text-ink-muted">
                   Everything labeled “{merge.name}” moves to the label you pick, then “{merge.name}” is removed.
                 </DialogDescription>
               </div>
-              <div className="flex items-center gap-2 px-4 py-2 text-[12px] text-[#8a8b91]">
+              <div className="flex items-center gap-2 px-4 py-2 text-[12px] text-ink-muted">
                 Into
                 <PropertyPill
                   searchable
@@ -294,7 +294,7 @@ export function LabelManager({
                   onChange={setMergeTarget}
                 />
               </div>
-              <div className="mt-2 flex justify-end gap-2 border-t border-[#27282d] px-4 py-3">
+              <div className="mt-2 flex justify-end gap-2 border-t border-line px-4 py-3">
                 <button type="button" className={settingsGhostButtonClass} onClick={() => setMerge(null)}>
                   Cancel
                 </button>

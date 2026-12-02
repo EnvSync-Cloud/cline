@@ -6,8 +6,8 @@ import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { publishDocAction, unpublishDocAction } from "@/lib/actions";
 
-const ITEM = "h-8 gap-2.5 rounded-md px-2 text-[13px] text-[#d7d8db] focus:bg-[#26272b] focus:text-[#f0f0f2] [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:shrink-0 [&>svg]:text-[#7c7d83] focus:[&>svg]:text-[#b4b5ba]";
-const DIVIDER = "mx-0 my-1 bg-[#27282d]";
+const ITEM = "h-8 gap-2.5 rounded-md px-2 text-[13px] text-ink focus:bg-line focus:text-ink [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:shrink-0 [&>svg]:text-ink-faint focus:[&>svg]:text-ink";
+const DIVIDER = "mx-0 my-1 bg-line";
 
 /** Rebuilds a markdown file from the live editor DOM, falling back to the saved plain text. */
 function documentMarkdown(title: string, plainText: string): string {
@@ -120,7 +120,7 @@ export function DocActionsMenu({
         <button
           type="button"
           aria-label="Document actions"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#8a8b90] outline-none transition-colors hover:bg-[#242529] hover:text-[#d7d8db] focus-visible:bg-[#242529] data-[state=open]:bg-[#242529] data-[state=open]:text-[#d7d8db]"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ink-muted outline-none transition-colors hover:bg-line hover:text-ink focus-visible:bg-line data-[state=open]:bg-line data-[state=open]:text-ink"
         >
           <MoreHorizontal className="h-4 w-4" />
         </button>
@@ -128,7 +128,7 @@ export function DocActionsMenu({
       <DropdownMenuContent
         align="start"
         sideOffset={6}
-        className="w-60 rounded-lg border-[#2b2c31] bg-[#1c1d20] p-1 text-[#d7d8db] shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+        className="w-60 rounded-lg border-line-strong bg-surface-overlay p-1 text-ink shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
         {groups.map((group, index) => (

@@ -34,7 +34,7 @@ function isDone(issue: BoardIssue): boolean {
 
 function Card({ title, href, linkLabel = "View all", children, className }: { title: string; href?: string; linkLabel?: string; children: ReactNode; className?: string }) {
   return (
-    <section className={`overflow-hidden rounded-lg border border-white/[0.06] bg-[#141517] ${className ?? ""}`}>
+    <section className={`overflow-hidden rounded-lg border border-white/[0.06] bg-surface-panel ${className ?? ""}`}>
       <header className="flex h-9 items-center justify-between border-b border-white/[0.06] px-3">
         <h2 className="text-[12px] font-medium text-foreground/90">{title}</h2>
         {href ? (
@@ -63,7 +63,7 @@ function Bar({ value, tone = "#5e6ad2", className }: { value: number; tone?: str
 
 function Stat({ label, value, sub, children, href }: { label: string; value: ReactNode; sub?: ReactNode; children?: ReactNode; href: string }) {
   return (
-    <Link href={href} className="group block rounded-lg border border-white/[0.06] bg-[#141517] px-3 py-2.5 transition-colors hover:border-white/[0.12] hover:bg-[#17181b]">
+    <Link href={href} className="group block rounded-lg border border-white/[0.06] bg-surface-panel px-3 py-2.5 transition-colors hover:border-white/[0.12] hover:bg-surface-raised">
       <span className="text-[12px] text-muted-foreground">{label}</span>
       <span className="mt-1 block truncate text-[20px] font-medium leading-6 tabular-nums text-foreground">{value}</span>
       {children}
@@ -153,7 +153,7 @@ export default async function TeamHomePage({ params }: { params: Promise<{ key: 
     "inline-flex h-7 items-center gap-1.5 rounded-md border border-white/[0.08] px-2.5 text-[12px] text-foreground/90 transition-colors hover:bg-white/[0.05] [&_svg]:h-3.5 [&_svg]:w-3.5";
 
   return (
-    <section className="flex min-h-full flex-col bg-[#0f1012]">
+    <section className="flex min-h-full flex-col bg-surface-base">
       <TopBar>
         <Crumb href={`${base}/issues`}>
           <TeamSquare name={team.name} color={team.color} />
@@ -177,7 +177,7 @@ export default async function TeamHomePage({ params }: { params: Promise<{ key: 
               <div className="mt-0.5 flex items-center gap-2 text-[12px] text-muted-foreground">
                 <span className="flex -space-x-1">
                   {members.slice(0, 4).map((member) => (
-                    <span key={member.userId} className="rounded-full ring-2 ring-[#0f1012]">
+                    <span key={member.userId} className="rounded-full ring-2 ring-surface-base">
                       <Initials name={member.name || member.email} size={16} />
                     </span>
                   ))}
@@ -341,7 +341,7 @@ export default async function TeamHomePage({ params }: { params: Promise<{ key: 
                     <li className="flex items-center gap-2.5">
                       <span className="h-[18px] w-[18px] shrink-0 rounded-full border border-dashed border-white/25" />
                       <span className="w-[92px] shrink-0 truncate text-muted-foreground">Unassigned</span>
-                      <Bar value={(unassigned / maxLoad) * 100} tone="#6b6f76" className="flex-1" />
+                      <Bar value={(unassigned / maxLoad) * 100} tone="hsl(var(--ink-faint))" className="flex-1" />
                       <span className="w-[52px] shrink-0 text-right text-[12px] tabular-nums text-muted-foreground">{unassigned}</span>
                     </li>
                   ) : null}
@@ -398,7 +398,7 @@ export default async function TeamHomePage({ params }: { params: Promise<{ key: 
             <Card title="Quick navigation">
               <ul className="grid grid-cols-2 gap-px bg-white/[0.04] p-0">
                 {quick.map(({ href, label, icon: Icon, count }) => (
-                  <li key={label} className="bg-[#141517]">
+                  <li key={label} className="bg-surface-panel">
                     <Link href={href} className="flex h-8 items-center gap-2 px-3 text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground [&_svg]:h-3.5 [&_svg]:w-3.5">
                       <Icon />
                       <span className="flex-1 truncate text-[13px]">{label}</span>

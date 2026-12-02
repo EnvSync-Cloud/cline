@@ -93,12 +93,12 @@ const markdownComponents: Components = {
   ul: (props) => <ul className="my-2 list-disc space-y-1 pl-5" {...props} />,
   ol: (props) => <ol className="my-2 list-decimal space-y-1 pl-5" {...props} />,
   li: ({ children, ...props }) => (
-    <li className="leading-[1.65] marker:text-[#7d7e88]" {...props}>
+    <li className="leading-[1.65] marker:text-ink-muted" {...props}>
       {mentionize(children)}
     </li>
   ),
   strong: ({ children, ...props }) => (
-    <strong className="font-medium text-[#e6e7ec]" {...props}>
+    <strong className="font-medium text-ink" {...props}>
       {mentionize(children)}
     </strong>
   ),
@@ -108,7 +108,7 @@ const markdownComponents: Components = {
     </a>
   ),
   blockquote: ({ children, ...props }) => (
-    <blockquote className="my-2 border-l-2 border-[#2a2b32] pl-3 text-[#9a9ba3]" {...props}>
+    <blockquote className="my-2 border-l-2 border-line-strong pl-3 text-ink-muted" {...props}>
       {mentionize(children)}
     </blockquote>
   ),
@@ -117,12 +117,12 @@ const markdownComponents: Components = {
       {children}
     </code>
   ),
-  pre: ({ children }) => <pre className="my-2 overflow-x-auto rounded-md border border-[#23242a] bg-black/30 p-3 text-[12px] leading-relaxed">{children}</pre>,
-  h1: ({ children, ...props }) => <h3 className="mb-1.5 mt-3 text-[14px] font-semibold text-[#f1f2f6] first:mt-0" {...props}>{mentionize(children)}</h3>,
-  h2: ({ children, ...props }) => <h3 className="mb-1.5 mt-3 text-[14px] font-semibold text-[#f1f2f6] first:mt-0" {...props}>{mentionize(children)}</h3>,
-  h3: ({ children, ...props }) => <h4 className="mb-1 mt-3 text-[13px] font-medium text-[#f1f2f6] first:mt-0" {...props}>{mentionize(children)}</h4>,
+  pre: ({ children }) => <pre className="my-2 overflow-x-auto rounded-md border border-line bg-black/30 p-3 text-[12px] leading-relaxed">{children}</pre>,
+  h1: ({ children, ...props }) => <h3 className="mb-1.5 mt-3 text-[14px] font-semibold text-ink first:mt-0" {...props}>{mentionize(children)}</h3>,
+  h2: ({ children, ...props }) => <h3 className="mb-1.5 mt-3 text-[14px] font-semibold text-ink first:mt-0" {...props}>{mentionize(children)}</h3>,
+  h3: ({ children, ...props }) => <h4 className="mb-1 mt-3 text-[13px] font-medium text-ink first:mt-0" {...props}>{mentionize(children)}</h4>,
   img: () => null,
-  hr: () => <hr className="my-3 border-[#1f2127]" />,
+  hr: () => <hr className="my-3 border-surface-hover" />,
 };
 
 export function PulseBody({ markdown }: { markdown: string }) {
@@ -130,7 +130,7 @@ export function PulseBody({ markdown }: { markdown: string }) {
   return (
     <div className="mt-3">
       {parsed.text ? (
-        <div className="break-words text-[13.5px] text-[#d2d3da]">
+        <div className="break-words text-[13.5px] text-ink">
           <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
             {parsed.text}
           </ReactMarkdown>
@@ -151,24 +151,24 @@ export function PulseBody({ markdown }: { markdown: string }) {
               href={file.url}
               target="_blank"
               rel="noopener noreferrer nofollow"
-              className="flex w-full items-center gap-3 rounded-lg border border-[#23242a] bg-[#16171b] px-3.5 py-2.5 transition-colors hover:bg-[#1a1b1f]"
+              className="flex w-full items-center gap-3 rounded-lg border border-line bg-surface-raised px-3.5 py-2.5 transition-colors hover:bg-surface-raised"
             >
-              <FileText className="h-4 w-4 shrink-0 text-[#8a8b94]" />
+              <FileText className="h-4 w-4 shrink-0 text-ink-muted" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-medium text-[#e6e7ec]">{file.name}</span>
-                {file.size ? <span className="block text-[12px] text-[#7d7e88]">{file.size}</span> : null}
+                <span className="block truncate text-[13px] font-medium text-ink">{file.name}</span>
+                {file.size ? <span className="block text-[12px] text-ink-muted">{file.size}</span> : null}
               </span>
             </a>
           ))}
         </div>
       ) : null}
       {parsed.changes.length > 0 ? (
-        <ul className="mt-3 space-y-1 border-l-2 border-[#2a2b32] pl-3 text-[13px]">
+        <ul className="mt-3 space-y-1 border-l-2 border-line-strong pl-3 text-[13px]">
           {parsed.changes.map((change, index) => (
-            <li key={`${change.label}:${change.value}:${index}`} className="flex flex-wrap gap-x-3 text-[#8a8b94]">
-              <span className="min-w-[5.5rem] text-[#7d7e88]">{change.label}</span>
+            <li key={`${change.label}:${change.value}:${index}`} className="flex flex-wrap gap-x-3 text-ink-muted">
+              <span className="min-w-[5.5rem] text-ink-muted">{change.label}</span>
               <span>
-                set to <span className="text-[#d2d3da]">{change.value}</span>
+                set to <span className="text-ink">{change.value}</span>
               </span>
             </li>
           ))}
@@ -181,7 +181,7 @@ export function PulseBody({ markdown }: { markdown: string }) {
 function PulseImageCard({ image }: { image: PulseImage }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="group relative overflow-hidden rounded-lg border border-[#23242a] bg-[#121317]">
+    <div className="group relative overflow-hidden rounded-lg border border-line bg-surface-panel">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={image.url} alt={image.alt || ""} className="max-h-[420px] w-full object-cover" />
       <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
@@ -189,7 +189,7 @@ function PulseImageCard({ image }: { image: PulseImage }) {
           type="button"
           aria-label="Copy image address"
           onClick={() => void navigator.clipboard.writeText(image.url)}
-          className="flex h-7 w-7 items-center justify-center rounded-md border border-[#2b2c31] bg-[#1c1d21]/90 text-[#d2d3da] backdrop-blur hover:bg-[#26272c]"
+          className="flex h-7 w-7 items-center justify-center rounded-md border border-line-strong bg-surface-overlay/90 text-ink backdrop-blur hover:bg-line"
         >
           <Copy className="h-3.5 w-3.5" />
         </button>
@@ -197,13 +197,13 @@ function PulseImageCard({ image }: { image: PulseImage }) {
           type="button"
           aria-label="Expand image"
           onClick={() => setOpen(true)}
-          className="flex h-7 w-7 items-center justify-center rounded-md border border-[#2b2c31] bg-[#1c1d21]/90 text-[#d2d3da] backdrop-blur hover:bg-[#26272c]"
+          className="flex h-7 w-7 items-center justify-center rounded-md border border-line-strong bg-surface-overlay/90 text-ink backdrop-blur hover:bg-line"
         >
           <Expand className="h-3.5 w-3.5" />
         </button>
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-[880px] overflow-hidden rounded-xl border border-[#23242a] bg-[#121317] p-0">
+        <DialogContent className="max-w-[880px] overflow-hidden rounded-xl border border-line bg-surface-panel p-0">
           <DialogTitle className="sr-only">{image.alt || "Image"}</DialogTitle>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={image.url} alt={image.alt || ""} className="max-h-[85vh] w-full object-contain" />

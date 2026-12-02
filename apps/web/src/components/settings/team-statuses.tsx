@@ -20,7 +20,7 @@ export function StatusGlyph({ category, color }: { category: WorkflowCategory; c
   if (category === "backlog")
     return (
       <svg {...common}>
-        <circle cx="7" cy="7" r="5.5" stroke="#8a8f98" strokeWidth="1.5" strokeDasharray="1.6 2" />
+        <circle cx="7" cy="7" r="5.5" stroke="hsl(var(--ink-muted))" strokeWidth="1.5" strokeDasharray="1.6 2" />
       </svg>
     );
   if (category === "unstarted")
@@ -45,7 +45,7 @@ export function StatusGlyph({ category, color }: { category: WorkflowCategory; c
     );
   return (
     <svg {...common}>
-      <circle cx="7" cy="7" r="6.25" fill="#8a8f98" />
+      <circle cx="7" cy="7" r="6.25" fill="hsl(var(--ink-muted))" />
       <path d="M4.8 4.8l4.4 4.4M9.2 4.8L4.8 9.2" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
     </svg>
   );
@@ -78,7 +78,7 @@ export function TeamStatuses({ team, workflowId, workflowName, own, states, isAd
           const rows = states.filter((state) => state.category === category).sort((a, b) => a.position - b.position);
           return (
             <div key={category} className="mb-1 last:mb-0">
-              <div className="flex h-9 items-center justify-between rounded-md bg-[#1d1e23] px-3">
+              <div className="flex h-9 items-center justify-between rounded-md bg-surface-overlay px-3">
                 <span className="text-[13px] font-medium text-foreground">{TITLES[category]}</span>
                 {editable ? (
                   <button

@@ -28,7 +28,7 @@ export function SettingsSection({ title, description, children, tone = "default"
       <div
         className={cn(
           "divide-y rounded-[8px] border",
-          tone === "danger" ? "divide-red-500/10 border-red-500/20 bg-red-500/[0.03]" : "divide-[#222327] border-[#24252a] bg-[#17181b]",
+          tone === "danger" ? "divide-red-500/10 border-red-500/20 bg-red-500/[0.03]" : "divide-surface-hover border-line bg-surface-raised",
         )}
       >
         {children}
@@ -50,10 +50,10 @@ export function SettingsRow({ label, description, children, className }: { label
 }
 
 export const settingsInputClass =
-  "h-[30px] rounded-[6px] border border-[#24252a] bg-[#1a1b1e] px-2.5 text-[13px] text-[#e6e6e8] outline-none transition-colors placeholder:text-[#6b6c72] hover:border-[#2f3036] focus:border-[#5e6ad2] focus:ring-1 focus:ring-[#5e6ad2]/40 disabled:opacity-50";
+  "h-[30px] rounded-[6px] border border-line bg-surface-raised px-2.5 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-faint hover:border-line-strong focus:border-[#5e6ad2] focus:ring-1 focus:ring-[#5e6ad2]/40 disabled:opacity-50";
 
 export const settingsButtonClass =
-  "inline-flex h-[30px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] border border-[#2b2c31] bg-[#1f2024] px-3 text-[13px] font-medium text-[#e6e6e8] transition-colors hover:border-[#34353b] hover:bg-[#26272c] disabled:pointer-events-none disabled:opacity-50 [&_svg]:h-[14px] [&_svg]:w-[14px]";
+  "inline-flex h-[30px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] border border-line-strong bg-surface-hover px-3 text-[13px] font-medium text-ink transition-colors hover:border-line-strong hover:bg-line disabled:pointer-events-none disabled:opacity-50 [&_svg]:h-[14px] [&_svg]:w-[14px]";
 
 export const settingsDangerButtonClass =
   "inline-flex h-[30px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] border border-red-500/30 bg-red-500/[0.06] px-3 text-[13px] font-medium text-red-300 transition-colors hover:bg-red-500/[0.14] disabled:pointer-events-none disabled:opacity-50";
@@ -64,7 +64,7 @@ export const settingsPrimaryButtonClass =
 export function SettingsSelect({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <div className="relative">
-      <select {...props} className={cn(settingsInputClass, "appearance-none pr-7 [&>option]:bg-[#1f2024]", className)}>
+      <select {...props} className={cn(settingsInputClass, "appearance-none pr-7 [&>option]:bg-surface-hover", className)}>
         {children}
       </select>
       <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -83,7 +83,7 @@ export function SettingsSwitch({ checked, onCheckedChange, label, disabled }: { 
       onClick={() => onCheckedChange(!checked)}
       className={cn(
         "relative h-[18px] w-[32px] shrink-0 rounded-full transition-colors disabled:opacity-50",
-        checked ? "bg-[#5e6ad2]" : "bg-[#2f3036] hover:bg-[#393a41]",
+        checked ? "bg-[#5e6ad2]" : "bg-line-strong hover:bg-line-strong",
       )}
     >
       <span className={cn("absolute top-[2px] h-[14px] w-[14px] rounded-full bg-white shadow-sm transition-all", checked ? "left-[16px]" : "left-[2px]")} />
@@ -98,7 +98,7 @@ export function SettingsCheck({ checked, label }: { checked: boolean; label: str
       title={label}
       className={cn(
         "mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors",
-        checked ? "border-[#5e6ad2] bg-[#5e6ad2] text-white" : "border-[#3a3b41] bg-transparent text-transparent",
+        checked ? "border-[#5e6ad2] bg-[#5e6ad2] text-white" : "border-line-strong bg-transparent text-transparent",
       )}
     >
       <Check className="h-3 w-3" strokeWidth={3} />

@@ -158,7 +158,7 @@ export function DueDatePopover({ row, finished, onOp }: { row: IssueRow; finishe
       footer={({ close }) =>
         custom ? (
           <form
-            className="flex items-center gap-2 border-t border-[#2a2b30] p-2"
+            className="flex items-center gap-2 border-t border-line-strong p-2"
             onSubmit={(event) => {
               event.preventDefault();
               const value = new FormData(event.currentTarget).get("due");
@@ -174,7 +174,7 @@ export function DueDatePopover({ row, finished, onOp }: { row: IssueRow; finishe
               autoFocus
               defaultValue={row.dueDate?.slice(0, 10) ?? toIsoDate(new Date())}
               onKeyDown={(event) => event.stopPropagation()}
-              className="h-7 min-w-0 flex-1 rounded-[5px] border border-[#2a2b30] bg-white/[0.03] px-2 text-[12.5px] text-foreground outline-none [color-scheme:dark] focus:border-[#5e6ad2]"
+              className="h-7 min-w-0 flex-1 rounded-[5px] border border-line-strong bg-white/[0.03] px-2 text-[12.5px] text-foreground outline-none [color-scheme:dark] focus:border-[#5e6ad2]"
             />
             <button type="submit" className="h-7 rounded-[5px] bg-[#5e6ad2] px-2.5 text-[12px] font-medium text-white hover:bg-[#6c78e0]">
               Set
@@ -329,23 +329,23 @@ export function SubIssuesPopover({ row }: { row: IssueRow }) {
         onPointerDown={stopRow}
         onMouseEnter={() => schedule(true, 0)}
         onMouseLeave={() => schedule(false, 200)}
-        className="relative w-[380px] overflow-visible rounded-lg border border-[#2a2b30] bg-[#1c1d20] p-1 text-[13px] shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
+        className="relative w-[380px] overflow-visible rounded-lg border border-line-strong bg-surface-overlay p-1 text-[13px] shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
       >
-        <div className="px-2.5 pb-1 pt-1.5 text-[11.5px] font-medium text-[#6b6f76]">Navigation</div>
-        <div className="px-2.5 pb-1 text-[11.5px] text-[#6b6f76]">
+        <div className="px-2.5 pb-1 pt-1.5 text-[11.5px] font-medium text-ink-faint">Navigation</div>
+        <div className="px-2.5 pb-1 text-[11.5px] text-ink-faint">
           Sub-issues <span className="tabular-nums">{row.childDone}/{row.childTotal}</span>
         </div>
-        {children.length === 0 ? <div className="px-2.5 py-2 text-[12.5px] text-[#6b6f76]">Sub-issues are outside this view.</div> : null}
+        {children.length === 0 ? <div className="px-2.5 py-2 text-[12.5px] text-ink-faint">Sub-issues are outside this view.</div> : null}
         {children.map((child) => (
           <Link
             key={child.id}
             href={`/issues/${child.key}`}
             onMouseEnter={() => setHover(child)}
             onFocus={() => setHover(child)}
-            className="flex h-8 items-center gap-2 rounded-[5px] px-2.5 text-[#d0d3d8] outline-none hover:bg-white/[0.06] hover:text-foreground focus-visible:bg-white/[0.06]"
+            className="flex h-8 items-center gap-2 rounded-[5px] px-2.5 text-ink outline-none hover:bg-white/[0.06] hover:text-foreground focus-visible:bg-white/[0.06]"
           >
             <StatusIcon name={child.statusName} />
-            <span className="w-[52px] shrink-0 font-mono text-[11.5px] tabular-nums text-[#8a8f98]">{child.key}</span>
+            <span className="w-[52px] shrink-0 font-mono text-[11.5px] tabular-nums text-ink-muted">{child.key}</span>
             <span className="min-w-0 flex-1 truncate">{child.title}</span>
             <PriorityGlyph priority={child.priority} size={13} />
             {child.assignee ? <Avatar name={child.assignee} size={16} /> : <span className="inline-block h-4 w-4 rounded-full border border-dashed border-white/[0.18]" />}
@@ -360,16 +360,16 @@ export function SubIssuesPopover({ row }: { row: IssueRow }) {
 function PreviewRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="w-[56px] shrink-0 text-[#6b6f76]">{label}</span>
-      <span className="flex min-w-0 items-center gap-1.5 truncate text-[#d0d3d8]">{children}</span>
+      <span className="w-[56px] shrink-0 text-ink-faint">{label}</span>
+      <span className="flex min-w-0 items-center gap-1.5 truncate text-ink">{children}</span>
     </div>
   );
 }
 
 function SubIssuePreview({ issue }: { issue: SubIssue }) {
   return (
-    <div className="pointer-events-none absolute right-full top-0 mr-2 w-[260px] space-y-2 rounded-lg border border-[#2a2b30] bg-[#1c1d20] p-3 text-[12.5px] shadow-[0_12px_32px_rgba(0,0,0,0.55)]">
-      <div className="font-mono text-[11.5px] text-[#8a8f98]">{issue.key}</div>
+    <div className="pointer-events-none absolute right-full top-0 mr-2 w-[260px] space-y-2 rounded-lg border border-line-strong bg-surface-overlay p-3 text-[12.5px] shadow-[0_12px_32px_rgba(0,0,0,0.55)]">
+      <div className="font-mono text-[11.5px] text-ink-muted">{issue.key}</div>
       <div className="line-clamp-2 text-[13px] font-medium text-foreground">{issue.title}</div>
       <div className="space-y-1.5 pt-1">
         <PreviewRow label="Status">
@@ -387,10 +387,10 @@ function SubIssuePreview({ issue }: { issue: SubIssue }) {
               <span className="truncate">{issue.project.name}</span>
             </>
           ) : (
-            <span className="text-[#6b6f76]">No project</span>
+            <span className="text-ink-faint">No project</span>
           )}
         </PreviewRow>
-        <PreviewRow label="Assignee">{issue.assignee ?? <span className="text-[#6b6f76]">Unassigned</span>}</PreviewRow>
+        <PreviewRow label="Assignee">{issue.assignee ?? <span className="text-ink-faint">Unassigned</span>}</PreviewRow>
       </div>
     </div>
   );

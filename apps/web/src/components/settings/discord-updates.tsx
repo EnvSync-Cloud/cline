@@ -63,7 +63,7 @@ export function DiscordUpdates({ hooks, projects, isAdmin }: { hooks: ProjectWeb
                 label="Scope"
                 value={projectId}
                 onChange={setProjectId}
-                options={[{ value: "", label: "Workspace default", icon: <Globe className="h-3.5 w-3.5 text-[#8a8b91]" /> }, ...projects.map((project) => ({ value: project.id, label: project.name, icon: <Box className="h-3.5 w-3.5 text-[#8a8b91]" /> }))]}
+                options={[{ value: "", label: "Workspace default", icon: <Globe className="h-3.5 w-3.5 text-ink-muted" /> }, ...projects.map((project) => ({ value: project.id, label: project.name, icon: <Box className="h-3.5 w-3.5 text-ink-muted" /> }))]}
               />
             </SettingsRow>
             {EVENTS.map(([key, label, description]) => (
@@ -88,9 +88,9 @@ export function DiscordUpdates({ hooks, projects, isAdmin }: { hooks: ProjectWeb
             <div key={hook.id} className="flex min-h-[56px] items-center justify-between gap-4 px-4 py-2.5">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 text-[13px] font-medium text-foreground">
-                  {hook.projectId ? <Box className="h-3.5 w-3.5 text-[#8a8b91]" /> : <Globe className="h-3.5 w-3.5 text-[#8a8b91]" />}
+                  {hook.projectId ? <Box className="h-3.5 w-3.5 text-ink-muted" /> : <Globe className="h-3.5 w-3.5 text-ink-muted" />}
                   {scopeName(hook.projectId)}
-                  <span className={cn("inline-flex h-[20px] items-center rounded-full border px-1.5 text-[11px] font-normal", hook.hasUrl ? "border-[#2b2c31] text-[#a0a1a7]" : "border-red-500/30 text-red-300")}>{hook.hasUrl ? "URL saved" : "No URL"}</span>
+                  <span className={cn("inline-flex h-[20px] items-center rounded-full border px-1.5 text-[11px] font-normal", hook.hasUrl ? "border-line-strong text-ink-muted" : "border-red-500/30 text-red-300")}>{hook.hasUrl ? "URL saved" : "No URL"}</span>
                 </div>
                 <p className="mt-0.5 truncate text-[12px] text-muted-foreground">{hook.events.map((event) => EVENTS.find(([key]) => key === event)?.[1] ?? event).join(" · ")}</p>
               </div>

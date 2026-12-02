@@ -77,7 +77,7 @@ export function DocVisibilityPicker({
         collisionPadding={12}
         onClick={(event) => event.stopPropagation()}
         data-visibility-menu
-        className="z-50 w-56 overflow-hidden rounded-lg border border-white/[0.1] bg-[#1c1d20] p-1 text-popover-foreground shadow-2xl"
+        className="z-50 w-56 overflow-hidden rounded-lg border border-white/[0.1] bg-surface-overlay p-1 text-popover-foreground shadow-2xl"
       >
         <ScopeOption selected={!teamId} pending={pending} onPick={() => void pick(null)}>
           <Users className="h-3.5 w-3.5 text-muted-foreground" />
@@ -122,7 +122,7 @@ function VisibilityLabel({
   if (teamId && teamName) {
     return (
       <>
-        <TeamMark team={{ key: teamKey || teamName, color: teamColor ?? "#8a8f98" }} />
+        <TeamMark team={{ key: teamKey || teamName, color: teamColor ?? "hsl(var(--ink-muted))" }} />
         <span className="truncate text-foreground/90">{teamName}</span>
       </>
     );

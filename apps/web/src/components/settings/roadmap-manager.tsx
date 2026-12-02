@@ -135,7 +135,7 @@ export function RoadmapManager({
         </SettingsRow>
         <SettingsRow label="URL slug" description="The address of the public page">
           <div className={cn(settingsInputClass, "flex w-[260px] items-center gap-0 px-0 focus-within:border-[#5e6ad2]")}>
-            <span className="pl-2.5 text-[#6b6c72]">/p/</span>
+            <span className="pl-2.5 text-ink-faint">/p/</span>
             <input value={slug} disabled={!isAdmin} onChange={(event) => setSlug(event.target.value)} aria-label="Public slug" className="h-full min-w-0 flex-1 bg-transparent pr-2.5 outline-none" />
           </div>
         </SettingsRow>
@@ -172,7 +172,7 @@ export function RoadmapManager({
       <SettingsSection title="Projects" description="Search and add projects to the public roadmap. Initiatives and issues stay private until you publish them from their own views.">
         <div ref={searchRef} className="relative px-4 py-3" data-roadmap-search>
           <div className={cn(settingsInputClass, "flex w-full items-center gap-2 px-2.5 focus-within:border-[#5e6ad2]")}>
-            <Search className="h-3.5 w-3.5 shrink-0 text-[#6b6c72]" />
+            <Search className="h-3.5 w-3.5 shrink-0 text-ink-faint" />
             <input
               value={query}
               disabled={!isAdmin}
@@ -186,14 +186,14 @@ export function RoadmapManager({
               placeholder="Search projects to add…"
               aria-label="Search projects to add"
               autoComplete="off"
-              className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-[#6b6c72]"
+              className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-faint"
             />
           </div>
           {open && isAdmin ? (
             <div
               role="listbox"
               aria-label="Projects to add"
-              className="absolute left-4 right-4 z-20 mt-1.5 overflow-hidden rounded-[8px] border border-[#24252a] bg-[#1a1b1e] py-1 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+              className="absolute left-4 right-4 z-20 mt-1.5 overflow-hidden rounded-[8px] border border-line bg-surface-raised py-1 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
             >
               {suggestions.length === 0 ? (
                 <p className="px-3 py-2.5 text-[13px] text-muted-foreground">
@@ -209,7 +209,7 @@ export function RoadmapManager({
                     data-roadmap-suggestion={project.id}
                     className={cn(
                       "flex h-8 w-full items-center gap-2 px-3 text-left text-[13px] text-foreground",
-                      index === activeIndex ? "bg-[#23242a]" : "hover:bg-[#202126]",
+                      index === activeIndex ? "bg-line" : "hover:bg-surface-hover",
                     )}
                     onMouseEnter={() => setActiveIndex(index)}
                     onClick={() => void setProjectVisible(project, true)}
@@ -237,7 +237,7 @@ export function RoadmapManager({
                 <button
                   type="button"
                   aria-label={`Remove ${project.name} from roadmap`}
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-[#6b6c72] transition-colors hover:bg-[#222327] hover:text-[#e6e6e8]"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"
                   onClick={() => void setProjectVisible(project, false)}
                 >
                   <X className="h-3.5 w-3.5" />

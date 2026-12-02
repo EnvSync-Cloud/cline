@@ -58,7 +58,7 @@ export function NewViewButton({ teams, defaultTeamId }: { teams: TeamItem[]; def
                 <Picker
                   trigger={
                     <button type="button" className={propertyPillClass}>
-                      <span className="h-2.5 w-2.5 rounded-sm" style={{ background: team?.color ?? "#8a8f98" }} />
+                      <span className="h-2.5 w-2.5 rounded-sm" style={{ background: team?.color ?? "hsl(var(--ink-muted))" }} />
                       {team?.name ?? "Team"}
                     </button>
                   }

@@ -116,9 +116,9 @@ export default async function UsageSettingsPage({ searchParams }: { searchParams
           ))}
         </SettingsSection>
       ) : null}
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[8px] border border-[#24252a] bg-[#24252a] md:grid-cols-3">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[8px] border border-line bg-line md:grid-cols-3">
         {cards.map(([key, label]) => (
-          <Link key={key} href={query({ metric: key, sort: key })} className="bg-[#17181b] px-4 py-3 hover:bg-[#1c1d21]">
+          <Link key={key} href={query({ metric: key, sort: key })} className="bg-surface-raised px-4 py-3 hover:bg-surface-overlay">
             <div className="text-[12px] text-muted-foreground">{label}</div>
             <div className="mt-1 text-[18px] font-medium text-foreground">{formatValue(key, data.totals[key] ?? 0)}</div>
           </Link>
@@ -146,7 +146,7 @@ export default async function UsageSettingsPage({ searchParams }: { searchParams
               {rows.length === 0 ? (
                 <tr><td className="px-4 py-3 text-muted-foreground" colSpan={USAGE_METRICS.length + 1}>No per-user activity in this range.</td></tr>
               ) : rows.map((row) => (
-                <tr key={row.userId} className="border-t border-[#24252a]">
+                <tr key={row.userId} className="border-t border-line">
                   <td className="px-4 py-2">
                     <Link href={query({ user: row.userId })} className="text-[#8b93e8]">{row.name}</Link>
                     <div className="text-[12px] text-muted-foreground">{row.email}</div>
@@ -173,7 +173,7 @@ export default async function UsageSettingsPage({ searchParams }: { searchParams
               {timeUsers.length === 0 ? (
                 <tr><td className="px-4 py-3 text-muted-foreground" colSpan={2}>No time logged in this range.</td></tr>
               ) : timeUsers.map((row) => (
-                <tr key={row.id} className="border-t border-[#24252a]">
+                <tr key={row.id} className="border-t border-line">
                   <td className="px-4 py-2">{row.label}</td>
                   <td className="px-4 py-2 text-right tabular-nums">{hours(row.seconds)}</td>
                 </tr>
@@ -195,7 +195,7 @@ export default async function UsageSettingsPage({ searchParams }: { searchParams
               {timeProjects.length === 0 ? (
                 <tr><td className="px-4 py-3 text-muted-foreground" colSpan={2}>No project time in this range.</td></tr>
               ) : timeProjects.map((row) => (
-                <tr key={row.id} className="border-t border-[#24252a]">
+                <tr key={row.id} className="border-t border-line">
                   <td className="px-4 py-2">{row.label}</td>
                   <td className="px-4 py-2 text-right tabular-nums">{hours(row.seconds)}</td>
                 </tr>

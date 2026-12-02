@@ -339,7 +339,7 @@ export function DocMarginComments({
           <button
             type="button"
             data-doc-popover
-            className="pointer-events-auto absolute flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#1d1d20] px-2.5 py-1 text-[12px] text-foreground shadow-lg shadow-black/40 hover:bg-[#26262a]"
+            className="pointer-events-auto absolute flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/[0.1] bg-surface-overlay px-2.5 py-1 text-[12px] text-foreground shadow-lg shadow-black/40 hover:bg-line"
             style={{ left: selection.x, top: selection.y }}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {

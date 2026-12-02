@@ -60,7 +60,7 @@ export function EmojiManager({ initial }: { initial: CustomEmojiRecord[] }) {
     >
       {adding ? (
         <form
-          className="flex items-center gap-2 rounded-[8px] border border-[#2b2c31] bg-[#1a1b1e] p-2"
+          className="flex items-center gap-2 rounded-[8px] border border-line-strong bg-surface-raised p-2"
           onSubmit={(event) => {
             event.preventDefault();
             if (!shortcode.trim()) return;
@@ -68,9 +68,9 @@ export function EmojiManager({ initial }: { initial: CustomEmojiRecord[] }) {
           }}
         >
           <div className={cn(settingsInputClass, "flex flex-1 items-center gap-0 px-0 focus-within:border-[#5e6ad2]")}>
-            <span className="pl-2.5 text-[#6b6c72]">:</span>
+            <span className="pl-2.5 text-ink-faint">:</span>
             <input autoFocus value={shortcode} onChange={(event) => setShortcode(event.target.value.replace(/[^a-z0-9_+-]/gi, "_").toLowerCase())} placeholder="party_parrot" aria-label="Shortcode" disabled={pending} className="h-full min-w-0 flex-1 bg-transparent font-mono text-[12px] outline-none" />
-            <span className="pr-2.5 text-[#6b6c72]">:</span>
+            <span className="pr-2.5 text-ink-faint">:</span>
           </div>
           <input
             ref={fileRef}
@@ -96,9 +96,9 @@ export function EmojiManager({ initial }: { initial: CustomEmojiRecord[] }) {
           <SettingsEmpty title="No custom emoji yet" description="Upload a square image up to 128KB. It becomes available everywhere as :shortcode:." />
         ) : (
           emojis.map((emoji) => (
-            <div key={emoji.id} className="group flex h-[44px] items-center gap-3 border-t border-[#1f2127] px-3 first:border-t-0 hover:bg-white/[0.02]">
+            <div key={emoji.id} className="group flex h-[44px] items-center gap-3 border-t border-surface-hover px-3 first:border-t-0 hover:bg-white/[0.02]">
               <img src={`/api/media/${emoji.mediaId}`} alt="" className="h-5 w-5 object-contain" />
-              <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-[#e6e6e8]">:{emoji.shortcode}:</span>
+              <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-ink">:{emoji.shortcode}:</span>
               <RowMenu label={`:${emoji.shortcode}: actions`} actions={[{ label: "Delete", icon: <Trash2 />, danger: true, onSelect: () => setRemoveId(emoji.id) }]} />
             </div>
           ))

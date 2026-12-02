@@ -132,7 +132,7 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         aria-describedby={undefined}
-        className="top-[16%] w-[min(620px,calc(100vw-2rem))] gap-0 overflow-hidden rounded-xl border-white/[0.1] bg-[#1f2024] p-0 shadow-2xl"
+        className="top-[16%] w-[min(620px,calc(100vw-2rem))] gap-0 overflow-hidden rounded-xl border-white/[0.1] bg-surface-hover p-0 shadow-2xl"
       >
         <DialogTitle className="sr-only">Command menu</DialogTitle>
         <Command shouldFilter={false} loop value={active} onValueChange={setActive} className="max-h-[460px] rounded-none bg-transparent">

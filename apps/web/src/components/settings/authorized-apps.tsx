@@ -34,7 +34,7 @@ export function AuthorizedApps() {
   return (
     <>
       {rows.map((row) => (
-        <div key={row.id} className="border-t border-[#1f2127] px-4 py-3 first:border-t-0">
+        <div key={row.id} className="border-t border-surface-hover px-4 py-3 first:border-t-0">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[13px] font-medium text-foreground">

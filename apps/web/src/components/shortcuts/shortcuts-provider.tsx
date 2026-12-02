@@ -368,7 +368,7 @@ export function ShortcutsProvider({ actorName }: { actorName: string }) {
       <NewIssueDialog open={composer} onOpenChange={setComposer} projectId={projectId && projectId !== "new" ? projectId : null} cycleId={cycleId && cycleId !== "new" ? cycleId : null} actorName={actorName} />
       {hint ? (
         <div aria-live="polite" data-shortcut-hint className="pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex justify-center">
-          <div className="rounded-lg border border-white/[0.1] bg-[#1f2024] px-3 py-1.5 text-[12.5px] text-foreground shadow-2xl">{hint}</div>
+          <div className="rounded-lg border border-white/[0.1] bg-surface-hover px-3 py-1.5 text-[12.5px] text-foreground shadow-2xl">{hint}</div>
         </div>
       ) : null}
     </>

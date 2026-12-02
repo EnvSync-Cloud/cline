@@ -55,14 +55,14 @@ export function DocTemplateManager({ templates, teams }: { templates: DocTemplat
             void save(form, form.id ? "Template saved" : "Template created").then((ok) => ok && setForm(null));
           }}
         >
-          <div className="rounded-[8px] border border-[#24252a] bg-[#17181b]">
+          <div className="rounded-[8px] border border-line bg-surface-raised">
             <div className="px-5 pb-4 pt-5">
               <input
                 value={form.icon}
                 onChange={(event) => setForm({ ...form, icon: event.target.value.slice(0, 4) })}
                 placeholder="📄"
                 aria-label="Icon"
-                className="mb-3 h-9 w-9 rounded-md border border-[#2b2c31] bg-[#1f2024] text-center text-[16px] outline-none placeholder:opacity-50 focus:border-[#5e6ad2]"
+                className="mb-3 h-9 w-9 rounded-md border border-line-strong bg-surface-hover text-center text-[16px] outline-none placeholder:opacity-50 focus:border-[#5e6ad2]"
               />
               <input
                 autoFocus
@@ -71,19 +71,19 @@ export function DocTemplateManager({ templates, teams }: { templates: DocTemplat
                 onChange={(event) => setForm({ ...form, name: event.target.value })}
                 placeholder="Template name"
                 aria-label="Name"
-                className="w-full bg-transparent text-[18px] font-semibold text-[#e6e6e8] outline-none placeholder:text-[#4b4c52]"
+                className="w-full bg-transparent text-[18px] font-semibold text-ink outline-none placeholder:text-ink-faint"
               />
               <input
                 value={form.description}
                 onChange={(event) => setForm({ ...form, description: event.target.value })}
                 placeholder="Add a short description…"
                 aria-label="Description"
-                className="mt-1 w-full bg-transparent text-[13px] text-[#8a8b91] outline-none placeholder:text-[#4b4c52]"
+                className="mt-1 w-full bg-transparent text-[13px] text-ink-muted outline-none placeholder:text-ink-faint"
               />
             </div>
-            <div className="border-t border-[#222327] px-5 py-4">
+            <div className="border-t border-surface-hover px-5 py-4">
               {form.hasSnapshot ? (
-                <p className="mb-2 rounded-md border border-[#2b2c31] bg-[#1f2024] px-2.5 py-1.5 text-[12px] text-[#8a8b91]">This template was saved from a document and keeps its rich layout. The text below is the plain-text fallback.</p>
+                <p className="mb-2 rounded-md border border-line-strong bg-surface-hover px-2.5 py-1.5 text-[12px] text-ink-muted">This template was saved from a document and keeps its rich layout. The text below is the plain-text fallback.</p>
               ) : null}
               <textarea
                 value={form.plainText}
@@ -91,10 +91,10 @@ export function DocTemplateManager({ templates, teams }: { templates: DocTemplat
                 placeholder="Write the document body… Markdown is supported."
                 aria-label="Body"
                 rows={12}
-                className="w-full resize-y bg-transparent font-[inherit] text-[13px] leading-relaxed text-[#c9c9cc] outline-none placeholder:text-[#4b4c52]"
+                className="w-full resize-y bg-transparent font-[inherit] text-[13px] leading-relaxed text-ink outline-none placeholder:text-ink-faint"
               />
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 border-t border-[#222327] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-surface-hover px-4 py-3">
               <PropertyPill
                 icon={<Users />}
                 placeholder="Workspace"
@@ -128,7 +128,7 @@ export function DocTemplateManager({ templates, teams }: { templates: DocTemplat
       }
     >
       <section>
-        <h2 className="mb-2 px-0.5 text-[13px] font-medium text-[#e6e6e8]">Document templates</h2>
+        <h2 className="mb-2 px-0.5 text-[13px] font-medium text-ink">Document templates</h2>
         <SettingsList>
           {templates.length === 0 ? (
             <SettingsEmpty
@@ -148,17 +148,17 @@ export function DocTemplateManager({ templates, teams }: { templates: DocTemplat
                 tabIndex={0}
                 onClick={() => setForm(toForm(template))}
                 onKeyDown={(event) => event.key === "Enter" && setForm(toForm(template))}
-                className="group flex min-h-[52px] cursor-pointer items-center gap-3 border-t border-[#1f2127] px-3 py-2 first:border-t-0 hover:bg-white/[0.02]"
+                className="group flex min-h-[52px] cursor-pointer items-center gap-3 border-t border-surface-hover px-3 py-2 first:border-t-0 hover:bg-white/[0.02]"
               >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#2b2c31] bg-[#1f2024] text-[#8a8b91]">{glyph(template.icon)}</span>
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line-strong bg-surface-hover text-ink-muted">{glyph(template.icon)}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-[#e6e6e8]">{template.name}</p>
-                  <p className="truncate text-[12px] text-[#8a8b91]">{template.description || template.plainText.split("\n").find((line) => line.trim()) || "No description"}</p>
+                  <p className="truncate text-[13px] font-medium text-ink">{template.name}</p>
+                  <p className="truncate text-[12px] text-ink-muted">{template.description || template.plainText.split("\n").find((line) => line.trim()) || "No description"}</p>
                 </div>
                 <div className="hidden shrink-0 items-center gap-1 md:flex">
-                  <span className="inline-flex h-[22px] items-center rounded-full border border-[#2b2c31] px-2 text-[11px] text-[#a0a1a7]">{teamName(template.teamId)}</span>
-                  {template.hasSnapshot ? <span className="inline-flex h-[22px] items-center rounded-full border border-[#2b2c31] px-2 text-[11px] text-[#a0a1a7]">From document</span> : null}
-                  <span className="w-20 text-right text-[12px] text-[#6b6c72]">{relativeDate(template.updatedAt)}</span>
+                  <span className="inline-flex h-[22px] items-center rounded-full border border-line-strong px-2 text-[11px] text-ink-muted">{teamName(template.teamId)}</span>
+                  {template.hasSnapshot ? <span className="inline-flex h-[22px] items-center rounded-full border border-line-strong px-2 text-[11px] text-ink-muted">From document</span> : null}
+                  <span className="w-20 text-right text-[12px] text-ink-faint">{relativeDate(template.updatedAt)}</span>
                 </div>
                 <RowMenu
                   label={`${template.name} actions`}

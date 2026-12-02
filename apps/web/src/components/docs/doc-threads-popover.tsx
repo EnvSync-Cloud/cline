@@ -24,7 +24,7 @@ export function DocThreadsPopover({ threads, total, onJump }: { threads: Thread[
           <span className="text-muted-foreground">{total}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[320px] border-white/[0.08] bg-[#1a1a1d] p-0 shadow-[0_10px_32px_rgba(0,0,0,0.5)]" onOpenAutoFocus={(event) => event.preventDefault()}>
+      <PopoverContent align="end" className="w-[320px] border-white/[0.08] bg-surface-raised p-0 shadow-[0_10px_32px_rgba(0,0,0,0.5)]" onOpenAutoFocus={(event) => event.preventDefault()}>
         <div className="flex items-center gap-1 border-b border-white/[0.06] p-2">
           {(["open", "resolved"] as const).map((value) => (
             <button

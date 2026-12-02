@@ -85,7 +85,7 @@ function Label({ item }: { item: OutlineItem }) {
     <span className="block min-w-0 truncate">
       {item.segments.map((segment, index) =>
         segment.code ? (
-          <code key={index} className="mx-[3px] rounded bg-[#2a2b30] px-1.5 py-0.5 font-mono text-[11px] text-[#b4b5ba]">
+          <code key={index} className="mx-[3px] rounded bg-line-strong px-1.5 py-0.5 font-mono text-[11px] text-ink">
             {segment.text}
           </code>
         ) : (
@@ -258,7 +258,7 @@ export function DocOutline() {
           {open ? (
             <div
               ref={card}
-              className="absolute -left-1.5 -top-1.5 max-h-[calc(100vh-9rem)] min-w-[200px] max-w-[260px] overflow-y-auto rounded-lg border border-[#2c2d31] bg-[#1b1c1f] p-3 text-[13px] shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+              className="absolute -left-1.5 -top-1.5 max-h-[calc(100vh-9rem)] min-w-[200px] max-w-[260px] overflow-y-auto rounded-lg border border-line-strong bg-surface-overlay p-3 text-[13px] shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
             >
               <ul className="flex flex-col">
                 {items.map((item) => {
@@ -273,8 +273,8 @@ export function DocOutline() {
                           event.preventDefault();
                           go(item.id);
                         }}
-                        className={`flex h-7 items-center rounded outline-none transition-colors hover:text-[#f0f0f2] focus-visible:text-[#f0f0f2] ${
-                          on ? "text-[#f0f0f2]" : nested ? "text-[#74757a]" : "text-[#9a9ba0]"
+                        className={`flex h-7 items-center rounded outline-none transition-colors hover:text-ink focus-visible:text-ink ${
+                          on ? "text-ink" : nested ? "text-ink-faint" : "text-ink-muted"
                         }`}
                       >
                         <Label item={item} />

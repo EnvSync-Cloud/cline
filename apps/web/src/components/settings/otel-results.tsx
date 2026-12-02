@@ -53,7 +53,7 @@ export function OtelResults() {
           <h2 className="text-[13px] font-medium text-foreground">Services</h2>
           {flavor ? <span className="text-[12px] text-muted-foreground">{flavor}</span> : null}
         </div>
-        <div className="rounded-[8px] border border-[#24252a] bg-[#17181b] px-4 py-3">
+        <div className="rounded-[8px] border border-line bg-surface-raised px-4 py-3">
           {loading && services.length === 0 ? <p className="text-[13px] text-muted-foreground">Loading services…</p> : null}
           {!loading && services.length === 0 ? <p className="text-[13px] text-muted-foreground">No services returned.</p> : null}
           <div className="flex flex-wrap gap-1.5">
@@ -63,7 +63,7 @@ export function OtelResults() {
               </button>
             ) : null}
             {services.map((name) => (
-              <button key={name} type="button" className={name === service ? settingsButtonClass : "inline-flex h-[26px] items-center rounded-full border border-white/[0.06] bg-[#1a1b1e] px-2.5 text-[12px] text-[#c6c6ca] hover:bg-[#222327]"} onClick={() => setService(name)}>
+              <button key={name} type="button" className={name === service ? settingsButtonClass : "inline-flex h-[26px] items-center rounded-full border border-white/[0.06] bg-surface-raised px-2.5 text-[12px] text-ink hover:bg-surface-hover"} onClick={() => setService(name)}>
                 {name}
               </button>
             ))}
@@ -72,7 +72,7 @@ export function OtelResults() {
       </div>
       <div>
         <h2 className="mb-2 px-0.5 text-[13px] font-medium text-foreground">Recent traces</h2>
-        <div className="overflow-hidden rounded-[8px] border border-[#24252a] bg-[#17181b]">
+        <div className="overflow-hidden rounded-[8px] border border-line bg-surface-raised">
           {error ? <p className="px-4 py-3 text-[13px] text-red-300">{error}</p> : null}
           <table className="w-full text-left text-[13px]">
             <thead className="text-[12px] text-muted-foreground">
@@ -87,7 +87,7 @@ export function OtelResults() {
               {spans.length === 0 ? (
                 <tr><td className="px-4 py-3 text-muted-foreground" colSpan={4}>{loading ? "Loading traces…" : "No recent spans."}</td></tr>
               ) : spans.map((span) => (
-                <tr key={`${span.traceId}-${span.spanId}`} className="border-t border-[#24252a]">
+                <tr key={`${span.traceId}-${span.spanId}`} className="border-t border-line">
                   <td className="px-4 py-2">{span.service || "—"}</td>
                   <td className="px-4 py-2">{span.operation}</td>
                   <td className="px-4 py-2 text-muted-foreground">{when(span.startMs)}</td>

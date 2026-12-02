@@ -260,7 +260,7 @@ export function MyIssues({ data }: { data: MyIssuesData }) {
                   <ListFilter />
                 </IconButton>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-52 rounded-lg border-white/[0.1] bg-[#1f2024] p-1.5">
+              <PopoverContent align="end" className="w-52 rounded-lg border-white/[0.1] bg-surface-hover p-1.5">
                 <div className="px-2 py-1 text-[11px] text-muted-foreground">Priority</div>
                 {(["urgent", "high", "medium", "low", "none"] as const).map((priority) => {
                   const on = priorityFilter.includes(priority);
@@ -290,7 +290,7 @@ export function MyIssues({ data }: { data: MyIssuesData }) {
                   <SlidersHorizontal />
                 </IconButton>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-64 rounded-lg border-white/[0.1] bg-[#1f2024] p-2">
+              <PopoverContent align="end" className="w-64 rounded-lg border-white/[0.1] bg-surface-hover p-2">
                 <div className="px-1 pb-1 text-[11px] text-muted-foreground">Grouping</div>
                 <div className="mb-2 grid grid-cols-2 gap-1 rounded-md bg-white/[0.04] p-0.5">
                   {(["priority", "status"] as const).map((mode) => (

@@ -8,7 +8,7 @@ import { useDisplayName } from "@/components/providers/preferences-provider";
 import { MiniAvatar } from "./doc-avatar";
 import { relativeTime, type Thread } from "./doc-comment-threads";
 
-const CARD = "w-[280px] rounded-xl border bg-[#1a1a1d] shadow-[0_10px_32px_rgba(0,0,0,0.5)]";
+const CARD = "w-[280px] rounded-xl border bg-surface-raised shadow-[0_10px_32px_rgba(0,0,0,0.5)]";
 
 export function InlineComposer({
   placeholder,

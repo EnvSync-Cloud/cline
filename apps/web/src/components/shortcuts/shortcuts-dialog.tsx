@@ -36,9 +36,9 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
       <DialogContent
         data-cheatsheet
         aria-describedby="shortcuts-description"
-        className="top-[8%] max-h-[84vh] w-[min(820px,calc(100vw-2rem))] gap-0 overflow-y-auto rounded-xl border-white/[0.1] bg-[#1f2024] p-0 shadow-2xl"
+        className="top-[8%] max-h-[84vh] w-[min(820px,calc(100vw-2rem))] gap-0 overflow-y-auto rounded-xl border-white/[0.1] bg-surface-hover p-0 shadow-2xl"
       >
-        <div className="sticky top-0 z-10 border-b border-white/[0.06] bg-[#1f2024] px-6 py-4">
+        <div className="sticky top-0 z-10 border-b border-white/[0.06] bg-surface-hover px-6 py-4">
           <DialogTitle className="text-[15px] font-semibold">Keyboard shortcuts</DialogTitle>
           <DialogDescription id="shortcuts-description" className="mt-0.5 text-[12px] text-muted-foreground">
             Shortcuts are ignored while you are typing in a field or editor.

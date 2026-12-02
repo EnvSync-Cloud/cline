@@ -57,8 +57,8 @@ const HEALTH_COPY: Record<string, { label: string; color: string }> = {
   at_risk: { label: "At risk", color: "#f0a020" },
   off_track: { label: "Off track", color: "#e5484d" },
 };
-const MENU_CONTENT = "w-52 rounded-lg border-[#2b2c31] bg-[#1c1d20] p-1 text-[#d7d8db] shadow-[0_8px_24px_rgba(0,0,0,0.45)]";
-const MENU_ITEM = "h-8 gap-2 rounded-md px-2 text-[13px] text-[#d7d8db] focus:bg-[#26272b] focus:text-[#f0f0f2]";
+const MENU_CONTENT = "w-52 rounded-lg border-line-strong bg-surface-overlay p-1 text-ink shadow-[0_8px_24px_rgba(0,0,0,0.45)]";
+const MENU_ITEM = "h-8 gap-2 rounded-md px-2 text-[13px] text-ink focus:bg-line focus:text-ink";
 
 function isSchedule(value: unknown): value is PulseSchedule {
   return value === "daily" || value === "weekly" || value === "never";
@@ -216,37 +216,37 @@ export function PulseFeed({
   const showWelcome = !confirmed;
 
   return (
-    <section className="flex min-h-screen flex-col bg-[#0f1012]" data-testid="pulse-page">
-      <header className="flex h-[44px] shrink-0 items-center justify-between border-b border-[#1f2127] bg-[#0f1012] px-4">
-        <h1 className="text-[13px] font-medium text-[#e6e7ec]">Pulse</h1>
+    <section className="flex min-h-screen flex-col bg-surface-base" data-testid="pulse-page">
+      <header className="flex h-[44px] shrink-0 items-center justify-between border-b border-surface-hover bg-surface-base px-4">
+        <h1 className="text-[13px] font-medium text-ink">Pulse</h1>
         <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
           <PopoverTrigger asChild>
             <button
               type="button"
               aria-label="Pulse settings"
-              className={cn("flex h-7 w-7 items-center justify-center rounded-md text-[#8a8b94] transition-colors hover:bg-white/[0.06] hover:text-[#e6e7ec]", settingsOpen && "bg-white/[0.06] text-[#e6e7ec]")}
+              className={cn("flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-white/[0.06] hover:text-ink", settingsOpen && "bg-white/[0.06] text-ink")}
             >
               <Bell className="h-4 w-4" />
             </button>
           </PopoverTrigger>
-          <PopoverContent align="end" sideOffset={6} className="w-[280px] rounded-xl border border-[#2b2c31] bg-[#1c1d20] p-3 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
-            <p className="text-[13px] font-medium text-[#e6e7ec]">Pulse Settings</p>
-            <p className="mt-0.5 text-[12px] text-[#7d7e88]">Summary of Pulse updates delivered straight to your Inbox</p>
+          <PopoverContent align="end" sideOffset={6} className="w-[280px] rounded-xl border border-line-strong bg-surface-overlay p-3 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+            <p className="text-[13px] font-medium text-ink">Pulse Settings</p>
+            <p className="mt-0.5 text-[12px] text-ink-muted">Summary of Pulse updates delivered straight to your Inbox</p>
             <div className="mt-3 flex items-center justify-between gap-2">
-              <span className="text-[12px] text-[#8a8b94]">Frequency</span>
+              <span className="text-[12px] text-ink-muted">Frequency</span>
               <ScheduleSelect value={frequency} onChange={(value) => persist(value, true)} />
             </div>
           </PopoverContent>
         </Popover>
       </header>
 
-      <div className="flex h-[40px] shrink-0 items-center gap-1.5 border-b border-[#1f2127] px-4">
+      <div className="flex h-[40px] shrink-0 items-center gap-1.5 border-b border-surface-hover px-4">
         {TABS.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
-            className={cn("h-6 rounded-full px-2.5 text-[12px] transition-colors", tab === item.id ? "bg-[#1d1e23] font-medium text-[#e6e7ec]" : "text-[#8a8b94] hover:bg-white/[0.04] hover:text-[#d2d3da]")}
+            className={cn("h-6 rounded-full px-2.5 text-[12px] transition-colors", tab === item.id ? "bg-surface-overlay font-medium text-ink" : "text-ink-muted hover:bg-white/[0.04] hover:text-ink")}
           >
             {item.label}
           </button>
@@ -256,18 +256,18 @@ export function PulseFeed({
             <button
               type="button"
               aria-label="Filter Pulse"
-              className={cn("ml-0.5 flex h-7 w-7 items-center justify-center rounded-md text-[#8a8b94] transition-colors hover:bg-white/[0.06] hover:text-[#e6e7ec]", (filterOpen || filterActive) && "bg-white/[0.06] text-[#e6e7ec]")}
+              className={cn("ml-0.5 flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-white/[0.06] hover:text-ink", (filterOpen || filterActive) && "bg-white/[0.06] text-ink")}
             >
               <Layers className="h-3.5 w-3.5" />
             </button>
           </PopoverTrigger>
-          <PopoverContent align="start" sideOffset={6} className="w-64 rounded-xl border border-[#2b2c31] bg-[#1c1d20] p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
-            <p className="px-2 py-1.5 text-[11px] font-medium uppercase tracking-wide text-[#7d7e88]">Team</p>
+          <PopoverContent align="start" sideOffset={6} className="w-64 rounded-xl border border-line-strong bg-surface-overlay p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+            <p className="px-2 py-1.5 text-[11px] font-medium uppercase tracking-wide text-ink-muted">Team</p>
             <FilterRow label="All teams" active={!teamId} onSelect={() => { setTeamId(null); setProjectId(null); }} />
             {teams.map((team) => (
               <FilterRow key={team.id} label={team.key ? `${team.key} · ${team.name}` : team.name} active={teamId === team.id} onSelect={() => { setTeamId(team.id); setProjectId(null); }} />
             ))}
-            <p className="mt-1 px-2 py-1.5 text-[11px] font-medium uppercase tracking-wide text-[#7d7e88]">Project</p>
+            <p className="mt-1 px-2 py-1.5 text-[11px] font-medium uppercase tracking-wide text-ink-muted">Project</p>
             <FilterRow label="All projects" active={!projectId} onSelect={() => setProjectId(null)} />
             {visibleProjects.map((project) => (
               <FilterRow key={project.id} label={project.name} active={projectId === project.id} onSelect={() => setProjectId(project.id)} />
@@ -287,8 +287,8 @@ export function PulseFeed({
           groups.map((group) => (
             <section key={group.label} className={cn(showWelcome ? "mt-10" : "mt-2", "first:mt-0")}>
               <div className="mb-1 flex items-center gap-3">
-                <h2 className="shrink-0 text-[12px] text-[#7d7e88]">{group.label}</h2>
-                <div className="h-px flex-1 bg-[#1f2127]" />
+                <h2 className="shrink-0 text-[12px] text-ink-muted">{group.label}</h2>
+                <div className="h-px flex-1 bg-surface-hover" />
               </div>
               <ul>
                 {group.items.map((item) => (
@@ -316,16 +316,16 @@ function WelcomeCard({
     <div className="mb-2 text-center" data-testid="pulse-welcome">
       <div className="relative mx-auto mb-4 flex h-12 w-12 items-center justify-center">
         <div className="absolute inset-0 rounded-full bg-white/10 blur-xl" />
-        <svg width="24" height="24" viewBox="0 0 24 24" className="relative text-[#e6e7ec]" aria-hidden>
+        <svg width="24" height="24" viewBox="0 0 24 24" className="relative text-ink" aria-hidden>
           <path fill="currentColor" d="M12 1.15 14.2 9.8 22.85 12 14.2 14.2 12 22.85 9.8 14.2 1.15 12 9.8 9.8 12 1.15Z" />
         </svg>
       </div>
-      <h2 className="text-[17px] font-semibold tracking-tight text-[#f1f2f6]">Welcome to Pulse</h2>
-      <p className="mx-auto mt-1.5 max-w-md text-[13px] leading-relaxed text-[#8a8b94]">Your feed to keep up with your company&apos;s product work, tailored to your needs and interests.</p>
-      <div className="mt-6 flex items-center gap-3 rounded-xl border border-[#23242a] bg-[#141518] px-4 py-3.5 text-left">
+      <h2 className="text-[17px] font-semibold tracking-tight text-ink">Welcome to Pulse</h2>
+      <p className="mx-auto mt-1.5 max-w-md text-[13px] leading-relaxed text-ink-muted">Your feed to keep up with your company&apos;s product work, tailored to your needs and interests.</p>
+      <div className="mt-6 flex items-center gap-3 rounded-xl border border-line bg-surface-panel px-4 py-3.5 text-left">
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium text-[#e6e7ec]">Choose your summary notification frequency</p>
-          <p className="mt-0.5 text-[12px] text-[#7d7e88]">Summary of Pulse updates delivered straight to your Inbox</p>
+          <p className="text-[13px] font-medium text-ink">Choose your summary notification frequency</p>
+          <p className="mt-0.5 text-[12px] text-ink-muted">Summary of Pulse updates delivered straight to your Inbox</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <ScheduleSelect value={frequency} onChange={onFrequency} />
@@ -350,17 +350,17 @@ function ScheduleSelect({ value, onChange }: { value: PulseSchedule; onChange: (
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="inline-flex h-7 items-center gap-1 rounded-md border border-[#2b2c31] bg-[#1c1d21] px-2 text-[12px] font-medium text-[#e6e7ec] outline-none hover:bg-[#222327]"
+          className="inline-flex h-7 items-center gap-1 rounded-md border border-line-strong bg-surface-overlay px-2 text-[12px] font-medium text-ink outline-none hover:bg-surface-hover"
         >
           {current}
-          <ChevronDown className="h-3 w-3 text-[#8a8b94]" />
+          <ChevronDown className="h-3 w-3 text-ink-muted" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-32 rounded-lg border-[#2b2c31] bg-[#1c1d20] p-1">
+      <DropdownMenuContent align="end" className="w-32 rounded-lg border-line-strong bg-surface-overlay p-1">
         {SCHEDULES.map((item) => (
           <DropdownMenuItem key={item.id} className={MENU_ITEM} onSelect={() => onChange(item.id)}>
             <span className="flex-1">{item.label}</span>
-            {value === item.id ? <Check className="h-3.5 w-3.5 text-[#8a8b94]" /> : null}
+            {value === item.id ? <Check className="h-3.5 w-3.5 text-ink-muted" /> : null}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -373,10 +373,10 @@ function FilterRow({ label, active, onSelect }: { label: string; active: boolean
     <button
       type="button"
       onClick={onSelect}
-      className={cn("flex h-8 w-full items-center justify-between rounded-md px-2 text-left text-[13px] text-[#d7d8db] hover:bg-[#26272b]", active && "bg-[#26272b]")}
+      className={cn("flex h-8 w-full items-center justify-between rounded-md px-2 text-left text-[13px] text-ink hover:bg-line", active && "bg-line")}
     >
       <span className="truncate">{label}</span>
-      {active ? <Check className="h-3.5 w-3.5 shrink-0 text-[#8a8b94]" /> : null}
+      {active ? <Check className="h-3.5 w-3.5 shrink-0 text-ink-muted" /> : null}
     </button>
   );
 }
@@ -393,14 +393,14 @@ function PulseCard({ item }: { item: PulseFeedItem }) {
   }
 
   return (
-    <li className="border-b border-[#1f2127] py-5 last:border-b-0">
+    <li className="border-b border-surface-hover py-5 last:border-b-0">
       <div className="flex items-start justify-between gap-3">
-        <Link href={href} className="min-w-0 truncate text-[14px] font-semibold text-[#f1f2f6] hover:underline">
+        <Link href={href} className="min-w-0 truncate text-[14px] font-semibold text-ink hover:underline">
           {item.projectName}
         </Link>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" aria-label={`${item.projectName} actions`} className="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#6f7079] hover:bg-white/[0.06] hover:text-[#d2d3da]">
+            <button type="button" aria-label={`${item.projectName} actions`} className="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-faint hover:bg-white/[0.06] hover:text-ink">
               <MoreHorizontal className="h-4 w-4" />
             </button>
           </DropdownMenuTrigger>
@@ -417,7 +417,7 @@ function PulseCard({ item }: { item: PulseFeedItem }) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] text-[#8a8b94]">
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] text-ink-muted">
         {health ? (
           <span className="inline-flex items-center gap-1 font-medium" style={{ color: health.color }}>
             <HealthGlyph health={item.health} size={13} />
@@ -426,14 +426,14 @@ function PulseCard({ item }: { item: PulseFeedItem }) {
         ) : null}
         <Initials name={item.authorName} url={item.authorAvatarUrl} size={16} />
         <span>{item.authorName}</span>
-        <span className="text-[#6f7079]">{relativeTime(item.createdAt)}</span>
+        <span className="text-ink-faint">{relativeTime(item.createdAt)}</span>
       </div>
       <PulseBody markdown={item.bodyMd} />
       <div className="mt-3.5 flex items-center gap-1.5">
         <Link
           href={activityHref}
           aria-label="Comment on this update"
-          className="flex h-7 w-7 items-center justify-center rounded-full border border-[#24252a] text-[#8a8b94] transition-colors hover:bg-white/[0.05] hover:text-[#e6e7ec]"
+          className="flex h-7 w-7 items-center justify-center rounded-full border border-line text-ink-muted transition-colors hover:bg-white/[0.05] hover:text-ink"
         >
           <MessageCircle className="h-3.5 w-3.5" />
         </Link>
@@ -445,8 +445,8 @@ function PulseCard({ item }: { item: PulseFeedItem }) {
 function EmptyState({ hasProjects, tab, filtered, onRecent }: { hasProjects: boolean; tab: PulseTab; filtered: boolean; onRecent: () => void }) {
   return (
     <div className="mt-16 text-center">
-      <p className="text-[14px] font-medium text-[#e6e7ec]">{filtered ? "No updates match these filters" : tab === "for-me" ? "No updates for you yet" : "No project updates yet"}</p>
-      <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-[#8a8b94]">
+      <p className="text-[14px] font-medium text-ink">{filtered ? "No updates match these filters" : tab === "for-me" ? "No updates for you yet" : "No project updates yet"}</p>
+      <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-ink-muted">
         {filtered
           ? "Try another team or project, or clear the filter."
           : tab === "for-me"
@@ -455,7 +455,7 @@ function EmptyState({ hasProjects, tab, filtered, onRecent }: { hasProjects: boo
       </p>
       <div className="mt-4 flex items-center justify-center gap-2">
         {tab === "for-me" && !filtered ? (
-          <button type="button" onClick={onRecent} className="h-7 rounded-md border border-[#2b2c31] bg-[#1c1d21] px-2.5 text-[12px] font-medium text-[#e6e7ec] hover:bg-[#222327]">
+          <button type="button" onClick={onRecent} className="h-7 rounded-md border border-line-strong bg-surface-overlay px-2.5 text-[12px] font-medium text-ink hover:bg-surface-hover">
             Browse Recent
           </button>
         ) : null}

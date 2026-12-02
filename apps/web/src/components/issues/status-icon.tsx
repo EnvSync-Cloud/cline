@@ -15,7 +15,7 @@ export function StatusIcon({ name, className }: { name: string; className?: stri
   const kind = statusKind(name);
   return (
     <svg viewBox="0 0 14 14" aria-hidden className={cn("h-3.5 w-3.5 shrink-0", className)}>
-      {kind === "backlog" ? <circle cx="7" cy="7" r="5.5" fill="none" stroke="#8a8f98" strokeWidth="1.5" strokeDasharray="1.6 1.9" /> : null}
+      {kind === "backlog" ? <circle cx="7" cy="7" r="5.5" fill="none" stroke="hsl(var(--ink-muted))" strokeWidth="1.5" strokeDasharray="1.6 1.9" /> : null}
       {kind === "todo" ? <circle cx="7" cy="7" r="5.5" fill="none" stroke="#c9ccd1" strokeWidth="1.5" /> : null}
       {kind === "progress" ? (
         <>
@@ -31,7 +31,7 @@ export function StatusIcon({ name, className }: { name: string; className?: stri
       ) : null}
       {kind === "canceled" ? (
         <>
-          <circle cx="7" cy="7" r="6.25" fill="#6b6f76" />
+          <circle cx="7" cy="7" r="6.25" fill="hsl(var(--ink-faint))" />
           <path d="m4.9 4.9 4.2 4.2m0-4.2-4.2 4.2" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" />
         </>
       ) : null}

@@ -32,7 +32,7 @@ export default async function DelegatedAgentPage() {
   }
 
   return (
-    <section className="flex min-h-full flex-col bg-[#0f1012]">
+    <section className="flex min-h-full flex-col bg-surface-base">
       <TopBar>
         <span className="font-medium">Agent</span>
       </TopBar>

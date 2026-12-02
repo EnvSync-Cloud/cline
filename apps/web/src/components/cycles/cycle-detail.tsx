@@ -35,7 +35,7 @@ const KIND_ORDER = { progress: 0, todo: 1, backlog: 2, done: 3, canceled: 4 } as
 const PRIORITY_ORDER = ["urgent", "high", "medium", "low", "none"];
 const PRIORITY_NAME: Record<string, string> = { urgent: "Urgent", high: "High", medium: "Medium", low: "Low", none: "No priority" };
 const STAR_KEY = "cline:starred-cycles";
-const MENU = "border-[#2a2b31] bg-[#1c1d20] text-[13px]";
+const MENU = "border-line-strong bg-surface-overlay text-[13px]";
 
 function HeaderButton({ label, onClick, active, children }: { label: string; onClick?: () => void; active?: boolean; children: ReactNode }) {
   return (
@@ -261,7 +261,7 @@ export function CycleDetail({
 
   return (
     <section className="flex h-screen min-w-0 flex-1 flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-1 border-b border-[#1f2127] px-4">
+      <header className="flex h-11 shrink-0 items-center gap-1 border-b border-surface-hover px-4">
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
           <Link href={teamHref} className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-muted-foreground hover:bg-white/[0.05] hover:text-foreground">
             {team ? <TeamSquare name={team.name} color={team.color} /> : null}

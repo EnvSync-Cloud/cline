@@ -225,7 +225,7 @@ export function ConnectionsPanel() {
           ) : null}
         </SettingsRow>
         {data ? (
-          <p className="px-4 py-2.5 text-[12px] leading-relaxed text-[#6b6c72]">
+          <p className="px-4 py-2.5 text-[12px] leading-relaxed text-ink-faint">
             Authorized redirect URI to register in Google Cloud Console: <Mono>{data.calendarRedirectUri}</Mono>
           </p>
         ) : null}
@@ -275,7 +275,7 @@ function StatusPill({ children }: { children: string }) {
 }
 
 function Mono({ children }: { children: string }) {
-  return <span className="break-all font-mono text-[12px] text-[#c8c9ce]">{children}</span>;
+  return <span className="break-all font-mono text-[12px] text-ink">{children}</span>;
 }
 
 function ConnectorRow({ connector, onChange, onError }: { connector: Connector; onChange: () => void; onError: (message: string) => void }) {

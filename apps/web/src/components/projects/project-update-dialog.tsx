@@ -35,7 +35,7 @@ export function ProjectUpdateButton({ projectId, currentHealth, label = "Update"
         {label}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-[560px] gap-0 rounded-xl border border-[#2a2b30] bg-[#1c1d20] p-0 text-[13px]">
+        <DialogContent className="max-w-[560px] gap-0 rounded-xl border border-line-strong bg-surface-overlay p-0 text-[13px]">
           <DialogTitle className="sr-only">New project update</DialogTitle>
           <div className="flex items-center gap-1.5 px-4 pt-4">
             {HEALTH_OPTIONS.map((option) => (
@@ -43,7 +43,7 @@ export function ProjectUpdateButton({ projectId, currentHealth, label = "Update"
                 key={option}
                 type="button"
                 onClick={() => setHealth(option)}
-                className={cn("inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12px] transition-colors", health === option ? "border-[#3a3b42] bg-white/[0.07] text-foreground" : "border-[#2b2c31] text-muted-foreground hover:bg-white/[0.04] hover:text-foreground")}
+                className={cn("inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12px] transition-colors", health === option ? "border-line-strong bg-white/[0.07] text-foreground" : "border-line-strong text-muted-foreground hover:bg-white/[0.04] hover:text-foreground")}
               >
                 <HealthGlyph health={option} size={13} />
                 {HEALTH_LABEL[option]}
@@ -67,7 +67,7 @@ export function ProjectUpdateButton({ projectId, currentHealth, label = "Update"
             className="min-h-[140px] w-full resize-none bg-transparent px-4 py-3 text-[13px] leading-relaxed outline-none placeholder:text-muted-foreground/60"
           />
           </div>
-          <div className="flex items-center justify-end gap-2 border-t border-[#27282d] px-4 py-3">
+          <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-3">
             <button type="button" onClick={() => setOpen(false)} className="h-7 rounded-md px-2.5 text-[13px] text-muted-foreground hover:bg-white/[0.06] hover:text-foreground">
               Cancel
             </button>

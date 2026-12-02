@@ -9,7 +9,7 @@ import { splitMentions } from "./mention-utils";
 /** Linear-style mention chip. */
 export function MentionPill({ label, title }: { label: string; title?: string }) {
   return (
-    <span data-mention="" title={title} className="rounded bg-[#5e6ad2]/15 px-1 font-medium text-[#e6e7ec]">
+    <span data-mention="" title={title} className="rounded bg-[#5e6ad2]/15 px-1 font-medium text-ink">
       {label}
     </span>
   );

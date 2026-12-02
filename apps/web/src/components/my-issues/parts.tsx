@@ -34,8 +34,8 @@ export function ProgressPie({ done, total }: { done: number; total: number }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-1 text-[11px] tabular-nums text-muted-foreground" title={`${done} of ${total} sub-issues done`}>
       <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden>
-        <circle cx="8" cy="8" r="6.4" fill="none" stroke="#8a8f98" strokeOpacity="0.55" strokeWidth="1.5" />
-        <circle cx="8" cy="8" r={r} fill="none" stroke="#8a8f98" strokeWidth={r * 2} strokeDasharray={`${fraction * circumference} ${circumference}`} transform="rotate(-90 8 8)" />
+        <circle cx="8" cy="8" r="6.4" fill="none" stroke="hsl(var(--ink-muted))" strokeOpacity="0.55" strokeWidth="1.5" />
+        <circle cx="8" cy="8" r={r} fill="none" stroke="hsl(var(--ink-muted))" strokeWidth={r * 2} strokeDasharray={`${fraction * circumference} ${circumference}`} transform="rotate(-90 8 8)" />
       </svg>
       {done}/{total}
     </span>

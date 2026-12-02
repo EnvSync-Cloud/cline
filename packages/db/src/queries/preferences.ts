@@ -92,6 +92,30 @@ function asUiState(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+/** The agent API key ciphertext stays in Postgres. Preference reads never return it. */
+export function redactAgentKey(uiState: Record<string, unknown>): Record<string, unknown> {
+  const agent = asRecord(uiState.agentProvider);
+  if (!agent || !Object.prototype.hasOwnProperty.call(agent, "apiKeyEnc")) return uiState;
+  const next = { ...agent };
+  delete next.apiKeyEnc;
+  return { ...uiState, agentProvider: next };
+}
+
+function mergeUiState(current: Record<string, unknown>, patch: Record<string, unknown>): Record<string, unknown> {
+  const merged = { ...current, ...patch };
+  const currentAgent = asRecord(current.agentProvider);
+  const nextAgent = asRecord(merged.agentProvider);
+  if (!currentAgent || !nextAgent) return merged;
+  if (Object.prototype.hasOwnProperty.call(nextAgent, "apiKeyEnc")) return merged;
+  if (typeof currentAgent.apiKeyEnc !== "string" || !currentAgent.apiKeyEnc) return merged;
+  return { ...merged, agentProvider: { ...currentAgent, ...nextAgent, apiKeyEnc: currentAgent.apiKeyEnc } };
+}
+
 function toPreferences(row: typeof userPreferences.$inferSelect): UserPreferencesRecord {
   const day = row.firstDayOfWeek === 0 || row.firstDayOfWeek === 6 ? row.firstDayOfWeek : 1;
   return {
@@ -107,17 +131,26 @@ function toPreferences(row: typeof userPreferences.$inferSelect): UserPreference
     disableAnimated: row.disableAnimated,
     theme: "dark",
     diagramStyle: oneOf(DIAGRAM_STYLES, row.diagramStyle, "mermaid"),
-    uiState: asUiState(row.uiState),
+    uiState: redactAgentKey(asUiState(row.uiState)),
     updatedAt: row.updatedAt.toISOString(),
   };
 }
 
-async function ensurePreferences(userId: string): Promise<UserPreferencesRecord> {
+async function ensureRow(userId: string) {
   await getDb().insert(userPreferences).values({ userId }).onConflictDoNothing();
   const rows = await getDb().select().from(userPreferences).where(eq(userPreferences.userId, userId)).limit(1);
   const row = rows[0];
   if (!row) throw new Error("Could not load preferences.");
-  return toPreferences(row);
+  return row;
+}
+
+async function ensurePreferences(userId: string): Promise<UserPreferencesRecord> {
+  return toPreferences(await ensureRow(userId));
+}
+
+/** Raw `ui_state`, including the encrypted agent key. Server-only. */
+export async function readUserUiState(userId: string): Promise<Record<string, unknown>> {
+  return asUiState((await ensureRow(userId)).uiState);
 }
 
 export async function getPreferences(userId: string): Promise<UserPreferencesRecord> {
@@ -128,7 +161,9 @@ export async function getPreferences(userId: string): Promise<UserPreferencesRec
       if (cached) {
         try {
           const parsed = JSON.parse(cached) as UserPreferencesRecord;
-          if (parsed.userId === userId && parsed.theme === "dark") return parsed;
+          if (parsed.userId === userId && parsed.theme === "dark") {
+            return { ...parsed, uiState: redactAgentKey(asUiState(parsed.uiState)) };
+          }
         } catch {
           // Fall through to Postgres.
         }
@@ -182,8 +217,10 @@ export async function updatePreferences(userId: string, patch: PreferencesPatch)
   if (patch.firstDayOfWeek !== undefined && patch.firstDayOfWeek !== 0 && patch.firstDayOfWeek !== 1 && patch.firstDayOfWeek !== 6) {
     throw new Error("First day of the week must be Sunday, Monday, or Saturday.");
   }
-  const current = await ensurePreferences(userId);
-  const uiState = patch.uiState ? { ...current.uiState, ...asUiState(patch.uiState) } : current.uiState;
+  const existing = await ensureRow(userId);
+  const current = toPreferences(existing);
+  const rawUi = asUiState(existing.uiState);
+  const uiState = patch.uiState ? mergeUiState(rawUi, asUiState(patch.uiState)) : rawUi;
   if (patch.uiState) assertPlainUiState(uiState);
   const [row] = await getDb()
     .update(userPreferences)

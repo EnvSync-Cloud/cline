@@ -17,9 +17,12 @@ import {
   getBoardData,
   getIssueById,
   listFolderPermissions,
+  moveDoc,
+  moveFolder,
   moveIssue,
   publishBoardSnapshot,
   publishDocSnapshot,
+  renameFolder,
   reorderDoc,
   reorderFolder,
   resolveDocComment,
@@ -218,6 +221,24 @@ export async function reorderFolderAction(id: string, beforeId: string | null, a
   revalidatePath("/docs");
 }
 
+export async function moveDocAction(input: { id: string; folderId: string | null; parentId: string | null; rank: string }) {
+  await requireDocRole(input.id, "editor");
+  await moveDoc(input);
+  revalidatePath("/docs");
+}
+
+export async function moveFolderAction(input: { id: string; parentId: string | null; rank: string }) {
+  await actorId();
+  await moveFolder(input);
+  revalidatePath("/docs");
+}
+
+export async function renameFolderAction(id: string, name: string) {
+  await actorId();
+  await renameFolder(id, name);
+  revalidatePath("/docs");
+}
+
 export async function setDocPermissionAction(docId: string, userId: string, role: RbacRole | null) {
   await requireDocRole(docId, "owner");
   await setDocPermission(docId, userId, role);
@@ -256,9 +277,9 @@ export async function setFolderRestrictedAction(folderId: string, restricted: bo
   revalidatePath("/docs");
 }
 
-export async function createCommentAction(docId: string, blockId: string, body: string) {
+export async function createCommentAction(docId: string, blockId: string, body: string, excerpt?: string) {
   const { userId } = await requireDocRole(docId, "commenter");
-  const id = await createDocComment({ docId, blockId, body: body.trim(), authorId: userId });
+  const id = await createDocComment({ docId, blockId, body: body.trim(), authorId: userId, excerpt });
   await audit("comment.created", "doc", docId, { commentId: id, blockId });
   revalidatePath(`/docs/${docId}`);
 }

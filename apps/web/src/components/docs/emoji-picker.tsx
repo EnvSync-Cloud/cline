@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export const DOC_EMOJIS = ["📄", "📝", "📌", "✅", "💡", "🚀", "🧪", "📅", "✨", "🔥", "💬", "🎯", "📁", "📂", "🗂️", "📚", "⭐", "🏠", "🔧", "🐛", "📎", "🧠", "📦", "🧭", "🎨", "🔒"];
 
@@ -18,12 +18,14 @@ export function EmojiPicker({
   readOnly = false,
   size = "sm",
   onChange,
+  children,
 }: {
   value: string;
   label: string;
   readOnly?: boolean;
   size?: "sm" | "lg";
   onChange: (icon: string) => void;
+  children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState("");
@@ -48,7 +50,7 @@ export function EmojiPicker({
         onClick={() => setOpen((current) => !current)}
         className={size === "lg" ? "text-5xl leading-none" : "px-0.5 text-base leading-none"}
       >
-        {value}
+        {children ?? value}
       </button>
       {open ? (
         <div className="absolute left-0 top-full z-30 mt-1 w-56 rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-xl">

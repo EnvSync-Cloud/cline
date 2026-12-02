@@ -140,6 +140,8 @@ export type DocCommentRecord = {
   blockId: string;
   authorId: string | null;
   authorName: string | null;
+  authorEmail: string | null;
+  excerpt: string;
   body: string;
   resolvedAt: string | null;
   createdAt: string;

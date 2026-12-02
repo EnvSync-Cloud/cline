@@ -3,7 +3,7 @@
 import type { MemberItem, PermissionRecord } from "@cline/db";
 import type { RbacRole } from "@cline/config/constants";
 import { RBAC_ROLES } from "@cline/config/constants";
-import { Button } from "@cline/ui";
+import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@cline/ui";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { setFolderPermissionAction, setFolderRestrictedAction } from "@/lib/actions";
@@ -32,32 +32,50 @@ export function FolderAccess({
         Restricted folder
       </label>
       <ul className="mt-2">
-        {permissions.map((permission) => (
+        {permissions.map((permission) => {
+          const member = members.find((item) => item.id === permission.userId);
+          const label = member?.name || member?.email || permission.userId;
+          return (
           <li key={permission.id} className="flex justify-between py-1">
-            <span>{members.find((member) => member.id === permission.userId)?.email ?? permission.userId}</span>
+            <span>{label}</span>
             <button type="button" onClick={() => void setFolderPermissionAction(folderId, permission.userId, null).then(() => router.refresh())}>
               {permission.role} ×
             </button>
           </li>
-        ))}
+          );
+        })}
       </ul>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <select value={userId} onChange={(event) => setUserId(event.target.value)} className="h-8 rounded-md border border-border bg-card px-2">
-          {members.map((member) => (
-            <option key={member.id} value={member.id}>
-              {member.email}
-            </option>
-          ))}
-        </select>
-        <select value={role} onChange={(event) => setRole(event.target.value as RbacRole)} className="h-8 rounded-md border border-border bg-card px-2">
-          {RBAC_ROLES.map((item) => (
-            <option key={item}>{item}</option>
-          ))}
-        </select>
-        <Button size="sm" variant="outline" onClick={() => userId && void setFolderPermissionAction(folderId, userId, role).then(() => router.refresh())}>
-          Save override
-        </Button>
-      </div>
+      {members.length > 0 ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Select value={userId} onValueChange={setUserId}>
+            <SelectTrigger className="w-44" aria-label="Person">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {members.map((member) => (
+                <SelectItem key={member.id} value={member.id}>
+                  {member.name || member.email}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={role} onValueChange={(value) => setRole(value as RbacRole)}>
+            <SelectTrigger className="w-28" aria-label="Role">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {RBAC_ROLES.map((item) => (
+                <SelectItem key={item} value={item} className="capitalize">
+                  {item}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button size="sm" variant="outline" onClick={() => userId && void setFolderPermissionAction(folderId, userId, role).then(() => router.refresh())}>
+            Save override
+          </Button>
+        </div>
+      ) : null}
     </section>
   );
 }

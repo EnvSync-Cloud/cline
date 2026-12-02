@@ -1,12 +1,34 @@
-import { DocCanvas } from "@/components/docs/doc-canvas";
-import { DocReview } from "@/components/docs/doc-review";
-import { DocTitle } from "@/components/docs/doc-title";
+import { DocChrome } from "@/components/docs/doc-chrome";
 import { getSession } from "@/lib/auth";
 import { RBAC_RANK } from "@cline/config";
-import { effectiveDocRole, getBoardData, getDocById, listDocComments, listDocPermissions, listVisibleTree } from "@cline/db";
+import { effectiveDocRole, getBoardData, getDocById, listDocComments, listDocPermissions, listVisibleTree, type DocRecord, type FolderRecord } from "@cline/db";
 import { notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";
+
+function folderTrail(folders: FolderRecord[], folderId: string | null): { href: string; label: string }[] {
+  const chain: FolderRecord[] = [];
+  const seen = new Set<string>();
+  let current = folderId ? folders.find((folder) => folder.id === folderId) : undefined;
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    chain.unshift(current);
+    current = current.parentId ? folders.find((folder) => folder.id === current?.parentId) : undefined;
+  }
+  return chain.map((folder) => ({ href: `/docs?folder=${folder.id}`, label: folder.name }));
+}
+
+function pageTrail(docs: DocRecord[], parentId: string | null): { href: string; label: string }[] {
+  const chain: DocRecord[] = [];
+  const seen = new Set<string>();
+  let current = parentId ? docs.find((doc) => doc.id === parentId) : undefined;
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    chain.unshift(current);
+    current = current.parentId ? docs.find((doc) => doc.id === current?.parentId) : undefined;
+  }
+  return chain.map((doc) => ({ href: `/docs/${doc.id}`, label: doc.title }));
+}
 
 export default async function DocPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -30,28 +52,22 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
   ];
   const updated = new Date(doc.updatedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   return (
-    <section className="flex min-h-screen">
-      <div className="min-w-0 flex-1 bg-background">
-        <div className="mx-auto max-w-3xl px-8 py-10">
-          <p className="text-xs text-muted-foreground">Documents{doc.folderId ? " / Folder" : ""}</p>
-          <div className="mt-3">
-            <DocTitle id={doc.id} initial={doc.title} icon={doc.icon} readOnly={!canEdit} />
-          </div>
-          <p className="mt-2 text-sm text-muted-foreground">Last updated {updated}</p>
-          <DocCanvas docId={doc.id} plainText={doc.plainText} readOnly={!canEdit} mentions={mentions} />
-        </div>
-      </div>
-      <DocReview
-        docId={doc.id}
-        comments={comments}
-        permissions={permissions}
-        members={board.members}
-        restricted={doc.restricted}
-        visibility={doc.visibility}
-        canComment={RBAC_RANK[role] >= RBAC_RANK.commenter}
-        canEdit={canEdit}
-        canOwn={role === "owner" || session.user.role === "admin"}
-      />
-    </section>
+    <DocChrome
+      docId={doc.id}
+      title={doc.title}
+      icon={doc.icon}
+      plainText={doc.plainText}
+      visibility={doc.visibility}
+      restricted={doc.restricted}
+      updatedLabel={updated}
+      trail={[...folderTrail(tree.folders, doc.folderId), ...pageTrail(tree.docs, doc.parentId)]}
+      comments={comments}
+      permissions={permissions}
+      members={board.members}
+      mentions={mentions}
+      canComment={RBAC_RANK[role] >= RBAC_RANK.commenter}
+      canEdit={canEdit}
+      canOwn={role === "owner" || session.user.role === "admin"}
+    />
   );
 }

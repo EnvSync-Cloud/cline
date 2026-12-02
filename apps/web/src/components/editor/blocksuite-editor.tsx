@@ -1,15 +1,17 @@
 "use client";
 
-import { docChannelName } from "@cline/helpers/channels";
-import { AffineSchemas } from "@blocksuite/blocks";
+import { publishBlockSelection } from "@/components/docs/doc-events";
+import { ConfigExtension } from "@blocksuite/block-std";
+import { AffineSchemas, LinkedWidgetUtils, PageEditorBlockSpecs } from "@blocksuite/blocks";
 import { effects as registerBlocks } from "@blocksuite/blocks/effects";
 import { effects as registerPresets } from "@blocksuite/presets/effects";
 import { AffineEditorContainer } from "@blocksuite/presets";
 import { DocCollection, Schema, Text, type Doc } from "@blocksuite/store";
 import type { BlobSource } from "@blocksuite/sync";
+import { docChannelName } from "@cline/helpers/channels";
 import { HocuspocusProvider } from "@hocuspocus/provider";
+import { html } from "lit";
 import { useEffect, useRef, useState } from "react";
-import "@toeverything/theme/style.css";
 
 function ensureEffects() {
   if (customElements.get("editor-host") && customElements.get("affine-paragraph") && customElements.get("affine-editor-container")) return;
@@ -19,8 +21,6 @@ function ensureEffects() {
     define(name, constructor, options);
   }) as typeof customElements.define;
   try {
-    // Preset effects only register the editor shell. Block views, including
-    // editor-host, are constructed with `new` and must be registered first.
     registerBlocks();
     registerPresets();
   } finally {
@@ -28,17 +28,18 @@ function ensureEffects() {
   }
 }
 
-function createEditor() {
-  ensureEffects();
-  const editor = document.createElement("affine-editor-container") as AffineEditorContainer;
-  return editor;
-}
-
 type BlockNode = {
   id: string;
   flavour: string;
-  text?: { toString(): string; insert(index: number, value: string): void };
+  text?: { toString(): string };
   children?: BlockNode[];
+};
+
+type InlineEditor = {
+  getInlineRange(): { index: number; length: number } | null;
+  deleteText(range: { index: number; length: number }): void;
+  setInlineRange(range: { index: number; length: number }): void;
+  insertText(range: { index: number; length: number }, text: string): void;
 };
 
 function walk(node: BlockNode | null | undefined, visit: (node: BlockNode) => void) {
@@ -47,30 +48,98 @@ function walk(node: BlockNode | null | undefined, visit: (node: BlockNode) => vo
   node.children?.forEach((child) => walk(child, visit));
 }
 
-function initPage(doc: Doc, text: string) {
+function plainText(doc: Doc): string {
+  let value = "";
+  walk(doc.root as unknown as BlockNode, (node) => {
+    if (node.text) value += `${node.text.toString()}\n`;
+  });
+  return value.trim();
+}
+
+function excerptsOf(doc: Doc): Record<string, string> {
+  const excerpts: Record<string, string> = {};
+  walk(doc.root as unknown as BlockNode, (node) => {
+    const text = node.text?.toString().trim();
+    if (text) excerpts[node.id] = text.slice(0, 240);
+  });
+  return excerpts;
+}
+
+function seedPage(doc: Doc, text: string, done: () => void) {
   doc.load(() => {
     if (!doc.root) {
       const pageId = doc.addBlock("affine:page", {});
       doc.addBlock("affine:surface", {}, pageId);
       const noteId = doc.addBlock("affine:note", {}, pageId);
-      doc.addBlock("affine:paragraph", text ? { text: new Text(text) } : {}, noteId);
-      return;
+      doc.addBlock("affine:paragraph", text.trim() ? { text: new Text(text) } : {}, noteId);
     }
-    if (!text.trim()) return;
-    let filled = false;
-    walk(doc.root as unknown as BlockNode, (node) => {
-      if (filled || node.flavour !== "affine:paragraph" || !node.text) return;
-      if (node.text.toString().trim()) {
-        filled = true;
-        return;
-      }
-      node.text.insert(0, text);
-      filled = true;
-    });
+    done();
   });
 }
 
 export type EditorMention = { id: string; label: string; kind: "person" | "doc" | "issue" };
+
+function mentionExtension(mentions: EditorMention[], collection: DocCollection) {
+  const icon = html`<span style="display:inline-block;width:14px;text-align:center">@</span>`;
+  return ConfigExtension("affine:page", {
+    linkedWidget: {
+      getMenus(query: string, abort: () => void, _host: unknown, inlineEditor: InlineEditor) {
+        const needle = query.trim().toLowerCase();
+        const groups = (["person", "doc", "issue"] as const).map((kind) => {
+          const name = kind === "person" ? "People" : kind === "doc" ? "Docs" : "Issues";
+          const items = mentions
+            .filter((item) => item.kind === kind && item.label.toLowerCase().includes(needle))
+            .slice(0, 8)
+            .map((item) => ({
+              key: `${item.kind}-${item.id}`,
+              name: item.label,
+              icon,
+              action: () => {
+                // abort() closes the menu and deletes the trigger plus query.
+                abort();
+                if (item.kind === "doc") {
+                  const meta = collection.meta.getDocMeta(item.id);
+                  if (!meta) collection.meta.addDocMeta({ id: item.id, title: item.label, tags: [], createDate: Date.now() });
+                  else collection.meta.setDocMeta(item.id, { title: item.label });
+                  LinkedWidgetUtils.insertLinkedNode({ inlineEditor: inlineEditor as never, docId: item.id });
+                  return;
+                }
+                const next = inlineEditor.getInlineRange();
+                if (!next) return;
+                inlineEditor.insertText(next, item.kind === "person" ? `@${item.label} ` : `${item.label} `);
+              },
+            }));
+          return { name, items };
+        });
+        return groups.filter((group) => group.items.length > 0);
+      },
+    },
+  } as Record<string, unknown>);
+}
+
+function watchSelection(editor: AffineEditorContainer, docId: string, doc: Doc) {
+  let frames = 0;
+  const attach = () => {
+    const host = editor.host as { selection?: { slots: { changed: { on(cb: (selections: { type: string; blockId?: string; from?: { blockId?: string } }[]) => void): void } } } } | null;
+    if (!host?.selection) {
+      if (frames++ < 40) requestAnimationFrame(attach);
+      return;
+    }
+    const publish = (blockId: string, open = false) => {
+      const excerpts = excerptsOf(doc);
+      publishBlockSelection({ docId, blockId, excerpt: excerpts[blockId] ?? "", excerpts, open });
+    };
+    host.selection.slots.changed.on((selections) => {
+      const text = selections.find((selection) => selection.type === "text");
+      const block = selections.find((selection) => selection.type === "block");
+      const blockId = text?.from?.blockId || text?.blockId || block?.blockId;
+      if (!blockId) return;
+      publish(blockId);
+    });
+    publishBlockSelection({ docId, blockId: "", excerpt: "", excerpts: excerptsOf(doc) });
+  };
+  attach();
+}
 
 export function BlockSuiteEditor({
   docId,
@@ -90,13 +159,17 @@ export function BlockSuiteEditor({
   mentions?: EditorMention[];
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const docRef = useRef<Doc | null>(null);
   const onLiveRef = useRef(onLive);
+  const initialTextRef = useRef(initialText);
+  const ownerTypeRef = useRef(ownerType);
+  const ownerIdRef = useRef(ownerId);
+  const mentionsRef = useRef(mentions);
   onLiveRef.current = onLive;
-  const [mentionOpen, setMentionOpen] = useState(false);
-  const [mentionQuery, setMentionQuery] = useState("");
-  const [mentionTab, setMentionTab] = useState<"all" | "issue" | "doc" | "person">("all");
-  const [notify, setNotify] = useState(true);
+  initialTextRef.current = initialText;
+  ownerTypeRef.current = ownerType;
+  ownerIdRef.current = ownerId;
+  mentionsRef.current = mentions;
+  const [banner, setBanner] = useState<string | null>(null);
 
   useEffect(() => {
     const root = containerRef.current;
@@ -105,6 +178,8 @@ export function BlockSuiteEditor({
     let provider: HocuspocusProvider | null = null;
     let collection: DocCollection | null = null;
     let mounted = false;
+    let synced = false;
+    let timer = 0;
 
     const blobSource: BlobSource = {
       name: "r2",
@@ -120,8 +195,8 @@ export function BlockSuiteEditor({
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             contentType: value.type || "application/octet-stream",
-            ownerType,
-            ownerId,
+            ownerType: ownerTypeRef.current,
+            ownerId: ownerIdRef.current,
             byteSize: value.size,
           }),
         });
@@ -144,21 +219,22 @@ export function BlockSuiteEditor({
       },
     };
 
-    const mount = (doc: Doc) => {
-      if (disposed || mounted) return;
+    const finishMount = (doc: Doc) => {
+      if (disposed || mounted || !doc.root) return;
       try {
-        initPage(doc, initialText);
-        if (!doc.root) return;
-        const editor = createEditor();
-        if (!customElements.get("editor-host")) {
-          throw new Error("The document editor did not register.");
-        }
+        ensureEffects();
+        const editor = document.createElement("affine-editor-container") as AffineEditorContainer;
+        if (!customElements.get("editor-host")) throw new Error("The document editor did not register.");
+        editor.pageSpecs = [...PageEditorBlockSpecs, mentionExtension(mentionsRef.current, doc.collection)];
         editor.mode = "page";
         editor.doc = doc;
         editor.autofocus = !readOnly;
         root.append(editor);
         mounted = true;
-        window.setTimeout(() => onLiveRef.current?.(), 0);
+        setBanner(null);
+        watchSelection(editor, docId, doc);
+        const text = plainText(doc);
+        if (text || synced) onLiveRef.current?.();
       } catch (error) {
         root.textContent = error instanceof Error ? error.message : "Editor failed to start";
       }
@@ -176,8 +252,7 @@ export function BlockSuiteEditor({
       const created = collection.createDoc({ id: docId });
       const doc = (readOnly ? collection.getDoc(docId, { readonly: true }) : created) ?? created;
       if (!doc) return;
-      docRef.current = doc;
-      mount(doc);
+
       provider = new HocuspocusProvider({
         url: process.env.NEXT_PUBLIC_SYNC_URL || "ws://localhost:1234",
         name: docChannelName(docId),
@@ -189,14 +264,31 @@ export function BlockSuiteEditor({
           const body = (await response.json()) as { token?: string };
           return body.token ?? "";
         },
-        onSynced() {
-          mount(doc);
+        onSynced(data) {
+          const state = typeof data === "object" && data && "state" in data ? Boolean(data.state) : true;
+          if (!state || disposed) return;
+          synced = true;
+          window.clearTimeout(timer);
+          queueMicrotask(() => {
+            if (disposed || mounted) return;
+            seedPage(doc, initialTextRef.current, () => finishMount(doc));
+          });
+        },
+        onStatus(data) {
+          const status = typeof data === "object" && data && "status" in data ? String(data.status) : "";
+          if (mounted || synced || status !== "disconnected") return;
+          setBanner(initialTextRef.current.trim() ? "Reconnecting. The last saved text stays visible." : "Reconnecting to the document.");
         },
       });
-      const fallback = window.setTimeout(() => mount(doc), 2000);
+
+      timer = window.setTimeout(() => {
+        if (disposed || mounted || synced) return;
+        setBanner(initialTextRef.current.trim() ? "Offline. Showing the last saved text until sync reconnects." : "Offline. The editor will open when sync reconnects.");
+      }, 3500);
+
       return () => {
         disposed = true;
-        window.clearTimeout(fallback);
+        window.clearTimeout(timer);
         provider?.destroy();
         collection?.dispose();
         root.replaceChildren();
@@ -209,80 +301,12 @@ export function BlockSuiteEditor({
         collection?.dispose();
       };
     }
-  }, [docId, initialText, ownerId, ownerType, readOnly]);
-
-  function insertMention(label: string) {
-    const doc = docRef.current;
-    if (!doc || readOnly) return;
-    const root = doc.root as { id: string; children?: { id: string; flavour: string }[] } | null;
-    const note = root?.children?.find((child) => child.flavour === "affine:note") ?? root;
-    if (!note) return;
-    doc.addBlock("affine:paragraph", { text: new Text(label) }, note.id);
-    setMentionOpen(false);
-    setMentionQuery("");
-  }
-
-  const shown = mentions.filter((item) => {
-    if (mentionTab !== "all" && item.kind !== mentionTab) return false;
-    return item.label.toLowerCase().includes(mentionQuery.trim().toLowerCase());
-  });
+  }, [docId, readOnly]);
 
   return (
-    <div className="relative min-h-[280px]">
-      {mentions.length > 0 ? (
-        <div className="mb-3 flex items-center gap-2">
-          <button
-            type="button"
-            className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-xs text-muted-foreground"
-            onClick={() => setMentionOpen((open) => !open)}
-          >
-            @ Mention
-          </button>
-          {mentionOpen ? (
-            <div className="absolute left-0 top-9 z-20 w-80 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl">
-              <div className="flex gap-1 border-b border-border px-2 py-2 text-xs">
-                {(["all", "issue", "doc", "person"] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setMentionTab(tab)}
-                    className={`rounded-full px-2 py-1 capitalize ${mentionTab === tab ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
-                  >
-                    {tab === "issue" ? "Tasks" : tab === "doc" ? "Docs" : tab === "person" ? "People" : "All"}
-                  </button>
-                ))}
-              </div>
-              <input
-                value={mentionQuery}
-                onChange={(event) => setMentionQuery(event.target.value)}
-                placeholder="Search people, docs, tasks"
-                className="w-full border-b border-border bg-transparent px-3 py-2 text-sm outline-none"
-              />
-              <div className="max-h-64 overflow-y-auto py-1">
-                {shown.length === 0 ? <p className="px-3 py-3 text-xs text-muted-foreground">Nothing matches.</p> : null}
-                {shown.map((item) => (
-                  <button
-                    key={`${item.kind}-${item.id}`}
-                    type="button"
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-accent"
-                    onClick={() => insertMention(item.kind === "person" ? `@${item.label}` : item.label)}
-                  >
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/20 text-[10px] font-medium text-primary">
-                      {item.label.slice(0, 1).toUpperCase()}
-                    </span>
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                ))}
-              </div>
-              <label className="flex items-center justify-between border-t border-border px-3 py-2 text-xs text-muted-foreground">
-                Notify mentioned person
-                <input type="checkbox" checked={notify} onChange={(event) => setNotify(event.target.checked)} />
-              </label>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-      <div ref={containerRef} className="min-h-[280px]" />
+    <div className="relative">
+      {banner ? <p className="mb-3 rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">{banner}</p> : null}
+      <div ref={containerRef} />
     </div>
   );
 }

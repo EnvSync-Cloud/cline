@@ -13,6 +13,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@blocksuite/block-std':
+        specifier: 0.19.5
+        version: 0.19.5(yjs@13.6.27)
       '@blocksuite/blocks':
         specifier: 0.19.5
         version: 0.19.5(@types/react@19.3.3)(react@19.3.1)(yjs@13.6.27)
@@ -58,6 +61,9 @@ importers:
       '@toeverything/theme':
         specifier: 1.1.13
         version: 1.1.13
+      lit:
+        specifier: 3.3.3
+        version: 3.3.3
       lucide-react:
         specifier: 0.468.0
         version: 0.468.0(react@19.3.1)

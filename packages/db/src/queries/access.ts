@@ -194,3 +194,71 @@ export async function reorderFolder(id: string, beforeId: string | null, afterId
   const rank = generateKeyBetween(before[0]?.rank ?? null, after[0]?.rank ?? null);
   await db.update(folders).set({ rank, updatedAt: new Date() }).where(eq(folders.id, id));
 }
+
+async function assertNoDocCycle(docId: string, parentId: string | null) {
+  let cursor = parentId;
+  const seen = new Set<string>();
+  while (cursor) {
+    if (cursor === docId || seen.has(cursor)) throw new Error("A page cannot be moved under itself");
+    seen.add(cursor);
+    const [parent] = await getDb().select({ parentId: docs.parentId }).from(docs).where(eq(docs.id, cursor)).limit(1);
+    cursor = parent?.parentId ?? null;
+  }
+}
+
+async function cascadeDocFolder(rootId: string, folderId: string | null) {
+  const db = getDb();
+  const rows = await db.select({ id: docs.id, parentId: docs.parentId }).from(docs);
+  const children = new Map<string, string[]>();
+  for (const row of rows) {
+    if (!row.parentId) continue;
+    const list = children.get(row.parentId) ?? [];
+    list.push(row.id);
+    children.set(row.parentId, list);
+  }
+  const pending = [...(children.get(rootId) ?? [])];
+  const seen = new Set<string>();
+  while (pending.length > 0) {
+    const id = pending.pop();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    await db.update(docs).set({ folderId, updatedAt: new Date() }).where(eq(docs.id, id));
+    pending.push(...(children.get(id) ?? []));
+  }
+}
+
+export async function moveDoc(input: { id: string; folderId: string | null; parentId: string | null; rank: string }) {
+  const db = getDb();
+  const [current] = await db.select({ id: docs.id, folderId: docs.folderId }).from(docs).where(eq(docs.id, input.id)).limit(1);
+  if (!current) throw new Error("Document not found");
+  if (!input.rank) throw new Error("A rank is required");
+  await assertNoDocCycle(input.id, input.parentId);
+  await db
+    .update(docs)
+    .set({ folderId: input.folderId, parentId: input.parentId, rank: input.rank, updatedAt: new Date() })
+    .where(eq(docs.id, input.id));
+  if ((current.folderId ?? null) !== (input.folderId ?? null)) await cascadeDocFolder(input.id, input.folderId);
+}
+
+async function assertNoFolderCycle(folderId: string, parentId: string | null) {
+  let cursor = parentId;
+  const seen = new Set<string>();
+  while (cursor) {
+    if (cursor === folderId || seen.has(cursor)) throw new Error("A folder cannot be moved under itself");
+    seen.add(cursor);
+    const [parent] = await getDb().select({ parentId: folders.parentId }).from(folders).where(eq(folders.id, cursor)).limit(1);
+    cursor = parent?.parentId ?? null;
+  }
+}
+
+export async function moveFolder(input: { id: string; parentId: string | null; rank: string }) {
+  if (!input.rank) throw new Error("A rank is required");
+  await assertNoFolderCycle(input.id, input.parentId);
+  await getDb().update(folders).set({ parentId: input.parentId, rank: input.rank, updatedAt: new Date() }).where(eq(folders.id, input.id));
+}
+
+export async function renameFolder(id: string, name: string) {
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error("Folder name is required");
+  await getDb().update(folders).set({ name: trimmed, updatedAt: new Date() }).where(eq(folders.id, id));
+}

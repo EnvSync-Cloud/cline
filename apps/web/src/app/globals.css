@@ -1,3 +1,4 @@
+@import "@toeverything/theme/style.css";
 @import "@cline/ui/tokens.css";
 
 @tailwind base;
@@ -38,25 +39,30 @@ body {
   }
 }
 
-.cline-editor {
+:root,
+[data-theme="dark"] {
+  --affine-z-index-popover: 1000;
+  --affine-background-overlay-panel-color: hsl(var(--popover));
   --affine-background-primary-color: hsl(var(--background));
   --affine-background-secondary-color: hsl(var(--card));
   --affine-background-tertiary-color: hsl(var(--muted));
   --affine-text-primary-color: hsl(var(--foreground));
   --affine-text-secondary-color: hsl(var(--muted-foreground));
   --affine-border-color: hsl(var(--border));
+  --affine-icon-color: hsl(var(--muted-foreground));
   --affine-primary-color: hsl(var(--primary));
-  min-height: 280px;
+  --affine-shadow-2: 0 8px 24px hsl(0 0% 0% / 0.35);
+}
+
+.cline-editor {
   color: hsl(var(--foreground));
   background: hsl(var(--background));
 }
 
-.cline-editor affine-editor-container,
-.cline-editor page-editor,
-.cline-editor .affine-page-viewport,
-.cline-editor .page-editor-container,
-.cline-editor .playground-page-editor-container {
-  display: block;
-  height: auto !important;
+.cline-editor:has(affine-editor-container) {
+  min-height: 280px;
+}
+
+.cline-editor affine-editor-container {
   min-height: 16rem;
 }

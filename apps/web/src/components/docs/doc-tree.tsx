@@ -1,192 +1,886 @@
 "use client";
 
 import type { DocRecord, FolderRecord } from "@cline/db";
-import { Button } from "@cline/ui";
-import { closestCenter, DndContext, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { generateKeyBetween } from "@cline/helpers/fractional-index";
+import {
+  Button,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@cline/ui";
+import {
+  closestCenter,
+  DndContext,
+  PointerSensor,
+  pointerWithin,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type CollisionDetection,
+  type DragEndEvent,
+  type DraggableAttributes,
+  type DraggableSyntheticListeners,
+} from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { ChevronRight, FileText, Folder, FolderOpen, GripVertical, MoreHorizontal, Plus, Search } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { createDocAction, createFolderAction, reorderDocAction, reorderFolderAction, updateDocIconAction, updateFolderIconAction } from "@/lib/actions";
-import { EmojiPicker, folderIcon, pageIcon } from "./emoji-picker";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createDocAction,
+  createFolderAction,
+  moveDocAction,
+  moveFolderAction,
+  renameFolderAction,
+  updateDocIconAction,
+  updateDocTitleAction,
+  updateFolderIconAction,
+} from "@/lib/actions";
+import { EmojiPicker } from "./emoji-picker";
 
-function RowBody({ href, label, icon, onIcon, drag }: { href: string; label: string; icon: string; onIcon: (icon: string) => void; drag?: ButtonHTMLAttributes<HTMLButtonElement> }) {
-  const pathname = usePathname();
-  const active = pathname === href;
-  return (
-    <div className={`flex items-center gap-1.5 rounded-md px-1 ${active ? "bg-accent" : "hover:bg-accent/60"}`}>
-      <button type="button" className="cursor-grab text-[10px] text-muted-foreground opacity-0 hover:opacity-100" aria-label={`Reorder ${label}`} {...drag}>
-        ⋮⋮
-      </button>
-      <EmojiPicker value={icon} label={label} onChange={onIcon} />
-      <Link href={href} className="min-w-0 flex-1 truncate py-1 text-[13px] text-foreground">
-        {label}
-      </Link>
-    </div>
-  );
+const ROOT_ID = "root";
+
+type DragKind = "doc" | "folder" | "into" | "root";
+type DragHandle = { attributes: DraggableAttributes; listeners: DraggableSyntheticListeners };
+type Draft =
+  | { kind: "rename-doc"; id: string }
+  | { kind: "rename-folder"; id: string }
+  | { kind: "create-doc"; folderId: string | null; parentId: string | null }
+  | { kind: "create-folder"; parentId: string | null };
+
+function dragId(kind: "doc" | "folder", id: string) {
+  return `${kind}:${id}`;
 }
 
-function SortableRow(props: { id: string; href: string; label: string; icon: string; onIcon: (icon: string) => void }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: props.id });
-  return (
-    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={isDragging ? "opacity-60" : undefined}>
-      <RowBody {...props} drag={{ ...attributes, ...listeners }} />
-    </div>
-  );
+function intoId(id: string) {
+  return `into:${id}`;
 }
 
-function SortableList<T extends { id: string }>({ items, onReorder, render }: { items: T[]; onReorder: (id: string, beforeId: string | null, afterId: string | null) => void; render: (item: T, sortable: boolean) => ReactNode }) {
-  const [ready, setReady] = useState(false);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
-  useEffect(() => setReady(true), []);
-  if (!ready) {
-    return <div className="flex flex-col gap-1">{items.map((item) => <div key={item.id}>{render(item, false)}</div>)}</div>;
+function pageWellId(id: string) {
+  return `into:page:${id}`;
+}
+
+function parseDrag(value: string): { kind: DragKind; id: string } | null {
+  if (value === ROOT_ID) return { kind: "root", id: "" };
+  const split = value.indexOf(":");
+  if (split <= 0) return null;
+  const kind = value.slice(0, split);
+  const id = value.slice(split + 1);
+  if (!id) return null;
+  if (kind === "doc" || kind === "folder" || kind === "into") return { kind, id };
+  return null;
+}
+
+function byRank<T extends { rank: string }>(items: T[]): T[] {
+  return items.slice().sort((left, right) => (left.rank < right.rank ? -1 : left.rank > right.rank ? 1 : 0));
+}
+
+function rankAtEnd(items: { rank: string }[]) {
+  const ordered = byRank(items);
+  return generateKeyBetween(ordered.at(-1)?.rank ?? null, null);
+}
+
+function rankAfter<T extends { id: string; rank: string }>(items: T[], targetId: string, excludeId: string) {
+  const ordered = byRank(items.filter((item) => item.id !== excludeId));
+  const index = ordered.findIndex((item) => item.id === targetId);
+  if (index < 0) return rankAtEnd(ordered);
+  return generateKeyBetween(ordered[index]?.rank ?? null, ordered[index + 1]?.rank ?? null);
+}
+
+function docSiblings(list: DocRecord[], folderId: string | null, parentId: string | null) {
+  return byRank(list.filter((doc) => (doc.folderId ?? null) === folderId && (doc.parentId ?? null) === parentId));
+}
+
+function folderSiblings(list: FolderRecord[], parentId: string | null) {
+  return byRank(list.filter((folder) => (folder.parentId ?? null) === parentId));
+}
+
+function idList(items: { id: string }[]) {
+  return items.map((item) => item.id).join("\0");
+}
+
+function docContains(docs: DocRecord[], ancestorId: string, nodeId: string) {
+  let cursor: string | null = nodeId;
+  const seen = new Set<string>();
+  while (cursor) {
+    if (cursor === ancestorId) return true;
+    if (seen.has(cursor)) return true;
+    seen.add(cursor);
+    cursor = docs.find((doc) => doc.id === cursor)?.parentId ?? null;
   }
+  return false;
+}
+
+function folderContains(folders: FolderRecord[], ancestorId: string, nodeId: string) {
+  let cursor: string | null = nodeId;
+  const seen = new Set<string>();
+  while (cursor) {
+    if (cursor === ancestorId) return true;
+    if (seen.has(cursor)) return true;
+    seen.add(cursor);
+    cursor = folders.find((folder) => folder.id === cursor)?.parentId ?? null;
+  }
+  return false;
+}
+
+function withDocMove(list: DocRecord[], id: string, folderId: string | null, parentId: string | null, rank: string) {
+  const current = list.find((doc) => doc.id === id);
+  if (!current) return list;
+  const descendants = new Set<string>();
+  if ((current.folderId ?? null) !== folderId) {
+    const children = new Map<string, string[]>();
+    for (const doc of list) {
+      if (!doc.parentId) continue;
+      const bucket = children.get(doc.parentId) ?? [];
+      bucket.push(doc.id);
+      children.set(doc.parentId, bucket);
+    }
+    const pending = [...(children.get(id) ?? [])];
+    while (pending.length > 0) {
+      const childId = pending.pop();
+      if (!childId || descendants.has(childId)) continue;
+      descendants.add(childId);
+      pending.push(...(children.get(childId) ?? []));
+    }
+  }
+  return list.map((doc) => {
+    if (doc.id === id) return { ...doc, folderId, parentId, rank };
+    if (descendants.has(doc.id)) return { ...doc, folderId };
+    return doc;
+  });
+}
+
+const treeCollision: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  if (hits.length === 0) return closestCenter(args);
+  return hits.slice().sort((left, right) => {
+    if (left.id === ROOT_ID) return 1;
+    if (right.id === ROOT_ID) return -1;
+    const area = (id: typeof left.id) => {
+      const rect = args.droppableRects.get(id);
+      return rect ? rect.width * rect.height : Number.POSITIVE_INFINITY;
+    };
+    return area(left.id) - area(right.id);
+  });
+};
+
+function NameField({ initial, placeholder, onSubmit, onCancel }: { initial: string; placeholder: string; onSubmit: (value: string) => void; onCancel: () => void }) {
+  const [value, setValue] = useState(initial);
+  const mode = useRef<"idle" | "done">("idle");
+
+  function finish(next: string | null) {
+    if (mode.current !== "idle") return;
+    mode.current = "done";
+    if (next) onSubmit(next);
+    else onCancel();
+  }
+
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragEnd={(event: DragEndEvent) => {
-        const { active, over } = event;
-        if (!over || active.id === over.id) return;
-        const ids = items.map((item) => item.id);
-        const from = ids.indexOf(String(active.id));
-        const to = ids.indexOf(String(over.id));
-        if (from < 0 || to < 0) return;
-        const next = arrayMove(items, from, to);
-        const index = next.findIndex((item) => item.id === active.id);
-        onReorder(String(active.id), next[index - 1]?.id ?? null, next[index + 1]?.id ?? null);
+    <input
+      autoFocus
+      value={value}
+      placeholder={placeholder}
+      aria-label={placeholder}
+      onChange={(event) => setValue(event.target.value)}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === "Enter") {
+          event.preventDefault();
+          finish(value.trim() || null);
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          finish(null);
+        }
       }}
-    >
-      <SortableContext items={items.map((item) => item.id)} strategy={verticalListSortingStrategy}>
-        <div className="flex flex-col gap-1">{items.map((item) => <div key={item.id}>{render(item, true)}</div>)}</div>
-      </SortableContext>
-    </DndContext>
+      onBlur={() => finish(null)}
+      className="h-6 min-w-0 flex-1 rounded border border-border bg-background px-1.5 text-[13px] text-foreground outline-none focus:ring-1 focus:ring-ring"
+    />
   );
 }
 
-export function DocTree({ docs, folders }: { docs: DocRecord[]; folders: FolderRecord[] }) {
+function TypeGlyph({ kind, icon, open }: { kind: "doc" | "folder"; icon: string | null; open: boolean }) {
+  if (icon) return <span className="text-sm leading-none">{icon}</span>;
+  if (kind === "folder") return open ? <FolderOpen className="h-3.5 w-3.5" /> : <Folder className="h-3.5 w-3.5" />;
+  return <FileText className="h-3.5 w-3.5" />;
+}
+
+function SortableRow({ id, children }: { id: string; children: (handle: DragHandle) => ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  return (
+    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={isDragging ? "relative z-10 opacity-60" : undefined}>
+      {children({ attributes, listeners })}
+    </div>
+  );
+}
+
+function MaybeSortable({ id, enabled, children }: { id: string; enabled: boolean; children: (handle?: DragHandle) => ReactNode }) {
+  if (!enabled) return children();
+  return <SortableRow id={id}>{children}</SortableRow>;
+}
+
+function DropWell({ id, empty, children }: { id: string; empty: boolean; children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id });
+  return (
+    <div ref={setNodeRef} className={cn("ml-2.5 border-l border-border/70 pl-1", empty && "min-h-6", isOver && "rounded-sm bg-accent/30")}>
+      {children}
+    </div>
+  );
+}
+
+function Indent({ enabled, dropId, empty, children }: { enabled: boolean; dropId: string; empty: boolean; children: ReactNode }) {
+  if (!enabled) return <div className="ml-2.5 border-l border-border/70 pl-1">{children}</div>;
+  return (
+    <DropWell id={dropId} empty={empty}>
+      {children}
+    </DropWell>
+  );
+}
+
+function RootWell({ children }: { children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: ROOT_ID });
+  return (
+    <div ref={setNodeRef} className={cn("min-h-8 rounded-md", isOver && "bg-accent/20")}>
+      {children}
+    </div>
+  );
+}
+
+function TreeRow({
+  kind,
+  label,
+  href,
+  active,
+  icon,
+  open,
+  canExpand,
+  handle,
+  renaming,
+  menuOpen,
+  createLabel,
+  showFolderAction,
+  onToggle,
+  onNavigate,
+  onIcon,
+  onRename,
+  onRenameCancel,
+  onCreate,
+  onCreateFolder,
+  onRenameStart,
+  onMenu,
+}: {
+  kind: "doc" | "folder";
+  label: string;
+  href: string;
+  active: boolean;
+  icon: string | null;
+  open: boolean;
+  canExpand: boolean;
+  handle?: DragHandle;
+  renaming: boolean;
+  menuOpen: boolean;
+  createLabel: string;
+  showFolderAction: boolean;
+  onToggle: () => void;
+  onNavigate: () => void;
+  onIcon: (icon: string) => void;
+  onRename: (value: string) => void;
+  onRenameCancel: () => void;
+  onCreate: () => void;
+  onCreateFolder?: () => void;
+  onRenameStart: () => void;
+  onMenu: (open: boolean) => void;
+}) {
+  return (
+    <div className={cn("group flex items-center gap-0.5 rounded-md px-1", active ? "bg-accent text-accent-foreground" : "hover:bg-accent/60")}>
+      <button
+        type="button"
+        aria-label={`Reorder ${label}`}
+        disabled={!handle}
+        className={cn("flex h-5 w-4 shrink-0 items-center justify-center text-muted-foreground", handle ? "cursor-grab opacity-0 group-hover:opacity-100" : "invisible")}
+        {...(handle?.attributes ?? {})}
+        {...(handle?.listeners ?? {})}
+      >
+        <GripVertical className="h-3 w-3" />
+      </button>
+      {canExpand ? (
+        <button
+          type="button"
+          aria-label={open ? `Collapse ${label}` : `Expand ${label}`}
+          aria-expanded={open}
+          onClick={onToggle}
+          className="flex h-5 w-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+        >
+          <ChevronRight className={cn("h-3 w-3 transition-transform", open && "rotate-90")} />
+        </button>
+      ) : (
+        <span className="h-5 w-4 shrink-0" />
+      )}
+      <EmojiPicker value={icon ?? ""} label={label} onChange={onIcon}>
+        <TypeGlyph kind={kind} icon={icon} open={open} />
+      </EmojiPicker>
+      {renaming ? (
+        <NameField initial={label} placeholder={kind === "folder" ? "Folder name" : "Page title"} onSubmit={onRename} onCancel={onRenameCancel} />
+      ) : (
+        <Link href={href} onClick={onNavigate} aria-current={active ? "page" : undefined} className="min-w-0 flex-1 truncate py-1 text-[13px]">
+          {label}
+        </Link>
+      )}
+      <div className={cn("ml-auto flex items-center", menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}>
+        <button type="button" aria-label={createLabel} onClick={onCreate} className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground">
+          <Plus className="h-3 w-3" />
+        </button>
+        <DropdownMenu open={menuOpen} onOpenChange={onMenu}>
+          <DropdownMenuTrigger asChild>
+            <button type="button" aria-label={`Actions for ${label}`} className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground">
+              <MoreHorizontal className="h-3 w-3" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={onRenameStart}>Rename</DropdownMenuItem>
+            <DropdownMenuItem onSelect={onCreate}>{createLabel}</DropdownMenuItem>
+            {showFolderAction && onCreateFolder ? <DropdownMenuItem onSelect={onCreateFolder}>New folder</DropdownMenuItem> : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </div>
+  );
+}
+
+export function NewDocButton({ folderId = null }: { folderId?: string | null }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
+  return (
+    <Button
+      size="sm"
+      disabled={pending}
+      onClick={() => {
+        setPending(true);
+        void createDocAction("Untitled", folderId, null)
+          .then((doc) => router.push(`/docs/${doc.id}`))
+          .finally(() => setPending(false));
+      }}
+    >
+      <Plus className="h-3.5 w-3.5" />
+      New page
+    </Button>
+  );
+}
 
-  async function addDoc(folderId: string | null, parentId: string | null) {
-    setPending(true);
+export function DocTree({ docs: initialDocs, folders: initialFolders }: { docs: DocRecord[]; folders: FolderRecord[] }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [docs, setDocs] = useState(initialDocs);
+  const [folders, setFolders] = useState(initialFolders);
+  const [query, setQuery] = useState("");
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [fieldNonce, setFieldNonce] = useState(0);
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const busy = useRef(false);
+  const docsRef = useRef(docs);
+  const foldersRef = useRef(folders);
+  docsRef.current = docs;
+  foldersRef.current = folders;
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const needle = query.trim().toLowerCase();
+  const dragging = ready && needle.length === 0;
+  const folderQuery = searchParams.get("folder");
+  const activeFolder = pathname === "/docs" ? folderQuery : null;
+  const activeDoc = pathname.startsWith("/docs/") ? (pathname.slice("/docs/".length).split("/")[0] ?? "") : null;
+
+  useEffect(() => setReady(true), []);
+  useEffect(() => {
+    setDocs(initialDocs);
+    setFolders(initialFolders);
+  }, [initialDocs, initialFolders]);
+
+  useEffect(() => {
+    const folderParam = pathname === "/docs" ? folderQuery : null;
+    const docParam = pathname.startsWith("/docs/") ? (pathname.slice("/docs/".length).split("/")[0] ?? "") : "";
+    setCollapsed((current) => {
+      const next = new Set(current);
+      const openFolderChain = (id: string | null) => {
+        let cursor = id;
+        const seen = new Set<string>();
+        while (cursor && !seen.has(cursor)) {
+          seen.add(cursor);
+          next.delete(`folder:${cursor}`);
+          cursor = foldersRef.current.find((folder) => folder.id === cursor)?.parentId ?? null;
+        }
+      };
+      if (folderParam) openFolderChain(folderParam);
+      if (docParam) {
+        const doc = docsRef.current.find((item) => item.id === docParam);
+        if (!doc) return next;
+        openFolderChain(doc.folderId);
+        let parent = doc.parentId;
+        const seen = new Set<string>();
+        while (parent && !seen.has(parent)) {
+          seen.add(parent);
+          next.delete(`doc:${parent}`);
+          parent = docsRef.current.find((item) => item.id === parent)?.parentId ?? null;
+        }
+      }
+      return next;
+    });
+  }, [pathname, folderQuery]);
+
+  const visible = useMemo(() => {
+    if (!needle) return { folders: new Set(folders.map((folder) => folder.id)), docs: new Set(docs.map((doc) => doc.id)) };
+    const folderIds = new Set<string>();
+    const docIds = new Set<string>();
+    const addFolderChain = (id: string | null) => {
+      let cursor = id;
+      const seen = new Set<string>();
+      while (cursor && !seen.has(cursor)) {
+        seen.add(cursor);
+        folderIds.add(cursor);
+        cursor = folders.find((folder) => folder.id === cursor)?.parentId ?? null;
+      }
+    };
+    for (const folder of folders) {
+      if (folder.name.toLowerCase().includes(needle)) addFolderChain(folder.id);
+    }
+    for (const doc of docs) {
+      if (!doc.title.toLowerCase().includes(needle)) continue;
+      let cursor: string | null = doc.id;
+      const seen = new Set<string>();
+      while (cursor && !seen.has(cursor)) {
+        seen.add(cursor);
+        docIds.add(cursor);
+        cursor = docs.find((item) => item.id === cursor)?.parentId ?? null;
+      }
+      addFolderChain(doc.folderId);
+    }
+    return { folders: folderIds, docs: docIds };
+  }, [docs, folders, needle]);
+
+  function isOpen(key: string) {
+    return needle.length > 0 || !collapsed.has(key);
+  }
+
+  function toggle(key: string) {
+    if (needle) return;
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  function expand(key: string) {
+    setCollapsed((current) => {
+      if (!current.has(key)) return current;
+      const next = new Set(current);
+      next.delete(key);
+      return next;
+    });
+  }
+
+  function fail(cause: unknown) {
+    setError(cause instanceof Error ? cause.message : "Something went wrong");
+    setFieldNonce((current) => current + 1);
+  }
+
+  async function commitCreateDoc(title: string, folderId: string | null, parentId: string | null) {
+    if (busy.current) return;
+    busy.current = true;
+    setError(null);
     try {
-      const doc = await createDocAction("Untitled", folderId, parentId);
+      const doc = await createDocAction(title, folderId, parentId);
+      setDraft(null);
       router.push(`/docs/${doc.id}`);
+    } catch (cause) {
+      fail(cause);
     } finally {
-      setPending(false);
+      busy.current = false;
     }
   }
 
-  async function addFolder(parentId: string | null) {
-    const name = window.prompt("Folder name");
-    if (!name) return;
-    setPending(true);
+  async function commitCreateFolder(name: string, parentId: string | null) {
+    if (busy.current) return;
+    busy.current = true;
+    setError(null);
     try {
       await createFolderAction(name, parentId);
+      setDraft(null);
       router.refresh();
+    } catch (cause) {
+      fail(cause);
     } finally {
-      setPending(false);
+      busy.current = false;
     }
   }
 
-  function renderFolders(parentId: string | null, depth: number): ReactNode {
-    const branch = folders.filter((folder) => folder.parentId === parentId);
-    if (branch.length === 0 && parentId !== null) return null;
+  async function commitRenameDoc(id: string, title: string) {
+    const current = docs.find((doc) => doc.id === id);
+    if (!current || current.title === title) {
+      setDraft(null);
+      return;
+    }
+    if (busy.current) return;
+    busy.current = true;
+    setError(null);
+    const previous = docs;
+    setDocs(docs.map((doc) => (doc.id === id ? { ...doc, title } : doc)));
+    setDraft(null);
+    try {
+      await updateDocTitleAction(id, title);
+      router.refresh();
+    } catch (cause) {
+      setDocs(previous);
+      setDraft({ kind: "rename-doc", id });
+      fail(cause);
+    } finally {
+      busy.current = false;
+    }
+  }
+
+  async function commitRenameFolder(id: string, name: string) {
+    const current = folders.find((folder) => folder.id === id);
+    if (!current || current.name === name) {
+      setDraft(null);
+      return;
+    }
+    if (busy.current) return;
+    busy.current = true;
+    setError(null);
+    const previous = folders;
+    setFolders(folders.map((folder) => (folder.id === id ? { ...folder, name } : folder)));
+    setDraft(null);
+    try {
+      await renameFolderAction(id, name);
+      router.refresh();
+    } catch (cause) {
+      setFolders(previous);
+      setDraft({ kind: "rename-folder", id });
+      fail(cause);
+    } finally {
+      busy.current = false;
+    }
+  }
+
+  function startCreateDoc(folderId: string | null, parentId: string | null) {
+    if (folderId) expand(`folder:${folderId}`);
+    if (parentId) expand(`doc:${parentId}`);
+    setMenuId(null);
+    setDraft({ kind: "create-doc", folderId, parentId });
+  }
+
+  function startCreateFolder(parentId: string | null) {
+    if (parentId) expand(`folder:${parentId}`);
+    setMenuId(null);
+    setDraft({ kind: "create-folder", parentId });
+  }
+
+  async function onDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id || busy.current) return;
+    const from = parseDrag(String(active.id));
+    const target = parseDrag(String(over.id));
+    if (!from || !target || from.kind === "into" || from.kind === "root") return;
+
+    if (from.kind === "doc") {
+      const doc = docs.find((item) => item.id === from.id);
+      if (!doc || (target.kind === "doc" && target.id === doc.id)) return;
+      let folderId = doc.folderId;
+      let parentId = doc.parentId;
+      let rank = doc.rank;
+      if (target.kind === "root") {
+        folderId = null;
+        parentId = null;
+        rank = rankAtEnd(docSiblings(docs, null, null).filter((item) => item.id !== doc.id));
+      } else if (target.kind === "into" && target.id.startsWith("page:")) {
+        const pageId = target.id.slice("page:".length);
+        const parent = docs.find((item) => item.id === pageId);
+        if (!parent || parent.id === doc.id || docContains(docs, doc.id, parent.id)) return;
+        folderId = parent.folderId;
+        parentId = parent.id;
+        rank = rankAtEnd(docSiblings(docs, parent.folderId, parent.id).filter((item) => item.id !== doc.id));
+      } else if (target.kind === "folder" || target.kind === "into") {
+        if (!folders.some((folder) => folder.id === target.id)) return;
+        folderId = target.id;
+        parentId = null;
+        rank = rankAtEnd(docSiblings(docs, target.id, null).filter((item) => item.id !== doc.id));
+      } else {
+        const overDoc = docs.find((item) => item.id === target.id);
+        if (!overDoc) return;
+        folderId = overDoc.folderId;
+        parentId = overDoc.parentId;
+        rank = rankAfter(docSiblings(docs, overDoc.folderId, overDoc.parentId), overDoc.id, doc.id);
+      }
+      const next = withDocMove(docs, doc.id, folderId, parentId, rank);
+      const originSame = idList(docSiblings(docs, doc.folderId, doc.parentId)) === idList(docSiblings(next, doc.folderId, doc.parentId));
+      const destSame = idList(docSiblings(docs, folderId, parentId)) === idList(docSiblings(next, folderId, parentId));
+      if (originSame && destSame) return;
+      const previous = docs;
+      setDocs(next);
+      if (folderId) expand(`folder:${folderId}`);
+      if (parentId) expand(`doc:${parentId}`);
+      busy.current = true;
+      setError(null);
+      try {
+        await moveDocAction({ id: doc.id, folderId, parentId, rank });
+        router.refresh();
+      } catch (cause) {
+        setDocs(previous);
+        fail(cause);
+      } finally {
+        busy.current = false;
+      }
+      return;
+    }
+
+    const folder = folders.find((item) => item.id === from.id);
+    if (!folder) return;
+    // Dropping a folder on a folder adopts that folder's parent. It does not nest under the target.
+    if (target.kind === "doc" || target.kind === "into") return;
+    let parentId = folder.parentId;
+    let rank = folder.rank;
+    if (target.kind === "root") {
+      parentId = null;
+      rank = rankAtEnd(folderSiblings(folders, null).filter((item) => item.id !== folder.id));
+    } else {
+      const overFolder = folders.find((item) => item.id === target.id);
+      if (!overFolder || overFolder.id === folder.id) return;
+      if (folderContains(folders, folder.id, overFolder.id)) return;
+      parentId = overFolder.parentId;
+      if (parentId === folder.id) return;
+      rank = rankAfter(folderSiblings(folders, parentId), overFolder.id, folder.id);
+    }
+    const next = folders.map((item) => (item.id === folder.id ? { ...item, parentId, rank } : item));
+    const originSame = idList(folderSiblings(folders, folder.parentId)) === idList(folderSiblings(next, folder.parentId));
+    const destSame = idList(folderSiblings(folders, parentId)) === idList(folderSiblings(next, parentId));
+    if (originSame && destSame) return;
+    const previous = folders;
+    setFolders(next);
+    if (parentId) expand(`folder:${parentId}`);
+    busy.current = true;
+    setError(null);
+    try {
+      await moveFolderAction({ id: folder.id, parentId, rank });
+      router.refresh();
+    } catch (cause) {
+      setFolders(previous);
+      fail(cause);
+    } finally {
+      busy.current = false;
+    }
+  }
+
+  function renderCreateDoc(folderId: string | null, parentId: string | null) {
+    if (!draft || draft.kind !== "create-doc" || (draft.folderId ?? null) !== folderId || (draft.parentId ?? null) !== parentId) return null;
     return (
-      <SortableList
-        items={branch}
-        onReorder={(id, beforeId, afterId) => {
-          void reorderFolderAction(id, beforeId, afterId).then(() => router.refresh());
-        }}
-        render={(folder, sortable) => (
-          <div className="py-1" style={{ paddingLeft: depth * 12 }}>
-            {sortable ? (
-              <SortableRow
-                id={folder.id}
-                href={`/docs?folder=${folder.id}`}
-                label={folder.name}
-                icon={folderIcon(folder.icon)}
-                onIcon={(icon) => void updateFolderIconAction(folder.id, icon).then(() => router.refresh())}
-              />
-            ) : (
-              <RowBody
-                href={`/docs?folder=${folder.id}`}
-                label={folder.name}
-                icon={folderIcon(folder.icon)}
-                onIcon={(icon) => void updateFolderIconAction(folder.id, icon).then(() => router.refresh())}
-              />
-            )}
-            <div className="mt-1 flex gap-2 pl-6">
-              <button type="button" className="text-[11px] text-muted-foreground hover:text-foreground" onClick={() => void addDoc(folder.id, null)}>
-                New page
-              </button>
-              <button type="button" className="text-[11px] text-muted-foreground hover:text-foreground" onClick={() => void addFolder(folder.id)}>
-                New folder
-              </button>
-            </div>
-            {renderFolders(folder.id, depth + 1)}
-            {renderDocs(folder.id, null, depth + 1)}
-          </div>
-        )}
-      />
+      <div key={`create-doc-${fieldNonce}`} className="flex items-center gap-0.5 px-1 py-0.5">
+        <span className="w-4" />
+        <span className="w-4" />
+        <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+        <NameField
+          initial=""
+          placeholder="Page title"
+          onSubmit={(title) => void commitCreateDoc(title, folderId, parentId)}
+          onCancel={() => setDraft(null)}
+        />
+      </div>
     );
   }
 
-  function renderDocs(folderId: string | null, parentId: string | null, depth: number): ReactNode {
-    const branch = docs.filter((doc) => doc.folderId === folderId && doc.parentId === parentId);
-    if (branch.length === 0) return null;
+  function renderCreateFolder(parentId: string | null) {
+    if (!draft || draft.kind !== "create-folder" || (draft.parentId ?? null) !== parentId) return null;
     return (
-      <SortableList
-        items={branch}
-        onReorder={(id, beforeId, afterId) => {
-          void reorderDocAction(id, beforeId, afterId).then(() => router.refresh());
-        }}
-        render={(doc, sortable) => (
-          <div className="py-1" style={{ paddingLeft: depth * 12 }}>
-            {sortable ? (
-              <SortableRow
-                id={doc.id}
-                href={`/docs/${doc.id}`}
-                label={doc.title}
-                icon={pageIcon(doc.icon)}
-                onIcon={(icon) => void updateDocIconAction(doc.id, icon).then(() => router.refresh())}
-              />
-            ) : (
-              <RowBody
-                href={`/docs/${doc.id}`}
-                label={doc.title}
-                icon={pageIcon(doc.icon)}
-                onIcon={(icon) => void updateDocIconAction(doc.id, icon).then(() => router.refresh())}
-              />
-            )}
-            <button type="button" className="ml-6 text-[11px] text-muted-foreground hover:text-foreground" onClick={() => void addDoc(doc.folderId, doc.id)}>
-              New subpage
-            </button>
-            {renderDocs(doc.folderId, doc.id, depth + 1)}
-          </div>
-        )}
-      />
+      <div key={`create-folder-${fieldNonce}`} className="flex items-center gap-0.5 px-1 py-0.5">
+        <span className="w-4" />
+        <span className="w-4" />
+        <Folder className="h-3.5 w-3.5 text-muted-foreground" />
+        <NameField initial="" placeholder="Folder name" onSubmit={(name) => void commitCreateFolder(name, parentId)} onCancel={() => setDraft(null)} />
+      </div>
     );
   }
+
+  function renderDocs(folderId: string | null, parentId: string | null): ReactNode {
+    const items = docSiblings(docs, folderId, parentId).filter((doc) => visible.docs.has(doc.id));
+    const creating = draft?.kind === "create-doc" && (draft.folderId ?? null) === folderId && (draft.parentId ?? null) === parentId;
+    if (items.length === 0 && !creating) return null;
+    const body = (
+      <div className="flex flex-col">
+        {items.map((doc) => {
+          const childItems = docSiblings(docs, doc.folderId, doc.id).filter((item) => visible.docs.has(item.id));
+          const open = isOpen(`doc:${doc.id}`);
+          const creatingChild = draft?.kind === "create-doc" && draft.parentId === doc.id;
+          return (
+            <div key={doc.id}>
+              <MaybeSortable id={dragId("doc", doc.id)} enabled={dragging}>
+                {(handle) => (
+                  <TreeRow
+                    kind="doc"
+                    label={doc.title}
+                    href={`/docs/${doc.id}`}
+                    active={activeDoc === doc.id}
+                    icon={doc.icon}
+                    open={open}
+                    canExpand={childItems.length > 0 || creatingChild}
+                    handle={handle}
+                    renaming={draft?.kind === "rename-doc" && draft.id === doc.id}
+                    menuOpen={menuId === doc.id}
+                    createLabel="New subpage"
+                    showFolderAction={false}
+                    onToggle={() => toggle(`doc:${doc.id}`)}
+                    onNavigate={() => expand(`doc:${doc.id}`)}
+                    onIcon={(icon) => {
+                      setDocs((current) => current.map((item) => (item.id === doc.id ? { ...item, icon } : item)));
+                      void updateDocIconAction(doc.id, icon).then(() => router.refresh());
+                    }}
+                    onRename={(title) => void commitRenameDoc(doc.id, title)}
+                    onRenameCancel={() => setDraft(null)}
+                    onCreate={() => startCreateDoc(doc.folderId, doc.id)}
+                    onRenameStart={() => {
+                      setMenuId(null);
+                      setDraft({ kind: "rename-doc", id: doc.id });
+                    }}
+                    onMenu={(open) => setMenuId(open ? doc.id : null)}
+                  />
+                )}
+              </MaybeSortable>
+              {open && (childItems.length > 0 || creatingChild) ? (
+                <Indent enabled={dragging} dropId={pageWellId(doc.id)} empty={childItems.length === 0}>
+                  {renderDocs(doc.folderId, doc.id)}
+                </Indent>
+              ) : null}
+            </div>
+          );
+        })}
+        {renderCreateDoc(folderId, parentId)}
+      </div>
+    );
+    if (!dragging) return body;
+    return (
+      <SortableContext items={items.map((doc) => dragId("doc", doc.id))} strategy={verticalListSortingStrategy}>
+        {body}
+      </SortableContext>
+    );
+  }
+
+  function renderFolders(parentId: string | null): ReactNode {
+    const items = folderSiblings(folders, parentId).filter((folder) => visible.folders.has(folder.id));
+    const creating = draft?.kind === "create-folder" && (draft.parentId ?? null) === parentId;
+    if (items.length === 0 && !creating) return null;
+    const body = (
+      <div className="flex flex-col">
+        {items.map((folder) => {
+          const open = isOpen(`folder:${folder.id}`);
+          const childFolderCount = folderSiblings(folders, folder.id).filter((item) => visible.folders.has(item.id)).length;
+          const childDocCount = docSiblings(docs, folder.id, null).filter((item) => visible.docs.has(item.id)).length;
+          const creatingInside =
+            (draft?.kind === "create-folder" && draft.parentId === folder.id) || (draft?.kind === "create-doc" && draft.folderId === folder.id && !draft.parentId);
+          return (
+            <div key={folder.id}>
+              <MaybeSortable id={dragId("folder", folder.id)} enabled={dragging}>
+                {(handle) => (
+                  <TreeRow
+                    kind="folder"
+                    label={folder.name}
+                    href={`/docs?folder=${folder.id}`}
+                    active={activeFolder === folder.id}
+                    icon={folder.icon}
+                    open={open}
+                    canExpand
+                    handle={handle}
+                    renaming={draft?.kind === "rename-folder" && draft.id === folder.id}
+                    menuOpen={menuId === folder.id}
+                    createLabel="New page"
+                    showFolderAction
+                    onToggle={() => toggle(`folder:${folder.id}`)}
+                    onNavigate={() => expand(`folder:${folder.id}`)}
+                    onIcon={(icon) => {
+                      setFolders((current) => current.map((item) => (item.id === folder.id ? { ...item, icon } : item)));
+                      void updateFolderIconAction(folder.id, icon).then(() => router.refresh());
+                    }}
+                    onRename={(name) => void commitRenameFolder(folder.id, name)}
+                    onRenameCancel={() => setDraft(null)}
+                    onCreate={() => startCreateDoc(folder.id, null)}
+                    onCreateFolder={() => startCreateFolder(folder.id)}
+                    onRenameStart={() => {
+                      setMenuId(null);
+                      setDraft({ kind: "rename-folder", id: folder.id });
+                    }}
+                    onMenu={(open) => setMenuId(open ? folder.id : null)}
+                  />
+                )}
+              </MaybeSortable>
+              {open ? (
+                <Indent enabled={dragging} dropId={intoId(folder.id)} empty={childFolderCount + childDocCount === 0 && !creatingInside}>
+                  {renderFolders(folder.id)}
+                  {renderDocs(folder.id, null)}
+                </Indent>
+              ) : null}
+            </div>
+          );
+        })}
+        {renderCreateFolder(parentId)}
+      </div>
+    );
+    if (!dragging) return body;
+    return (
+      <SortableContext items={items.map((folder) => dragId("folder", folder.id))} strategy={verticalListSortingStrategy}>
+        {body}
+      </SortableContext>
+    );
+  }
+
+  const empty = docs.length === 0 && folders.length === 0;
+  const noMatches = !empty && visible.docs.size === 0 && visible.folders.size === 0;
+  const tree = (
+    <>
+      {renderFolders(null)}
+      {renderDocs(null, null)}
+      {empty && !draft ? <p className="px-2 py-2 text-xs text-muted-foreground">No pages yet.</p> : null}
+      {noMatches ? <p className="px-2 py-2 text-xs text-muted-foreground">No matches.</p> : null}
+    </>
+  );
 
   return (
-    <div>
-      <div className="mb-3 flex items-center justify-between px-1">
-        <p className="text-xs font-medium text-muted-foreground">Pages</p>
-        <div className="flex gap-1">
-          <Button size="sm" variant="ghost" disabled={pending} onClick={() => void addDoc(null, null)}>
-            + Page
-          </Button>
-          <Button size="sm" variant="ghost" disabled={pending} onClick={() => void addFolder(null)}>
-            + Folder
-          </Button>
-        </div>
+    <nav aria-label="Documents">
+      <div className="mb-2 flex items-center justify-between px-1">
+        <Link href="/docs" className={cn("text-xs font-medium", pathname === "/docs" && !activeFolder ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
+          Pages
+        </Link>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="icon" variant="ghost" className="h-6 w-6" aria-label="Create">
+              <Plus className="h-3.5 w-3.5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => startCreateDoc(null, null)}>New page</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => startCreateFolder(null)}>New folder</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
-      {renderFolders(null, 0)}
-      <div className="mt-4">{renderDocs(null, null, 0)}</div>
-    </div>
+      <label className="mb-2 flex items-center gap-1.5 rounded-md border border-border bg-card px-2">
+        <Search className="h-3 w-3 shrink-0 text-muted-foreground" />
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Filter pages"
+          aria-label="Filter pages"
+          className="h-7 w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+        />
+      </label>
+      {error ? <p className="mb-2 px-1 text-[11px] text-destructive">{error}</p> : null}
+      {dragging ? (
+        <DndContext sensors={sensors} collisionDetection={treeCollision} onDragEnd={(event) => void onDragEnd(event)}>
+          <RootWell>{tree}</RootWell>
+        </DndContext>
+      ) : (
+        tree
+      )}
+    </nav>
   );
 }

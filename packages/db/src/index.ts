@@ -53,6 +53,7 @@ export * from "./queries/notifications.js";
 export * from "./queries/inbox-events.js";
 export * from "./queries/announcements.js";
 export * from "./queries/repos.js";
+export * from "./queries/provider-connections.js";
 export * from "./queries/external-links.js";
 export * from "./queries/project-webhooks.js";
 export * from "./queries/pulse.js";

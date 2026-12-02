@@ -4,12 +4,12 @@ type IssueHook = (issueId: string, origin: IssueMutationOrigin) => Promise<void>
 type ProjectHook = (event: { projectId: string; type: "project.status_changed" | "project.update_created"; actorId?: string | null }) => Promise<void>;
 type Flusher = (notificationIds: string[]) => Promise<void>;
 
-let issueHook: IssueHook | null = null;
+const issueHooks: IssueHook[] = [];
 let projectHook: ProjectHook | null = null;
 let flusher: Flusher | null = null;
 
 export function registerIssueMutationHook(fn: IssueHook): void {
-  issueHook = fn;
+  issueHooks.push(fn);
 }
 
 export function registerProjectEventHook(fn: ProjectHook): void {
@@ -21,11 +21,12 @@ export function registerDeliveryFlusher(fn: Flusher): void {
 }
 
 export async function emitIssueMutation(issueId: string, origin: IssueMutationOrigin): Promise<void> {
-  if (!issueHook) return;
-  try {
-    await issueHook(issueId, origin);
-  } catch (error) {
-    console.error("[sync] issue hook failed", error instanceof Error ? error.message : error);
+  for (const hook of issueHooks) {
+    try {
+      await hook(issueId, origin);
+    } catch (error) {
+      console.error("[sync] issue hook failed", error instanceof Error ? error.message : error);
+    }
   }
 }
 

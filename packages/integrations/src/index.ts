@@ -37,6 +37,14 @@ export {
 } from "./rabbitmq.js";
 import { installPhase5 } from "./phase5.js";
 import { installPhase7 } from "./webhooks.js";
+import { installIntegrationOutbound } from "./providers/install.js";
 
 installPhase5();
 installPhase7();
+installIntegrationOutbound();
+
+export { getProvider, listProviders } from "./providers/registry.js";
+export { installIntegrationOutbound, dispatchInbound } from "./providers/install.js";
+export { connectProvider, testProvider, disconnectProvider, rotateProviderWebhookSecret, providerCatalog, webhookUrl } from "./providers/actions.js";
+export { verifyHmac, safeFetch, loadCredentials, createIssueFromExternal, linkExternal, resolveExternalOnIssueClose } from "./providers/shared.js";
+export { oauthSpec, signOAuthState, readOAuthState, newOAuthNonce, authorizeRedirect, exchangeOAuthCode, OAUTH_STATE_COOKIE } from "./providers/oauth.js";

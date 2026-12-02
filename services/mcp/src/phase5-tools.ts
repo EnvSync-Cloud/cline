@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { ANNOUNCEMENT_SCOPES, getEnv, PROJECT_WEBHOOK_EVENTS, SYNC_DIRECTIONS } from "@cline/config";
+import { ANNOUNCEMENT_SCOPES, getEnv, INTEGRATION_PROVIDERS, PROJECT_WEBHOOK_EVENTS, SYNC_DIRECTIONS } from "@cline/config";
 import {
   createAnnouncement,
   disconnectIntegration,
@@ -129,7 +129,7 @@ export function registerPhase5Tools(server: McpServer) {
       return { ok: true };
     }),
   );
-  server.tool("disconnect_integration", "Clear a workspace integration token. Admin only.", { provider: z.enum(["github", "slack", "discord", "google_calendar"]) }, async ({ provider }) =>
+  server.tool("disconnect_integration", "Clear a workspace integration token. Admin only.", { provider: z.enum(INTEGRATION_PROVIDERS) }, async ({ provider }) =>
     write("integration.disconnected", "integration", provider, async () => {
       requireAdmin();
       await disconnectIntegration(provider, "workspace");

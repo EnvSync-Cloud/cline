@@ -312,7 +312,8 @@ export async function processInboundWebhook(provider: string, event: string, pay
     await mapIncidentToIssue(payload, meta?.rawBody ?? JSON.stringify(payload ?? {}));
     return;
   }
-  console.info("[amqp] unhandled inbound provider", provider, event);
+  const { dispatchInbound } = await import("./providers/install.js");
+  await dispatchInbound(provider, event, payload, { rawBody: meta?.rawBody });
 }
 
 async function handleEnvelope(queue: string, envelope: WebhookEnvelope): Promise<void> {

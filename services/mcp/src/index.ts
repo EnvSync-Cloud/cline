@@ -25,6 +25,7 @@ import { bindActor, currentActor, resolveActor, runWithActor, type McpActor } fr
 import { registerIssueTools } from "./issue-tools.js";
 import { registerPhase4Tools } from "./phase4-tools.js";
 import { registerPhase5Tools } from "./phase5-tools.js";
+import { registerPhase9Tools } from "./phase9-tools.js";
 import { registerPhase6Tools } from "./phase6-tools.js";
 import { registerPhase7Tools } from "./phase7-tools.js";
 import { registerAnalyticsTools } from "./analytics-tools.js";
@@ -269,6 +270,7 @@ function createMcpServer() {
   registerIssueTools(server);
   registerPhase4Tools(server);
   registerPhase5Tools(server);
+  registerPhase9Tools(server);
   registerPreferenceTools(server);
   registerPhase6Tools(server);
   registerPhase7Tools(server);

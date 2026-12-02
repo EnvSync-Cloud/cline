@@ -114,13 +114,56 @@ export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
 export const DELIVERY_STATUSES = ["pending", "sent", "failed", "skipped", "deferred", "digest"] as const;
 export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
 
-export const INBOX_SOURCES = ["github", "betterstack", "system"] as const;
+export const INBOX_SOURCES = [
+  "github",
+  "betterstack",
+  "system",
+  "gitlab",
+  "sentry",
+  "dash0",
+  "datadog",
+  "incident_io",
+  "sumo_logic",
+  "jam",
+  "zendesk",
+  "triggerdev",
+  "vanta",
+  "drata",
+  "figma",
+  "notion",
+  "airtable",
+] as const;
 export type InboxSource = (typeof INBOX_SOURCES)[number];
 
 export const ANNOUNCEMENT_SCOPES = ["workspace", "team", "project"] as const;
 export type AnnouncementScope = (typeof ANNOUNCEMENT_SCOPES)[number];
 
-export const INTEGRATION_PROVIDERS = ["github", "slack", "discord", "google_calendar"] as const;
+export const INTEGRATION_PROVIDERS = [
+  "github",
+  "slack",
+  "discord",
+  "google_calendar",
+  "notion",
+  "figma",
+  "gitlab",
+  "google_sheets",
+  "sentry",
+  "dash0",
+  "warp",
+  "cursor_mcp",
+  "datadog",
+  "incident_io",
+  "sumo_logic",
+  "betterstack",
+  "posthog",
+  "jam",
+  "loom",
+  "zendesk",
+  "triggerdev",
+  "airtable",
+  "vanta",
+  "drata",
+] as const;
 export type IntegrationProvider = (typeof INTEGRATION_PROVIDERS)[number];
 
 export const INTEGRATION_SCOPES = ["workspace", "user"] as const;
@@ -129,7 +172,7 @@ export type IntegrationScope = (typeof INTEGRATION_SCOPES)[number];
 export const SYNC_DIRECTIONS = ["inbound", "bidirectional"] as const;
 export type SyncDirection = (typeof SYNC_DIRECTIONS)[number];
 
-export const EXTERNAL_LINK_KINDS = ["branch", "pr", "issue"] as const;
+export const EXTERNAL_LINK_KINDS = ["branch", "pr", "issue", "incident", "alert", "ticket", "error"] as const;
 export type ExternalLinkKind = (typeof EXTERNAL_LINK_KINDS)[number];
 
 export const EXTERNAL_LINK_STATES = ["open", "merged", "closed", "draft"] as const;

@@ -133,7 +133,7 @@ export async function upsertExternalLink(input: {
   }
   const resources = await listIssueResources(input.issueId);
   const url = input.url ?? null;
-  const kind = input.kind === "issue" ? "link" : input.kind;
+  const kind = input.kind === "pr" || input.kind === "branch" ? input.kind : "link";
   if (!resources.some((resource) => resource.url && url && resource.url === url)) {
     await addIssueResource({
       issueId: input.issueId,
@@ -142,7 +142,7 @@ export async function upsertExternalLink(input: {
       url,
       actorId: input.actorId,
     });
-  } else if (input.kind !== "issue") {
+  } else if (input.kind === "pr" || input.kind === "branch") {
     await recordIssueActivity(db, {
       issueId: input.issueId,
       actorId: input.actorId,

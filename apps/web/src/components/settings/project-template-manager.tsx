@@ -3,7 +3,7 @@
 import { deleteProjectTemplateAction, saveProjectTemplateAction } from "@/lib/actions";
 import { HEALTH_VALUES, PROJECT_PRIORITIES } from "@cline/config/constants";
 import type { ProjectStatusRecord, ProjectTemplateRecord } from "@cline/db";
-import { PriorityIcon, toast } from "@cline/ui";
+import { AlertDialog, PriorityIcon, toast } from "@cline/ui";
 import { Activity, Box, Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -19,6 +19,7 @@ export function ProjectTemplateManager({ templates, statuses }: { templates: Pro
   const router = useRouter();
   const [form, setForm] = useState<Form | null>(null);
   const [pending, setPending] = useState(false);
+  const [removing, setRemoving] = useState<ProjectTemplateRecord | null>(null);
 
   const toForm = (template: ProjectTemplateRecord): Form => ({
     id: template.id,
@@ -58,6 +59,7 @@ export function ProjectTemplateManager({ templates, statuses }: { templates: Pro
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
+            if (pending || !form.name.trim()) return;
             void save(form, form.id ? "Template saved" : "Template created").then((ok) => ok && setForm(null));
           }}
         >
@@ -109,11 +111,11 @@ export function ProjectTemplateManager({ templates, statuses }: { templates: Pro
             </div>
           </div>
           <div className="flex items-center justify-end gap-2">
-            <button type="button" className={settingsGhostButtonClass} onClick={() => setForm(null)}>
+            <button type="button" className={settingsGhostButtonClass} onClick={() => setForm(null)} disabled={pending}>
               Cancel
             </button>
             <button type="submit" className={settingsPrimaryButtonClass} disabled={pending || !form.name.trim()}>
-              {form.id ? "Save template" : "Create template"}
+              {pending ? "Saving…" : form.id ? "Save template" : "Create template"}
             </button>
           </div>
         </form>
@@ -148,38 +150,33 @@ export function ProjectTemplateManager({ templates, statuses }: { templates: Pro
             const priority = template.defaults.priority ?? "none";
             const health = template.defaults.health ?? "none";
             return (
-              <div
-                key={template.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => setForm(toForm(template))}
-                onKeyDown={(event) => event.key === "Enter" && setForm(toForm(template))}
-                className="group flex min-h-[52px] cursor-pointer items-center gap-3 border-t border-[#1f2127] px-3 py-2 first:border-t-0 hover:bg-white/[0.02]"
-              >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#2b2c31] bg-[#1f2024] text-[#8a8b91]">
-                  <Box className="h-3.5 w-3.5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-[#e6e6e8]">{template.name}</p>
-                  <p className="truncate text-[12px] text-[#8a8b91]">{template.bodyMd.split("\n").find((line) => line.trim()) || "No summary"}</p>
-                </div>
-                <div className="hidden shrink-0 items-center gap-1 md:flex">
-                  {status ? (
-                    <span className="inline-flex h-[22px] items-center gap-1 rounded-full border border-[#2b2c31] px-2 text-[11px] text-[#a0a1a7]">
-                      <StatusRing category={status.category} color={status.color} /> {status.name}
-                    </span>
-                  ) : null}
-                  {priority !== "none" ? (
-                    <span className="inline-flex h-[22px] items-center gap-1 rounded-full border border-[#2b2c31] px-2 text-[11px] text-[#a0a1a7]">
-                      <PriorityIcon priority={priority} className="h-3 w-3" /> {priorityLabel(priority)}
-                    </span>
-                  ) : null}
-                  {health !== "none" ? (
-                    <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-[#2b2c31] px-2 text-[11px] text-[#a0a1a7]">
-                      <HealthDot value={health} /> {healthLabel(health)}
-                    </span>
-                  ) : null}
-                </div>
+              <div key={template.id} className="group flex min-h-[52px] items-center gap-3 border-t border-[#1f2127] pl-3 pr-2 first:border-t-0 hover:bg-white/[0.02] focus-within:bg-white/[0.02]">
+                <button type="button" aria-label={`Edit ${template.name}`} onClick={() => setForm(toForm(template))} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 text-left outline-none">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#2b2c31] bg-[#1f2024] text-[#8a8b91]">
+                    <Box className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium text-[#e6e6e8]">{template.name}</span>
+                    <span className="block truncate text-[12px] text-[#8a8b91]">{template.bodyMd.split("\n").find((line) => line.trim()) || "No summary"}</span>
+                  </span>
+                  <span className="hidden shrink-0 items-center gap-1 md:flex">
+                    {status ? (
+                      <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-[#2b2c31] px-2 text-[12px] text-[#a0a1a7]">
+                        <StatusRing category={status.category} color={status.color} /> {status.name}
+                      </span>
+                    ) : null}
+                    {priority !== "none" ? (
+                      <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-[#2b2c31] px-2 text-[12px] text-[#a0a1a7]">
+                        <PriorityIcon priority={priority} /> {priorityLabel(priority)}
+                      </span>
+                    ) : null}
+                    {health !== "none" ? (
+                      <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-[#2b2c31] px-2 text-[12px] text-[#a0a1a7]">
+                        <HealthDot value={health} /> {healthLabel(health)}
+                      </span>
+                    ) : null}
+                  </span>
+                </button>
                 <RowMenu
                   label={`${template.name} actions`}
                   actions={[
@@ -190,9 +187,7 @@ export function ProjectTemplateManager({ templates, statuses }: { templates: Pro
                       icon: <Trash2 />,
                       danger: true,
                       separator: true,
-                      onSelect: () => {
-                        if (window.confirm(`Delete “${template.name}”?`)) void run(() => deleteProjectTemplateAction(template.id), "Template deleted");
-                      },
+                      onSelect: () => setRemoving(template),
                     },
                   ]}
                 />
@@ -201,6 +196,21 @@ export function ProjectTemplateManager({ templates, statuses }: { templates: Pro
           })
         )}
       </SettingsList>
+      <AlertDialog
+        open={removing !== null}
+        onOpenChange={(open) => {
+          if (!open && !pending) setRemoving(null);
+        }}
+        title={removing ? `Delete “${removing.name}”?` : "Delete template"}
+        description="Projects already created from this template keep their summary and properties."
+        confirmLabel="Delete"
+        destructive
+        pending={pending}
+        onConfirm={() => {
+          if (!removing) return;
+          void run(() => deleteProjectTemplateAction(removing.id), "Template deleted").then((ok) => ok && setRemoving(null));
+        }}
+      />
     </SettingsShell>
   );
 }

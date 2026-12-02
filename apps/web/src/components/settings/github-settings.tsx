@@ -5,6 +5,7 @@ import type { RepoRecord } from "@cline/db";
 import { Button, Input, toast } from "@cline/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { GithubConnections } from "./github-connections";
 
 type RepoRow = RepoRecord;
 
@@ -51,6 +52,7 @@ export function GithubSettings({
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
+      <GithubConnections />
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {

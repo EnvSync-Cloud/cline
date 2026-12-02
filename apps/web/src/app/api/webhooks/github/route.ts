@@ -1,6 +1,6 @@
 import { getRepoByFullName } from "@cline/db";
 import { decryptSecret } from "@cline/helpers";
-import { syncGitHubEvent, verifyGitHubSignature } from "@cline/integrations";
+import { appWebhookSecret, markGithubAppUninstalled, syncGitHubEvent, verifyGitHubSignature } from "@cline/integrations";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
-  let authorized = await verifyGitHubSignature(raw, signature);
+  // Order: org GitHub App (manifest) secret, then GITHUB_WEBHOOK_SECRET, then the per-repo secret.
+  const appSecret = await appWebhookSecret();
+  let authorized = appSecret ? await verifyGitHubSignature(raw, signature, appSecret) : false;
+  if (!authorized) authorized = await verifyGitHubSignature(raw, signature);
   if (!authorized) {
     const fullName = payload && typeof payload === "object" && "repository" in payload ? (payload as { repository?: { full_name?: string } }).repository?.full_name : "";
     if (fullName) {
@@ -31,6 +34,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!authorized) return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   const event = request.headers.get("x-github-event") ?? "";
   const deliveryId = request.headers.get("x-github-delivery");
+  if (event === "installation" && payload && typeof payload === "object") {
+    const body = payload as { action?: string; installation?: { id?: number } };
+    if ((body.action === "deleted" || body.action === "suspend") && typeof body.installation?.id === "number") await markGithubAppUninstalled(body.installation.id);
+  }
   const result = await syncGitHubEvent(event, payload, { deliveryId });
   return NextResponse.json({ ok: true, ...result });
 }

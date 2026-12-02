@@ -13,6 +13,8 @@ import { createCommentAction, publishDocAction, resolveCommentAction, saveDocAsT
 import type { EditorMention } from "@/components/editor/blocksuite-editor";
 import { DocCanvas } from "./doc-canvas";
 import { groupThreads, type Draft, type Thread } from "./doc-comment-threads";
+import { DocActionsMenu } from "./doc-actions-menu";
+import { DocOutline } from "./doc-outline";
 import { DocMarginComments, findBlock } from "./doc-margin-comments";
 import { DocThreadsPopover } from "./doc-threads-popover";
 import { DocTitle } from "./doc-title";
@@ -57,6 +59,8 @@ export function DocChrome({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
 
   useEffect(() => {
     if (!flash) return;
@@ -126,7 +130,7 @@ export function DocChrome({
   return (
     <section className="min-h-screen">
       <header className="sticky top-0 z-20 flex h-12 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur">
-        <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-xs text-muted-foreground">
+        <nav className="flex min-w-0 items-center gap-1 overflow-hidden text-xs text-muted-foreground">
           <Link href="/docs" className="shrink-0 hover:text-foreground">
             Documents
           </Link>
@@ -141,13 +145,25 @@ export function DocChrome({
           <ChevronRight className="h-3 w-3 shrink-0" />
           <span className="truncate text-foreground">{title}</span>
         </nav>
+        <DocActionsMenu
+          docId={docId}
+          title={title}
+          plainText={plainText}
+          visibility={visibility}
+          canEdit={canEdit}
+          canOwn={canOwn}
+          onShare={() => setShareOpen(true)}
+          onSaveTemplate={() => setTemplateOpen(true)}
+        />
+        <div className="flex-1" />
         <div className="flex shrink-0 items-center gap-1">
-          {canOwn ? <ShareMenu docId={docId} restricted={restricted} permissions={permissions} members={members} /> : null}
-          {canEdit ? <SaveTemplate docId={docId} /> : null}
+          {canOwn ? <ShareMenu open={shareOpen} onOpenChange={setShareOpen} docId={docId} restricted={restricted} permissions={permissions} members={members} /> : null}
+          {canEdit ? <SaveTemplate docId={docId} open={templateOpen} onOpenChange={setTemplateOpen} /> : null}
           {canEdit ? <PublishControl docId={docId} visibility={visibility} /> : null}
           {canComment || comments.length > 0 ? <DocThreadsPopover threads={threads} total={comments.length} onJump={jump} /> : null}
         </div>
       </header>
+      <DocOutline />
       <DocMarginComments
         docId={docId}
         threads={threads}
@@ -172,9 +188,8 @@ export function DocChrome({
   );
 }
 
-function SaveTemplate({ docId }: { docId: string }) {
+function SaveTemplate({ docId, open, onOpenChange: setOpen }: { docId: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const [name, setName] = useState("");
-  const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -208,11 +223,15 @@ function SaveTemplate({ docId }: { docId: string }) {
 }
 
 function ShareMenu({
+  open,
+  onOpenChange,
   docId,
   restricted,
   permissions,
   members,
 }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   docId: string;
   restricted: boolean;
   permissions: PermissionRecord[];
@@ -223,7 +242,7 @@ function ShareMenu({
   const [userId, setUserId] = useState(members[0]?.id ?? "");
   const [role, setRole] = useState<RbacRole>("viewer");
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button size="sm" variant="outline">
           Share

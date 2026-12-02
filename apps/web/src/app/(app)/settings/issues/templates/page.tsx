@@ -15,17 +15,13 @@ export default async function IssueTemplatesPage() {
     listProjects(),
   ]);
   return (
-    <section>
-      <h1 className="text-lg font-medium">Issue templates</h1>
-      <p className="mb-6 mt-1 text-xs text-muted-foreground">{"Title and body can use {{date}} and {{user}}. Defaults fill the new issue."}</p>
-      <IssueTemplateManager
-        templates={templates}
-        labels={labels}
-        teams={teams}
-        projects={projects}
-        members={members.filter((member) => member.status === "active").map((member) => ({ id: member.id, name: member.name, email: member.email, role: member.role }))}
-        actorName={session.user.name || session.user.email}
-      />
-    </section>
+    <IssueTemplateManager
+      templates={templates}
+      labels={labels}
+      teams={teams}
+      projects={projects}
+      members={members.filter((member) => member.status === "active").map((member) => ({ id: member.id, name: member.name, email: member.email, role: member.role }))}
+      actorName={session.user.name || session.user.email}
+    />
   );
 }

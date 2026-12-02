@@ -3,92 +3,204 @@
 import { deleteProjectTemplateAction, saveProjectTemplateAction } from "@/lib/actions";
 import { HEALTH_VALUES, PROJECT_PRIORITIES } from "@cline/config/constants";
 import type { ProjectStatusRecord, ProjectTemplateRecord } from "@cline/db";
-import { Button, Input, Textarea, toast } from "@cline/ui";
+import { PriorityIcon, toast } from "@cline/ui";
+import { Activity, Box, Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { settingsPrimaryButtonClass } from "./settings-card";
+import { HealthDot, PropertyPill, RowMenu, SettingsEmpty, SettingsList, SettingsShell, StatusRing, humanize, settingsGhostButtonClass } from "./settings-kit";
 
-const field = "h-8 rounded-md border border-border bg-card px-2 text-xs";
+type Form = { id: string; name: string; bodyMd: string; statusId: string; priority: string; health: string; rest: ProjectTemplateRecord["defaults"] };
+
+const healthLabel = (value: string) => (value === "none" ? "No health" : humanize(value));
+const priorityLabel = (value: string) => (value === "none" ? "No priority" : humanize(value));
 
 export function ProjectTemplateManager({ templates, statuses }: { templates: ProjectTemplateRecord[]; statuses: ProjectStatusRecord[] }) {
   const router = useRouter();
-  const [name, setName] = useState("");
-  const [body, setBody] = useState("");
-  const [statusId, setStatusId] = useState("");
-  const [priority, setPriority] = useState("none");
-  const [health, setHealth] = useState("none");
-  const [editing, setEditing] = useState<string | null>(null);
+  const [form, setForm] = useState<Form | null>(null);
+  const [pending, setPending] = useState(false);
 
-  async function run(work: () => Promise<unknown>) {
+  const toForm = (template: ProjectTemplateRecord): Form => ({
+    id: template.id,
+    name: template.name,
+    bodyMd: template.bodyMd,
+    statusId: template.defaults.statusId ?? "",
+    priority: template.defaults.priority ?? "none",
+    health: template.defaults.health ?? "none",
+    rest: template.defaults,
+  });
+  const blank = (): Form => ({ id: "", name: "", bodyMd: "", statusId: "", priority: "none", health: "none", rest: {} });
+
+  async function run(work: () => Promise<unknown>, ok: string) {
+    setPending(true);
     try {
       await work();
-      setEditing(null);
-      setName("");
-      setBody("");
+      toast(ok);
       router.refresh();
+      return true;
     } catch (error) {
       toast("Could not save", error instanceof Error ? error.message : "Could not save.");
+      return false;
+    } finally {
+      setPending(false);
     }
   }
 
-  return (
-    <div className="flex flex-col gap-4">
-      <form
-        className="flex flex-col gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void run(() => saveProjectTemplateAction({ id: editing ?? undefined, name, bodyMd: body, defaults: { statusId: statusId || null, priority, health } }));
-        }}
-      >
-        <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Template name" required />
-        <Textarea value={body} onChange={(event) => setBody(event.target.value)} placeholder="Summary copied onto new projects" />
-        <div className="flex flex-wrap gap-2">
-          <select className={field} value={statusId} onChange={(event) => setStatusId(event.target.value)} aria-label="Status">
-            <option value="">Default status</option>
-            {statuses.map((status) => (
-              <option key={status.id} value={status.id}>
-                {status.name}
-              </option>
-            ))}
-          </select>
-          <select className={field} value={priority} onChange={(event) => setPriority(event.target.value)}>
-            {PROJECT_PRIORITIES.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-          <select className={field} value={health} onChange={(event) => setHealth(event.target.value)}>
-            {HEALTH_VALUES.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-          <Button type="submit">{editing ? "Save" : "Create"}</Button>
-        </div>
-      </form>
-      <ul>
-        {templates.map((template) => (
-          <li key={template.id} className="flex items-center justify-between border-b border-border py-2 text-sm">
-            <button
-              type="button"
-              onClick={() => {
-                setEditing(template.id);
-                setName(template.name);
-                setBody(template.bodyMd);
-                setStatusId(template.defaults.statusId ?? "");
-                setPriority(template.defaults.priority ?? "none");
-                setHealth(template.defaults.health ?? "none");
-              }}
-            >
-              {template.name}
+  const save = (next: Form, ok: string) =>
+    run(() => saveProjectTemplateAction({ id: next.id || undefined, name: next.name, bodyMd: next.bodyMd, defaults: { ...next.rest, statusId: next.statusId || null, priority: next.priority, health: next.health } }), ok);
+
+  const statusOf = (id: string | null | undefined) => statuses.find((status) => status.id === id);
+
+  if (form) {
+    return (
+      <SettingsShell title={form.id ? "Edit template" : "New project template"} back={{ label: "Project templates", onClick: () => setForm(null) }}>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save(form, form.id ? "Template saved" : "Template created").then((ok) => ok && setForm(null));
+          }}
+        >
+          <div className="rounded-[8px] border border-[#24252a] bg-[#17181b]">
+            <div className="px-5 pb-4 pt-5">
+              <span className="mb-3 flex h-8 w-8 items-center justify-center rounded-md border border-[#2b2c31] bg-[#1f2024] text-[#8a8b91]">
+                <Box className="h-4 w-4" />
+              </span>
+              <input
+                autoFocus
+                required
+                value={form.name}
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
+                placeholder="Template name"
+                aria-label="Template name"
+                className="w-full bg-transparent text-[18px] font-semibold text-[#e6e6e8] outline-none placeholder:text-[#4b4c52]"
+              />
+              <textarea
+                value={form.bodyMd}
+                onChange={(event) => setForm({ ...form, bodyMd: event.target.value })}
+                placeholder="Write a summary that is copied onto new projects… Markdown is supported."
+                aria-label="Summary"
+                rows={7}
+                className="mt-2 w-full resize-y bg-transparent text-[13px] leading-relaxed text-[#c9c9cc] outline-none placeholder:text-[#4b4c52]"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-[#222327] px-4 py-3">
+              <PropertyPill
+                icon={<StatusRing category="backlog" />}
+                placeholder="Status"
+                value={form.statusId}
+                options={[{ value: "", label: "Default status", icon: <StatusRing category="backlog" /> }, ...statuses.map((status) => ({ value: status.id, label: status.name, icon: <StatusRing category={status.category} color={status.color} /> }))]}
+                onChange={(statusId) => setForm({ ...form, statusId })}
+              />
+              <PropertyPill
+                icon={<PriorityIcon priority="none" />}
+                placeholder="Priority"
+                value={form.priority === "none" ? "" : form.priority}
+                options={PROJECT_PRIORITIES.map((priority) => ({ value: priority === "none" ? "" : priority, label: priorityLabel(priority), icon: <PriorityIcon priority={priority} /> }))}
+                onChange={(priority) => setForm({ ...form, priority: priority || "none" })}
+              />
+              <PropertyPill
+                icon={<Activity />}
+                placeholder="Health"
+                value={form.health === "none" ? "" : form.health}
+                options={HEALTH_VALUES.map((health) => ({ value: health === "none" ? "" : health, label: healthLabel(health), icon: <HealthDot value={health} /> }))}
+                onChange={(health) => setForm({ ...form, health: health || "none" })}
+              />
+            </div>
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <button type="button" className={settingsGhostButtonClass} onClick={() => setForm(null)}>
+              Cancel
             </button>
-            <Button size="sm" variant="ghost" onClick={() => void run(() => deleteProjectTemplateAction(template.id))}>
-              Delete
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </div>
+            <button type="submit" className={settingsPrimaryButtonClass} disabled={pending || !form.name.trim()}>
+              {form.id ? "Save template" : "Create template"}
+            </button>
+          </div>
+        </form>
+      </SettingsShell>
+    );
+  }
+
+  return (
+    <SettingsShell
+      title="Project templates"
+      description="Templates fill the summary, status, priority and health of new projects."
+      actions={
+        <button type="button" className={settingsPrimaryButtonClass} onClick={() => setForm(blank())}>
+          <Plus /> New template
+        </button>
+      }
+    >
+      <SettingsList>
+        {templates.length === 0 ? (
+          <SettingsEmpty
+            title="No project templates yet"
+            description="Create a template so new projects start with the right summary and properties."
+            action={
+              <button type="button" className={settingsPrimaryButtonClass} onClick={() => setForm(blank())}>
+                <Plus /> New template
+              </button>
+            }
+          />
+        ) : (
+          templates.map((template) => {
+            const status = statusOf(template.defaults.statusId);
+            const priority = template.defaults.priority ?? "none";
+            const health = template.defaults.health ?? "none";
+            return (
+              <div
+                key={template.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setForm(toForm(template))}
+                onKeyDown={(event) => event.key === "Enter" && setForm(toForm(template))}
+                className="group flex min-h-[52px] cursor-pointer items-center gap-3 border-t border-[#1f2127] px-3 py-2 first:border-t-0 hover:bg-white/[0.02]"
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#2b2c31] bg-[#1f2024] text-[#8a8b91]">
+                  <Box className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-medium text-[#e6e6e8]">{template.name}</p>
+                  <p className="truncate text-[12px] text-[#8a8b91]">{template.bodyMd.split("\n").find((line) => line.trim()) || "No summary"}</p>
+                </div>
+                <div className="hidden shrink-0 items-center gap-1 md:flex">
+                  {status ? (
+                    <span className="inline-flex h-[22px] items-center gap-1 rounded-full border border-[#2b2c31] px-2 text-[11px] text-[#a0a1a7]">
+                      <StatusRing category={status.category} color={status.color} /> {status.name}
+                    </span>
+                  ) : null}
+                  {priority !== "none" ? (
+                    <span className="inline-flex h-[22px] items-center gap-1 rounded-full border border-[#2b2c31] px-2 text-[11px] text-[#a0a1a7]">
+                      <PriorityIcon priority={priority} className="h-3 w-3" /> {priorityLabel(priority)}
+                    </span>
+                  ) : null}
+                  {health !== "none" ? (
+                    <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-[#2b2c31] px-2 text-[11px] text-[#a0a1a7]">
+                      <HealthDot value={health} /> {healthLabel(health)}
+                    </span>
+                  ) : null}
+                </div>
+                <RowMenu
+                  label={`${template.name} actions`}
+                  actions={[
+                    { label: "Edit", icon: <Pencil />, onSelect: () => setForm(toForm(template)) },
+                    { label: "Duplicate", icon: <Copy />, onSelect: () => void save({ ...toForm(template), id: "", name: `${template.name} (copy)` }, "Template duplicated") },
+                    {
+                      label: "Delete",
+                      icon: <Trash2 />,
+                      danger: true,
+                      separator: true,
+                      onSelect: () => {
+                        if (window.confirm(`Delete “${template.name}”?`)) void run(() => deleteProjectTemplateAction(template.id), "Template deleted");
+                      },
+                    },
+                  ]}
+                />
+              </div>
+            );
+          })
+        )}
+      </SettingsList>
+    </SettingsShell>
   );
 }

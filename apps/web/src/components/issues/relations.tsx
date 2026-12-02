@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger, cn } from "@cline/ui";
 import { Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { RAIL_POPOVER } from "./rail-picker";
 import { StatusIcon } from "./status-icon";
 
 type Kind = "related" | "blocks" | "blocked_by";
@@ -54,18 +55,18 @@ export function Relations({ issueId, relations, onRefresh }: { issueId: string; 
               <Plus className="h-3.5 w-3.5" />
             </button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 p-1">
-            <div className="flex gap-1 px-1 pb-1 pt-0.5 text-[12px]">
+          <PopoverContent align="end" side="bottom" sideOffset={4} collisionPadding={12} className={RAIL_POPOVER}>
+            <div className="flex gap-1 border-b border-white/[0.08] px-2 py-1.5 text-[12px]">
               {KINDS.map((item) => (
                 <button key={item.value} type="button" onClick={() => setKind(item.value)} className={cn("rounded-md px-2 py-0.5", kind === item.value ? "bg-white/[0.08] text-foreground" : "text-muted-foreground hover:text-foreground")}>
                   {item.label}
                 </button>
               ))}
             </div>
-            <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search issues" className="h-8 w-full bg-transparent px-2 text-[13px] outline-none placeholder:text-muted-foreground/60" />
-            <div className="max-h-56 overflow-y-auto">
+            <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Link issue..." className="h-9 w-full border-b border-white/[0.08] bg-transparent px-3 text-[13px] outline-none placeholder:text-muted-foreground" />
+            <div className="max-h-56 overflow-y-auto p-1">
               {hits.map((hit) => (
-                <button key={hit.id} type="button" className="flex w-full items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-white/[0.05]" onClick={() => link(hit.id)}>
+                <button key={hit.id} type="button" className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] hover:bg-white/[0.06]" onClick={() => link(hit.id)}>
                   <span className="shrink-0 text-[12px] text-muted-foreground">{hit.key}</span>
                   <span className="truncate">{hit.title}</span>
                 </button>

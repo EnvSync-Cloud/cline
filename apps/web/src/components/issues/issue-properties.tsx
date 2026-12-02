@@ -5,18 +5,20 @@ import { loadIssueDeliveryAction, runDeployAction, setIssueLabelsAction, setIssu
 import { WORKFLOW_STATES, type WorkflowState } from "@cline/config/constants";
 import type { BoardIssue, BoardLabel, CycleItem, IssueProjectLink, IssueRelationRecord, IssueResourceRecord, IssueTimeEntryRecord, MemberItem, ProjectItem, TeamItem } from "@cline/db";
 import type { EstimateScale } from "@cline/config/constants";
-import { Combobox, DatePicker, Popover, PopoverContent, PopoverTrigger, PriorityIcon, cn } from "@cline/ui";
-import { Bot, Calendar, ChevronDown, CircleDashed, Diamond, Globe, Lock, Plus, RefreshCcw, Rocket, Zap } from "lucide-react";
+import { PriorityIcon, cn } from "@cline/ui";
+import { Bot, ChevronDown, CircleDashed, Diamond, Globe, Lock, Plus, RefreshCcw, Rocket, Zap } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { EstimatePicker } from "./estimate-picker";
 import { ProjectMultiSelect } from "./project-multi-select";
+import { RailDatePicker } from "./rail-date-picker";
+import { RAIL_ROW, RailPicker, type RailOption } from "./rail-picker";
 import { RailTimeResources } from "./rail-time-resources";
 import { Relations } from "./relations";
 import { StatusIcon, UserDot } from "./status-icon";
 
 const PRIORITIES = ["urgent", "high", "medium", "low", "none"] as const;
-const ROW = "flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-left text-[13px] font-normal transition-colors hover:bg-white/[0.04]";
-const ITEM = "flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] hover:bg-accent";
+const ROW = RAIL_ROW;
+const NONE = "__none";
 
 function SectionLabel({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
@@ -27,21 +29,41 @@ function SectionLabel({ children, action }: { children: ReactNode; action?: Reac
   );
 }
 
-function Menu({ label, icon, value, muted, children }: { label: string; icon: ReactNode; value: string; muted?: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+function Menu({
+  label,
+  icon,
+  value,
+  muted,
+  placeholder,
+  shortcut,
+  options,
+  selected,
+  onSelect,
+}: {
+  label: string;
+  icon: ReactNode;
+  value: string;
+  muted?: boolean;
+  placeholder: string;
+  shortcut?: string;
+  options: RailOption[];
+  selected: string[];
+  onSelect: (id: string) => void;
+}) {
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <RailPicker
+      trigger={
         <button type="button" title={label} className={cn(ROW, muted && "text-muted-foreground")}>
           {icon}
           <span className="truncate">{value}</span>
         </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-56 p-1">
-        <p className="px-2 py-1 text-[11px] text-muted-foreground">{label}</p>
-        <div onClick={() => setOpen(false)}>{children}</div>
-      </PopoverContent>
-    </Popover>
+      }
+      placeholder={placeholder}
+      shortcut={shortcut}
+      options={options}
+      selected={selected}
+      onSelect={onSelect}
+    />
   );
 }
 
@@ -86,7 +108,6 @@ export function IssueProperties({
   const [delivery, setDelivery] = useState<Awaited<ReturnType<typeof loadIssueDeliveryAction>>>(null);
   const [releaseFor, setReleaseFor] = useState<string | null>(null);
   const [releaseDate, setReleaseDate] = useState(issue.releaseDate?.slice(0, 10) ?? "");
-  const [labelsOpen, setLabelsOpen] = useState(false);
   useEffect(() => {
     let cancelled = false;
     void loadIssueDeliveryAction(issue.id)
@@ -114,53 +135,78 @@ export function IssueProperties({
     }
   }
 
+  const stateList = delivery?.states.length ? delivery.states : WORKFLOW_STATES.map((state) => ({ id: state, name: state, isRelease: false, legacy: true as const }));
+
+  function pickState(id: string) {
+    const state = stateList.find((item) => item.id === id);
+    if (!state) return;
+    if ("legacy" in state) {
+      void save({ id: issue.id, state: state.name as WorkflowState });
+      return;
+    }
+    if (state.isRelease && issue.workflowStateId !== state.id) {
+      setReleaseFor(state.id);
+      return;
+    }
+    void transitionIssueAction({ id: issue.id, toStateId: state.id })
+      .then((saved) => {
+        if (saved) onIssue(saved);
+        setError(null);
+        onRefresh();
+      })
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Could not move the issue"));
+  }
+
+  const milestoneOptions = (delivery?.milestones ?? []).filter((item) => projectLinks.some((link) => link.projectId === item.projectId));
+  const none = (label: string, iconNode?: ReactNode): RailOption => ({ id: NONE, label, icon: iconNode ?? <CircleDashed className="h-3.5 w-3.5" /> });
+
   const secondary: { key: string; filled: boolean; node: ReactNode }[] = [
     {
       key: "cycle",
       filled: Boolean(issue.cycleName),
       node: (
-        <Menu label="Cycle" icon={<RefreshCcw className="h-3.5 w-3.5 text-muted-foreground" />} value={issue.cycleName ?? "Cycle"} muted={!issue.cycleName}>
-          <button type="button" className={ITEM} onClick={() => void save({ id: issue.id, cycleId: null })}>
-            No cycle
-          </button>
-          {cycles.map((cycle) => (
-            <button key={cycle.id} type="button" className={ITEM} onClick={() => void save({ id: issue.id, cycleId: cycle.id })}>
-              {cycle.name}
-            </button>
-          ))}
-        </Menu>
+        <Menu
+          label="Cycle"
+          icon={<RefreshCcw className="h-3.5 w-3.5 text-muted-foreground" />}
+          value={issue.cycleName ?? "Cycle"}
+          muted={!issue.cycleName}
+          placeholder="Set cycle..."
+          options={[none("No cycle", <RefreshCcw className="h-3.5 w-3.5" />), ...cycles.map((cycle) => ({ id: cycle.id, label: cycle.name, icon: <RefreshCcw className="h-3.5 w-3.5" /> }))]}
+          selected={[issue.cycleId ?? NONE]}
+          onSelect={(id) => void save({ id: issue.id, cycleId: id === NONE ? null : id })}
+        />
       ),
     },
     {
       key: "sprint",
       filled: Boolean(issue.sprintName),
       node: (
-        <Menu label="Sprint" icon={<Zap className="h-3.5 w-3.5 text-muted-foreground" />} value={issue.sprintName ?? "Sprint"} muted={!issue.sprintName}>
-          <button type="button" className={ITEM} onClick={() => void setIssueSprintAction(issue.id, null).then(onRefresh)}>
-            No sprint
-          </button>
-          {(delivery?.sprints ?? []).map((sprint) => (
-            <button key={sprint.id} type="button" className={ITEM} onClick={() => void setIssueSprintAction(issue.id, sprint.id).then(onRefresh)}>
-              {sprint.name}
-            </button>
-          ))}
-        </Menu>
+        <Menu
+          label="Sprint"
+          icon={<Zap className="h-3.5 w-3.5 text-muted-foreground" />}
+          value={issue.sprintName ?? "Sprint"}
+          muted={!issue.sprintName}
+          placeholder="Set sprint..."
+          options={[none("No sprint", <Zap className="h-3.5 w-3.5" />), ...(delivery?.sprints ?? []).map((sprint) => ({ id: sprint.id, label: sprint.name, icon: <Zap className="h-3.5 w-3.5" /> }))]}
+          selected={[issue.sprintId ?? NONE]}
+          onSelect={(id) => void setIssueSprintAction(issue.id, id === NONE ? null : id).then(onRefresh)}
+        />
       ),
     },
     {
       key: "release",
       filled: Boolean(issue.releaseName),
       node: (
-        <Menu label="Release" icon={<Rocket className="h-3.5 w-3.5 text-muted-foreground" />} value={issue.releaseName ?? "Release"} muted={!issue.releaseName}>
-          <button type="button" className={ITEM} onClick={() => void setIssueReleaseAction(issue.id, null).then(onRefresh)}>
-            No release
-          </button>
-          {(delivery?.releases ?? []).map((release) => (
-            <button key={release.id} type="button" className={ITEM} onClick={() => void setIssueReleaseAction(issue.id, release.id).then(onRefresh)}>
-              {release.name}
-            </button>
-          ))}
-        </Menu>
+        <Menu
+          label="Release"
+          icon={<Rocket className="h-3.5 w-3.5 text-muted-foreground" />}
+          value={issue.releaseName ?? "Release"}
+          muted={!issue.releaseName}
+          placeholder="Set release..."
+          options={[none("No release", <Rocket className="h-3.5 w-3.5" />), ...(delivery?.releases ?? []).map((release) => ({ id: release.id, label: release.name, icon: <Rocket className="h-3.5 w-3.5" /> }))]}
+          selected={[issue.releaseId ?? NONE]}
+          onSelect={(id) => void setIssueReleaseAction(issue.id, id === NONE ? null : id).then(onRefresh)}
+        />
       ),
     },
     {
@@ -191,35 +237,16 @@ export function IssueProperties({
       <section>
         <SectionLabel>Properties</SectionLabel>
         <div className="-mx-1.5 flex flex-col">
-          <Menu label="Status" icon={<StatusIcon name={statusName} />} value={statusName}>
-            {(delivery?.states.length ? delivery.states : WORKFLOW_STATES.map((state) => ({ id: state, name: state, isRelease: false, legacy: true }))).map((state) => (
-              <button
-                key={state.id}
-                type="button"
-                className={ITEM}
-                onClick={() => {
-                  if ("legacy" in state) {
-                    void save({ id: issue.id, state: state.name as WorkflowState });
-                    return;
-                  }
-                  if (state.isRelease && issue.workflowStateId !== state.id) {
-                    setReleaseFor(state.id);
-                    return;
-                  }
-                  void transitionIssueAction({ id: issue.id, toStateId: state.id })
-                    .then((saved) => {
-                      if (saved) onIssue(saved);
-                      setError(null);
-                      onRefresh();
-                    })
-                    .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Could not move the issue"));
-                }}
-              >
-                <StatusIcon name={state.name} />
-                {state.name}
-              </button>
-            ))}
-          </Menu>
+          <Menu
+            label="Status"
+            icon={<StatusIcon name={statusName} />}
+            value={statusName}
+            placeholder="Change status..."
+            shortcut="S"
+            options={stateList.map((state) => ({ id: state.id, label: state.name, icon: <StatusIcon name={state.name} /> }))}
+            selected={stateList.filter((state) => state.name === statusName || state.id === issue.workflowStateId).map((state) => state.id)}
+            onSelect={pickState}
+          />
           {releaseFor ? (
             <form
               className="my-1 flex gap-1 px-1.5"
@@ -242,47 +269,42 @@ export function IssueProperties({
               </button>
             </form>
           ) : null}
-          <Menu label="Priority" icon={<PriorityIcon priority={issue.priority} />} value={issue.priority === "none" ? "No priority" : issue.priority.charAt(0).toUpperCase() + issue.priority.slice(1)} muted={issue.priority === "none"}>
-            {PRIORITIES.map((priority) => (
-              <button key={priority} type="button" className={cn(ITEM, "capitalize")} onClick={() => void save({ id: issue.id, priority })}>
-                <PriorityIcon priority={priority} />
-                {priority === "none" ? "No priority" : priority}
-              </button>
-            ))}
-          </Menu>
-          <Popover>
-            <PopoverTrigger asChild>
+          <Menu
+            label="Priority"
+            icon={<PriorityIcon priority={issue.priority} />}
+            value={issue.priority === "none" ? "No priority" : issue.priority.charAt(0).toUpperCase() + issue.priority.slice(1)}
+            muted={issue.priority === "none"}
+            placeholder="Set priority..."
+            shortcut="P"
+            options={PRIORITIES.map((priority) => ({ id: priority, label: priority === "none" ? "No priority" : priority.charAt(0).toUpperCase() + priority.slice(1), icon: <PriorityIcon priority={priority} /> }))}
+            selected={[issue.priority]}
+            onSelect={(id) => void save({ id: issue.id, priority: id as (typeof PRIORITIES)[number] })}
+          />
+          <RailPicker
+            trigger={
               <button type="button" title="Assignee" className={cn(ROW, !issue.assigneeId && "text-muted-foreground")}>
                 {issue.assigneeId ? <UserDot name={nameOf({ name: issue.assigneeName, email: issue.assigneeEmail ?? "" })} /> : <CircleDashed className="h-3.5 w-3.5" />}
                 <span className="truncate">{issue.assigneeId ? nameOf({ name: issue.assigneeName, email: issue.assigneeEmail ?? "" }) : "Assign"}</span>
               </button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-64 p-2">
-              <Combobox
-                value={issue.assigneeId}
-                placeholder="Assignee"
-                options={[{ value: "", label: "No assignee" }, ...members.map((member) => ({ value: member.id, label: member.name || member.email, hint: member.email }))]}
-                onSelect={(value) => void save({ id: issue.id, assigneeId: value || null })}
-              />
-            </PopoverContent>
-          </Popover>
-          <Menu label="Team" icon={<span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded bg-indigo-500/80 text-[8px] font-semibold uppercase text-white">{(issue.teamName ?? "-").slice(0, 1)}</span>} value={issue.teamName ?? "No team"} muted={!issue.teamName}>
-            <button type="button" className={ITEM} onClick={() => void save({ id: issue.id, teamId: null })}>
-              No team
-            </button>
-            {teams.map((team) => (
-              <button key={team.id} type="button" className={ITEM} onClick={() => void save({ id: issue.id, teamId: team.id })}>
-                {team.name}
-              </button>
-            ))}
-          </Menu>
+            }
+            placeholder="Assign to..."
+            shortcut="A"
+            options={[none("No assignee"), ...members.map((member) => ({ id: member.id, label: member.name || member.email, icon: <UserDot name={member.name || member.email} />, keywords: [member.email] }))]}
+            selected={[issue.assigneeId ?? NONE]}
+            onSelect={(id) => void save({ id: issue.id, assigneeId: id === NONE ? null : id })}
+          />
+          <Menu
+            label="Team"
+            icon={<span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded bg-indigo-500/80 text-[8px] font-semibold uppercase text-white">{(issue.teamName ?? "-").slice(0, 1)}</span>}
+            value={issue.teamName ?? "No team"}
+            muted={!issue.teamName}
+            placeholder="Set team..."
+            options={[none("No team"), ...teams.map((team) => ({ id: team.id, label: team.name, icon: <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded bg-indigo-500/80 text-[8px] font-semibold uppercase text-white">{team.name.slice(0, 1)}</span> }))]}
+            selected={[issue.teamId ?? NONE]}
+            onSelect={(id) => void save({ id: issue.id, teamId: id === NONE ? null : id })}
+          />
           <EstimatePicker scale={scale} value={issue.estimate} onChange={(estimate) => void save({ id: issue.id, estimate })} />
-          <div className="flex h-7 items-center gap-2 rounded-md px-1.5 text-[13px] hover:bg-white/[0.04]" title="Due date">
-            <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            <div className="min-w-0 [&_button]:h-7 [&_button]:px-0 [&_button]:text-[13px] [&_button]:hover:bg-transparent">
-              <DatePicker value={issue.dueDate} weekStartsOn={preferences.firstDayOfWeek} placeholder="Due date" onChange={(dueDate) => void save({ id: issue.id, dueDate })} />
-            </div>
-          </div>
+          <RailDatePicker value={issue.dueDate} weekStartsOn={preferences.firstDayOfWeek} onChange={(dueDate) => void save({ id: issue.id, dueDate })} />
           {secondary.filter((row) => row.filled || more).map((row) => (
             <div key={row.key}>{row.node}</div>
           ))}
@@ -323,38 +345,28 @@ export function IssueProperties({
               {label.name}
             </span>
           ))}
-          <Popover open={labelsOpen} onOpenChange={setLabelsOpen}>
-            <PopoverTrigger asChild>
+          <RailPicker
+            trigger={
               <button type="button" aria-label="Add label" className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-white/[0.06] hover:text-foreground">
                 <Plus className="h-3.5 w-3.5" />
               </button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-64 p-1">
-              {labels.map((label) => {
-                const on = issue.labels.some((item) => item.id === label.id);
-                return (
-                  <button
-                    key={label.id}
-                    type="button"
-                    className={ITEM}
-                    onClick={() => {
-                      const ids = on ? issue.labels.filter((item) => item.id !== label.id).map((item) => item.id) : [...issue.labels.map((item) => item.id), label.id];
-                      void setIssueLabelsAction(issue.id, ids)
-                        .then((saved) => {
-                          if (saved) onIssue(saved);
-                          onRefresh();
-                        })
-                        .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Could not update labels"));
-                    }}
-                  >
-                    <span className="h-2 w-2 rounded-full" style={{ background: label.color }} />
-                    <span className="flex-1 truncate">{label.name}</span>
-                    {on ? <span className="text-muted-foreground">✓</span> : null}
-                  </button>
-                );
-              })}
-            </PopoverContent>
-          </Popover>
+            }
+            placeholder="Add labels..."
+            shortcut="L"
+            multi
+            options={labels.map((label) => ({ id: label.id, label: label.name, icon: <span className="h-2 w-2 rounded-full" style={{ background: label.color }} /> }))}
+            selected={issue.labels.map((label) => label.id)}
+            onSelect={(id) => {
+              const on = issue.labels.some((item) => item.id === id);
+              const ids = on ? issue.labels.filter((item) => item.id !== id).map((item) => item.id) : [...issue.labels.map((item) => item.id), id];
+              void setIssueLabelsAction(issue.id, ids)
+                .then((saved) => {
+                  if (saved) onIssue(saved);
+                  onRefresh();
+                })
+                .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Could not update labels"));
+            }}
+          />
         </div>
       </section>
 
@@ -375,37 +387,21 @@ export function IssueProperties({
           />
           {primaryLink ? (
             <div className="pl-5">
-              <Menu label="Milestone" icon={<Diamond className="h-3.5 w-3.5 text-muted-foreground" />} value={milestoneName ?? "Milestone"} muted={!milestoneName}>
-                <button
-                  type="button"
-                  className={ITEM}
-                  onClick={() =>
-                    void setIssueMilestoneAction(issue.id, primaryLink.projectId, null, projectLinks).then((saved) => {
-                      if (saved) onIssue(saved);
-                      onRefresh();
-                    })
-                  }
-                >
-                  No milestone
-                </button>
-                {(delivery?.milestones ?? [])
-                  .filter((item) => projectLinks.some((link) => link.projectId === item.projectId))
-                  .map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={ITEM}
-                      onClick={() =>
-                        void setIssueMilestoneAction(issue.id, item.projectId, item.id, projectLinks).then((saved) => {
-                          if (saved) onIssue(saved);
-                          onRefresh();
-                        })
-                      }
-                    >
-                      {item.name}
-                    </button>
-                  ))}
-              </Menu>
+              <Menu
+                label="Milestone"
+                icon={<Diamond className="h-3.5 w-3.5 text-muted-foreground" />}
+                value={milestoneName ?? "Milestone"}
+                muted={!milestoneName}
+                placeholder="Set milestone..."
+                options={[none("No milestone", <Diamond className="h-3.5 w-3.5" />), ...milestoneOptions.map((item) => ({ id: item.id, label: item.name, icon: <Diamond className="h-3.5 w-3.5" /> }))]}
+                selected={[primaryLink.milestoneId ?? NONE]}
+                onSelect={(id) =>
+                  void setIssueMilestoneAction(issue.id, id === NONE ? primaryLink.projectId : milestoneOptions.find((item) => item.id === id)?.projectId ?? primaryLink.projectId, id === NONE ? null : id, projectLinks).then((saved) => {
+                    if (saved) onIssue(saved);
+                    onRefresh();
+                  })
+                }
+              />
             </div>
           ) : null}
         </div>

@@ -1,7 +1,7 @@
-import { displayIssueKey } from "@cline/config/constants";
-import { getBoardData, listExternalLinks, listIssueActivity, type BoardIssue } from "@cline/db";
+import { displayIssueKey, type EstimateScale } from "@cline/config/constants";
+import { getBoardData, getTeamByKey, listExternalLinks, listIssueActivity, listLabels, type BoardIssue } from "@cline/db";
 import { statusKind } from "@/components/issues/status-icon";
-import type { IssueRow, MyIssuesData, MyIssuesTab } from "./types";
+import type { BoardLabelWithTeam, IssueRow, MyIssuesData, MyIssuesTab, SubIssue } from "./types";
 
 const ACTIVITY_SCAN_LIMIT = 200;
 
@@ -39,6 +39,44 @@ export async function loadMyIssues(tab: MyIssuesTab, user: { id: string; name: s
     children.set(issue.parentId, entry);
   }
 
+  const subIssues = new Map<string, SubIssue[]>();
+  for (const issue of all) {
+    if (!issue.parentId) continue;
+    const project = issue.projectId ? projects.get(issue.projectId) : null;
+    const list = subIssues.get(issue.parentId) ?? [];
+    list.push({
+      id: issue.id,
+      key: displayIssueKey(issue),
+      title: issue.title,
+      statusName: issue.workflowStateName ?? issue.state,
+      priority: issue.priority,
+      assignee: issue.assigneeId ? issue.assigneeName || issue.assigneeEmail || "User" : null,
+      project: issue.projectId ? { name: issue.projectName ?? project?.name ?? "Project", icon: project?.icon ?? null, color: project?.color ?? null } : null,
+    });
+    subIssues.set(issue.parentId, list);
+  }
+
+  // Workspace + team labels (with their team) for the inline labels popover; fall back to board labels.
+  let labels: BoardLabelWithTeam[] = data.labels.map((label) => ({ ...label, teamId: null }));
+  try {
+    const records = await listLabels();
+    if (records.length > 0) labels = records.map((label) => ({ id: label.id, name: label.name, color: label.color, teamId: label.teamId }));
+  } catch {
+    // Keep board labels.
+  }
+
+  const teamScales: Record<string, EstimateScale> = {};
+  await Promise.all(
+    data.teams.map(async (team) => {
+      try {
+        const record = await getTeamByKey(team.key);
+        teamScales[team.id] = record?.estimateScale ?? "points";
+      } catch {
+        teamScales[team.id] = "points";
+      }
+    }),
+  );
+
   const prs = new Map<string, string>();
   try {
     for (const link of await listExternalLinks()) {
@@ -74,6 +112,7 @@ export async function loadMyIssues(tab: MyIssuesTab, user: { id: string; name: s
       childDone: progress?.done ?? 0,
       childTotal: progress?.total ?? 0,
       pr: prs.get(issue.id) ?? null,
+      subIssues: subIssues.get(issue.id) ?? [],
       context,
     };
   };
@@ -101,6 +140,7 @@ export async function loadMyIssues(tab: MyIssuesTab, user: { id: string; name: s
     userName: user.name || user.email,
     rows: picked.map((issue) => toRow(issue)),
     contextRows: [...contextIds].map((id) => toRow(byId.get(id) as BoardIssue, true)),
-    board: { members: data.members, teams: data.teams, projects: data.projects, labels: data.labels, workflow: data.workflow },
+    board: { members: data.members, teams: data.teams, projects: data.projects, labels, workflow: data.workflow },
+    teamScales,
   };
 }

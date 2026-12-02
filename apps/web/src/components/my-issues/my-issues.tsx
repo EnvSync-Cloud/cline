@@ -173,6 +173,20 @@ export function MyIssues({ data }: { data: MyIssuesData }) {
     [selectedRows, data.board, data.userId, router],
   );
 
+  /** Inline row popovers: optimistic local patch, then the server action, then refresh. */
+  const runInline = useCallback(
+    async (target: IssueRow, op: BulkOp) => {
+      setRows((current) => current.map((row) => (row.id === target.id ? patchRow(row, op, data.board, data.userId) : row)));
+      const result = await runBulk([target], op, data.userId);
+      if (result.failed > 0) {
+        toast("Issue could not be updated", result.message ?? undefined);
+        setRows((current) => current.map((row) => (row.id === target.id ? target : row)));
+      }
+      router.refresh();
+    },
+    [data.board, data.userId, router],
+  );
+
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
@@ -329,7 +343,18 @@ export function MyIssues({ data }: { data: MyIssuesData }) {
                 </div>
                 {open
                   ? group.flat.map(({ row, tree }) => (
-                      <IssueListRow key={`${group.id}:${row.id}`} row={row} tree={tree} selected={selected.has(row.id)} anySelected={anySelected} onToggle={toggle} />
+                      <IssueListRow
+                        key={`${group.id}:${row.id}`}
+                        row={row}
+                        tree={tree}
+                        selected={selected.has(row.id)}
+                        anySelected={anySelected}
+                        onToggle={toggle}
+                        board={data.board}
+                        me={data.userId}
+                        scale={(row.teamId ? data.teamScales[row.teamId] : undefined) ?? "points"}
+                        onOp={runInline}
+                      />
                     ))
                   : null}
               </div>

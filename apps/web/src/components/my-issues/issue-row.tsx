@@ -1,12 +1,13 @@
 "use client";
 
-import { StatusIcon } from "@/components/issues/status-icon";
-import { PriorityGlyph, ProjectGlyph } from "@/components/linear/glyphs";
+import type { EstimateScale } from "@cline/config/constants";
 import { cn } from "@cline/ui";
-import { CalendarDays, GitPullRequest, Triangle } from "lucide-react";
+import { GitPullRequest } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Avatar, isOverdue, ProgressPie, SelectBox, shortDate } from "./parts";
-import type { IssueRow } from "./types";
+import type { BulkOp } from "./bulk";
+import { SelectBox, shortDate } from "./parts";
+import { AssigneePopover, DueDatePopover, EstimatePopover, LabelsPopover, PriorityPopover, ProjectPopover, StatusPopover, SubIssuesPopover } from "./row-popovers";
+import type { IssueRow, MyIssuesData } from "./types";
 
 export type RowTreePosition = { depth: 0 | 1; last: boolean };
 
@@ -16,18 +17,25 @@ export function IssueListRow({
   selected,
   anySelected,
   onToggle,
+  board,
+  me,
+  scale,
+  onOp,
 }: {
   row: IssueRow;
   tree: RowTreePosition;
   selected: boolean;
   anySelected: boolean;
   onToggle: (id: string, next: boolean, shift: boolean) => void;
+  board: MyIssuesData["board"];
+  me: string;
+  scale: EstimateScale;
+  onOp: (row: IssueRow, op: BulkOp) => void;
 }) {
   const router = useRouter();
   const finished = row.statusKind === "done" || row.statusKind === "canceled";
-  const overdue = isOverdue(row.dueDate, finished);
-  const label = row.labels[0];
   const muted = row.context;
+  const apply = (op: BulkOp) => onOp(row, op);
   return (
     <div
       role="row"
@@ -50,47 +58,24 @@ export function IssueListRow({
         <span className={cn("flex w-[14px] shrink-0 items-center transition-opacity", selected || anySelected ? "opacity-100" : "opacity-0 group-hover:opacity-100")}>
           {muted ? null : <SelectBox checked={selected} onChange={(next, shift) => onToggle(row.id, next, shift)} />}
         </span>
-        <PriorityGlyph priority={row.priority} size={14} />
+        <PriorityPopover row={row} onOp={apply} />
         <span className="w-[54px] shrink-0 whitespace-nowrap font-mono text-[12px] tabular-nums text-muted-foreground">{row.key}</span>
-        <span title={row.statusName} className="flex shrink-0">
-          <StatusIcon name={row.statusName} className="h-[14px] w-[14px]" />
-        </span>
+        <StatusPopover row={row} board={board} onOp={apply} />
         <span className="truncate font-medium text-foreground">{row.title}</span>
       </div>
 
       <div className={cn("flex shrink-0 items-center gap-2", muted && "opacity-60")}>
-        {row.childTotal > 0 ? <ProgressPie done={row.childDone} total={row.childTotal} /> : null}
-        {label ? (
-          <span className="inline-flex h-5 items-center gap-1.5 rounded-full border border-white/[0.08] px-2 text-[11.5px] text-muted-foreground" title={row.labels.map((item) => item.name).join(", ")}>
-            <span className="h-2 w-2 rounded-full" style={{ background: label.color }} />
-            {label.name}
-            {row.labels.length > 1 ? <span className="text-muted-foreground/70">+{row.labels.length - 1}</span> : null}
-          </span>
-        ) : null}
+        {row.childTotal > 0 ? <SubIssuesPopover row={row} /> : null}
+        <LabelsPopover row={row} board={board} onOp={apply} />
         {row.pr ? (
           <span className="inline-flex h-5 items-center gap-1 rounded-full border border-white/[0.08] px-2 text-[11.5px] tabular-nums text-muted-foreground">
             <GitPullRequest className="h-3 w-3 text-emerald-400" />#{row.pr}
           </span>
         ) : null}
-        {row.project ? (
-          <span className="inline-flex h-5 max-w-[140px] items-center gap-1.5 rounded-full border border-white/[0.08] px-2 text-[11.5px] text-muted-foreground">
-            <ProjectGlyph icon={row.project.icon} color={row.project.color} size={12} className="text-[11px]" />
-            <span className="truncate">{row.project.name}</span>
-          </span>
-        ) : null}
-        {row.dueDate ? (
-          <span className={cn("inline-flex h-5 items-center gap-1 rounded-full border px-2 text-[11.5px]", overdue ? "border-red-500/30 text-red-400" : "border-white/[0.08] text-muted-foreground")}>
-            <CalendarDays className="h-3 w-3" />
-            {shortDate(row.dueDate)}
-          </span>
-        ) : null}
-        {row.estimate != null ? (
-          <span className="inline-flex h-5 items-center gap-1 rounded-full border border-white/[0.08] px-2 text-[11.5px] tabular-nums text-muted-foreground">
-            <Triangle className="h-2.5 w-2.5" />
-            {row.estimate}
-          </span>
-        ) : null}
-        {row.assignee ? <Avatar name={row.assignee.name} size={18} /> : <span className="inline-block h-[18px] w-[18px] rounded-full border border-dashed border-white/[0.18]" aria-label="Unassigned" />}
+        <ProjectPopover row={row} board={board} onOp={apply} />
+        <DueDatePopover row={row} finished={finished} onOp={apply} />
+        <EstimatePopover row={row} scale={scale} onOp={apply} />
+        <AssigneePopover row={row} board={board} me={me} onOp={apply} />
         <span className="w-[46px] text-right text-[12px] tabular-nums text-muted-foreground">{shortDate(row.createdAt)}</span>
       </div>
     </div>

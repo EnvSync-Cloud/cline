@@ -10,7 +10,8 @@ export type BulkOp =
   | { type: "project"; projectId: string | null }
   | { type: "label"; labelId: string; add: boolean }
   | { type: "estimate"; value: number | null }
-  | { type: "team"; teamId: string };
+  | { type: "team"; teamId: string }
+  | { type: "due"; date: string | null };
 
 type Board = MyIssuesData["board"];
 
@@ -41,6 +42,8 @@ export function patchRow(row: IssueRow, op: BulkOp, board: Board, me: string): I
       return { ...row, estimate: op.value };
     case "team":
       return { ...row, teamId: op.teamId };
+    case "due":
+      return { ...row, dueDate: op.date };
   }
 }
 
@@ -65,6 +68,8 @@ async function runOne(row: IssueRow, op: BulkOp, me: string) {
       return updateIssueAction({ id: row.id, estimate: op.value });
     case "team":
       return updateIssueAction({ id: row.id, teamId: op.teamId });
+    case "due":
+      return updateIssueAction({ id: row.id, dueDate: op.date });
   }
 }
 

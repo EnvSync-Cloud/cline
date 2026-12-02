@@ -1,4 +1,5 @@
-import type { BoardData } from "@cline/db";
+import type { EstimateScale } from "@cline/config/constants";
+import type { BoardData, BoardLabel } from "@cline/db";
 
 export type MyIssuesTab = "assigned" | "created" | "subscribed" | "activity";
 
@@ -31,9 +32,23 @@ export type IssueRow = {
   childDone: number;
   childTotal: number;
   pr: string | null;
+  /** Direct children, for the sub-issue "Navigation" popover. */
+  subIssues?: SubIssue[];
   /** Shown only as muted tree context for a child row, not part of this tab's result. */
   context?: boolean;
 };
+
+export type SubIssue = {
+  id: string;
+  key: string;
+  title: string;
+  statusName: string;
+  priority: string;
+  assignee: string | null;
+  project: { name: string; icon: string | null; color: string | null } | null;
+};
+
+export type BoardLabelWithTeam = BoardLabel & { teamId: string | null };
 
 export type MyIssuesData = {
   tab: MyIssuesTab;
@@ -42,5 +57,7 @@ export type MyIssuesData = {
   rows: IssueRow[];
   /** Parents of rows that are not themselves part of the result, used as muted context. */
   contextRows: IssueRow[];
-  board: Pick<BoardData, "members" | "teams" | "projects" | "labels" | "workflow">;
+  board: Pick<BoardData, "members" | "teams" | "projects" | "workflow"> & { labels: BoardLabelWithTeam[] };
+  /** Estimate scale per team id (defaults to points). */
+  teamScales: Record<string, EstimateScale>;
 };

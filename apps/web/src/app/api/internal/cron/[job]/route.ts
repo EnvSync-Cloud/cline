@@ -1,5 +1,8 @@
 import { getEnv } from "@cline/config";
-import { runCycleJob, runStatsJob } from "@cline/db";
+import { runCycleJob, runDigestJob, runRepoSyncJob, runStatsJob } from "@cline/db";
+import { installPhase5 } from "@cline/integrations";
+
+installPhase5();
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +13,8 @@ async function run(request: Request, context: { params: Promise<{ job: string }>
   const { job } = await context.params;
   if (job === "cycles") return Response.json(await runCycleJob());
   if (job === "stats") return Response.json(await runStatsJob());
+  if (job === "digest") return Response.json(await runDigestJob());
+  if (job === "repo-sync") return Response.json(await runRepoSyncJob());
   return new Response("Not found", { status: 404 });
 }
 

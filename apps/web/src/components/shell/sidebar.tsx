@@ -2,7 +2,7 @@
 
 import type { TeamTreeNode } from "@cline/db";
 import { cn, Popover, PopoverContent, PopoverTrigger } from "@cline/ui";
-import { Bot, ChevronRight, FileText, FolderKanban, Inbox, Layers, Orbit, Repeat, Sparkles, Workflow } from "lucide-react";
+import { Bot, Box, ChevronDown, FileText, FolderKanban, Inbox, Layers, Orbit, MoreHorizontal, Repeat, Sparkles, UserRound, Workflow } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NavItem } from "./nav-item";
@@ -45,6 +45,7 @@ const MORE = [
   ["/sprints", "Sprints"],
   ["/settings/issues/labels", "Labels"],
   ["/settings/issues/templates", "Templates"],
+  ["/announcements", "Announcements"],
   ["/media", "Media"],
   ["/settings/administration/usage", "Usage"],
 ] as const;
@@ -56,6 +57,7 @@ export function Sidebar({
   isAdmin,
   state,
   onChange,
+  inboxUnread = 0,
 }: {
   rail: boolean;
   userId: string;
@@ -63,12 +65,13 @@ export function Sidebar({
   isAdmin: boolean;
   state: SidebarState;
   onChange: (state: SidebarState) => void;
+  inboxUnread?: number;
 }) {
   const pathname = usePathname();
   if (rail) {
     return (
       <nav className="flex flex-1 flex-col items-center gap-1 py-2">
-        <Rail href="/inbox" label="Inbox" active={pathname.startsWith("/inbox")} icon={<Inbox className="h-4 w-4" />} />
+        <Rail href="/inbox" label="Inbox" active={pathname.startsWith("/inbox")} icon={<Inbox className="h-4 w-4" />} badge={inboxUnread} />
         <Rail href={`/my-issues`} label="My issues" active={pathname.startsWith("/my-issues")} icon={<span className="text-xs">Me</span>} />
         <Rail href="/docs" label="Documents" active={pathname.startsWith("/docs")} icon={<FileText className="h-4 w-4" />} />
         <Rail href="/projects" label="Projects" active={pathname.startsWith("/projects")} icon={<FolderKanban className="h-4 w-4" />} />
@@ -78,8 +81,8 @@ export function Sidebar({
   return (
     <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-2">
       <NavItem href="/pulse" icon={<Sparkles className="h-3.5 w-3.5" />} label="Pulse" active={pathname.startsWith("/pulse")} />
-      <NavItem href="/inbox" icon={<Inbox className="h-3.5 w-3.5" />} label="Inbox" active={pathname.startsWith("/inbox")} />
-      <NavItem href="/my-issues" icon={<span className="w-3.5 text-center text-[11px]">Me</span>} label="My issues" active={pathname.startsWith("/my-issues")} />
+      <NavItem href="/inbox" icon={<Inbox className="h-3.5 w-3.5" />} label="Inbox" active={pathname.startsWith("/inbox")} badge={inboxUnread} />
+      <NavItem href="/my-issues" icon={<UserRound className="h-3.5 w-3.5" />} label="My issues" active={pathname.startsWith("/my-issues")} />
       <NavItem href="/reviews" icon={<Orbit className="h-3.5 w-3.5" />} label="Reviews" active={pathname.startsWith("/reviews")} />
       <NavItem href="/docs" icon={<FileText className="h-3.5 w-3.5" />} label="Documents" active={pathname.startsWith("/docs")} />
       <NavItem href="/agent" icon={<Bot className="h-3.5 w-3.5" />} label="Agent" active={pathname.startsWith("/agent")} />
@@ -90,12 +93,12 @@ export function Sidebar({
       />
       {state.workspace ? (
         <>
-          <NavItem href="/projects" icon={<FolderKanban className="h-3.5 w-3.5" />} label="Projects" active={pathname.startsWith("/projects")} />
+          <NavItem href="/projects" icon={<Box className="h-3.5 w-3.5" />} label="Projects" active={pathname.startsWith("/projects")} />
           <NavItem href="/views" icon={<Layers className="h-3.5 w-3.5" />} label="Views" active={pathname.startsWith("/views")} />
           <NavItem href="/automations" icon={<Workflow className="h-3.5 w-3.5" />} label="Automations" active={pathname.startsWith("/automations")} />
           <Popover>
             <PopoverTrigger className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground">
-              <span className="text-muted-foreground">···</span>
+              <MoreHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
               More
             </PopoverTrigger>
             <PopoverContent align="start" className="w-44 p-1">
@@ -117,7 +120,7 @@ export function Sidebar({
           onToggle={(id) => onChange({ ...state, teamsOpen: { ...state.teamsOpen, [id]: state.teamsOpen[id] === false } })}
         />
       ) : null}
-      <div className="mt-3 border-t border-sidebar-border pt-2">
+      <div className="mt-3 pt-2">
         <NavItem href="/initiatives" icon={<Orbit className="h-3.5 w-3.5" />} label="Initiatives" active={pathname.startsWith("/initiatives")} />
         <NavItem href="/cycles" icon={<Repeat className="h-3.5 w-3.5" />} label="Cycles" active={pathname.startsWith("/cycles")} />
       </div>
@@ -128,17 +131,18 @@ export function Sidebar({
 
 function Section({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
   return (
-    <button type="button" onClick={onToggle} className="mt-3 flex items-center gap-1 px-1.5 py-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground">
-      <ChevronRight className={cn("h-3 w-3 transition-transform", open && "rotate-90")} />
+    <button type="button" onClick={onToggle} className="group mt-4 flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-muted-foreground hover:text-foreground">
       {label}
+      <ChevronDown className={cn("h-3 w-3 transition-transform", !open && "-rotate-90")} />
     </button>
   );
 }
 
-function Rail({ href, label, active, icon }: { href: string; label: string; active?: boolean; icon: React.ReactNode }) {
+function Rail({ href, label, active, icon, badge = 0 }: { href: string; label: string; active?: boolean; icon: React.ReactNode; badge?: number }) {
   return (
-    <Link href={href} aria-label={label} className={cn("flex h-8 w-8 items-center justify-center rounded-md", active ? "bg-sidebar-accent text-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent")}>
+    <Link href={href} aria-label={badge > 0 ? `${label}, ${badge} unread` : label} className={cn("relative flex h-8 w-8 items-center justify-center rounded-md", active ? "bg-sidebar-accent text-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent")}>
       {icon}
+      {badge > 0 ? <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-primary" /> : null}
     </Link>
   );
 }

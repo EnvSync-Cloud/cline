@@ -91,6 +91,59 @@ export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
 export const DIGEST_FREQUENCIES = ["off", "daily", "weekly"] as const;
 export type DigestFrequency = (typeof DIGEST_FREQUENCIES)[number];
 
+/** Inbox rows. Preference toggles stay on NOTIFICATION_EVENTS; branch/PR/webhook map onto those. */
+export const INBOX_NOTIFICATION_TYPES = [
+  "mention",
+  "assignment",
+  "status_change",
+  "comment",
+  "project_update",
+  "announcement",
+  "due_date",
+  "pr_review",
+  "branch_linked",
+  "pr_linked",
+  "team_update",
+  "webhook_event",
+] as const;
+export type InboxNotificationType = (typeof INBOX_NOTIFICATION_TYPES)[number];
+
+export const NOTIFICATION_CHANNELS = ["in_app", "email", "slack"] as const;
+export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
+
+export const DELIVERY_STATUSES = ["pending", "sent", "failed", "skipped", "deferred", "digest"] as const;
+export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
+
+export const INBOX_SOURCES = ["github", "betterstack", "system"] as const;
+export type InboxSource = (typeof INBOX_SOURCES)[number];
+
+export const ANNOUNCEMENT_SCOPES = ["workspace", "team", "project"] as const;
+export type AnnouncementScope = (typeof ANNOUNCEMENT_SCOPES)[number];
+
+export const INTEGRATION_PROVIDERS = ["github", "slack", "discord", "google_calendar"] as const;
+export type IntegrationProvider = (typeof INTEGRATION_PROVIDERS)[number];
+
+export const INTEGRATION_SCOPES = ["workspace", "user"] as const;
+export type IntegrationScope = (typeof INTEGRATION_SCOPES)[number];
+
+export const SYNC_DIRECTIONS = ["inbound", "bidirectional"] as const;
+export type SyncDirection = (typeof SYNC_DIRECTIONS)[number];
+
+export const EXTERNAL_LINK_KINDS = ["branch", "pr", "issue"] as const;
+export type ExternalLinkKind = (typeof EXTERNAL_LINK_KINDS)[number];
+
+export const EXTERNAL_LINK_STATES = ["open", "merged", "closed", "draft"] as const;
+export type ExternalLinkState = (typeof EXTERNAL_LINK_STATES)[number];
+
+export const PROJECT_WEBHOOK_EVENTS = ["project.status_changed", "project.update_created"] as const;
+export type ProjectWebhookEvent = (typeof PROJECT_WEBHOOK_EVENTS)[number];
+
+export const CLINE_LINK_MARKER_PREFIX = "<!-- cline-link:";
+
+export function clineLinkMarker(issueKey: string): string {
+  return `${CLINE_LINK_MARKER_PREFIX}${issueKey} -->`;
+}
+
 export const CUSTOM_EMOJI_SHORTCODE = /^[a-z0-9_]+$/;
 export const MAX_CUSTOM_EMOJI_BYTES = 128 * 1024;
 

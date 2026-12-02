@@ -17,6 +17,8 @@ export type WorkspaceSettingsRecord = {
   domainPolicy: DomainPolicy;
   approvedEvents: string[];
   announcementChannelEnabled: boolean;
+  branchAutoLink: boolean;
+  repoSyncEnabled: boolean;
   initiativeDefaults: { status: string; health: string };
   releaseDefaults: { status: string };
   updatedAt: string;
@@ -32,6 +34,8 @@ const FALLBACK: WorkspaceSettingsRecord = {
   domainPolicy: "restrict_invites",
   approvedEvents: [],
   announcementChannelEnabled: true,
+  branchAutoLink: true,
+  repoSyncEnabled: true,
   initiativeDefaults: { status: "proposed", health: "none" },
   releaseDefaults: { status: "unreleased" },
   updatedAt: new Date(0).toISOString(),
@@ -59,6 +63,8 @@ function toRecord(row: typeof workspaceSettings.$inferSelect): WorkspaceSettings
     domainPolicy: policy,
     approvedEvents: row.approvedEvents ?? [],
     announcementChannelEnabled: row.announcementChannelEnabled,
+    branchAutoLink: row.branchAutoLink,
+    repoSyncEnabled: row.repoSyncEnabled,
     initiativeDefaults: row.initiativeDefaults ?? { status: "proposed", health: "none" },
     releaseDefaults: row.releaseDefaults ?? { status: "unreleased" },
     updatedAt: row.updatedAt.toISOString(),
@@ -123,6 +129,8 @@ export type WorkspaceSettingsPatch = {
   domainPolicy?: DomainPolicy;
   approvedEvents?: string[];
   announcementChannelEnabled?: boolean;
+  branchAutoLink?: boolean;
+  repoSyncEnabled?: boolean;
   initiativeDefaults?: { status: string; health: string };
   releaseDefaults?: { status: string };
   updatedBy?: string | null;
@@ -160,6 +168,8 @@ export async function updateWorkspaceSettings(patch: WorkspaceSettingsPatch): Pr
       domainPolicy,
       approvedEvents,
       announcementChannelEnabled: patch.announcementChannelEnabled ?? current.announcementChannelEnabled,
+      branchAutoLink: patch.branchAutoLink ?? current.branchAutoLink,
+      repoSyncEnabled: patch.repoSyncEnabled ?? current.repoSyncEnabled,
       initiativeDefaults,
       releaseDefaults,
       logoMediaId: patch.logoMediaId !== undefined ? patch.logoMediaId : current.logoMediaId,
@@ -177,6 +187,8 @@ export async function updateWorkspaceSettings(patch: WorkspaceSettingsPatch): Pr
         domainPolicy,
         approvedEvents,
         announcementChannelEnabled: patch.announcementChannelEnabled ?? current.announcementChannelEnabled,
+        branchAutoLink: patch.branchAutoLink ?? current.branchAutoLink,
+        repoSyncEnabled: patch.repoSyncEnabled ?? current.repoSyncEnabled,
         initiativeDefaults,
         releaseDefaults,
         logoMediaId: patch.logoMediaId !== undefined ? patch.logoMediaId : current.logoMediaId,

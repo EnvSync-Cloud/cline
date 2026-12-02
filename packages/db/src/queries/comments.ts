@@ -58,6 +58,8 @@ export async function createDocComment(input: { docId: string; blockId: string; 
     })
     .returning({ id: docComments.id });
   if (!row) throw new Error("Failed to create the comment");
+  const { notifyMentions } = await import("./notifications.js");
+  await notifyMentions({ body: input.body, actorId: input.authorId, docId: input.docId, eventId: `doc-comment:${row.id}` }).catch(() => undefined);
   return row.id;
 }
 

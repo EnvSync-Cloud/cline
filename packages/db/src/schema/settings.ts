@@ -15,6 +15,8 @@ export const workspaceSettings = pgTable("workspace_settings", {
   domainPolicy: text("domain_policy").$type<DomainPolicy>().notNull().default("restrict_invites"),
   approvedEvents: text("approved_events").array().notNull().default([]),
   announcementChannelEnabled: boolean("announcement_channel_enabled").notNull().default(true),
+  branchAutoLink: boolean("branch_auto_link").notNull().default(true),
+  repoSyncEnabled: boolean("repo_sync_enabled").notNull().default(true),
   initiativeDefaults: jsonb("initiative_defaults").$type<{ status: string; health: string }>().notNull().default({ status: "proposed", health: "none" }),
   releaseDefaults: jsonb("release_defaults").$type<{ status: string }>().notNull().default({ status: "unreleased" }),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),

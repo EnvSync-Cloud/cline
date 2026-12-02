@@ -43,9 +43,7 @@ export async function getPubSub(): Promise<PubSubClient> {
           // Fan-out is best effort.
         }
       },
-      async subscribe() {
-        return () => undefined;
-      },
+      subscribe: subscribeTcp,
     };
   }
 
@@ -70,24 +68,27 @@ export async function getPubSub(): Promise<PubSubClient> {
         // Fan-out is best effort.
       }
     },
-    async subscribe(channel, onMessage) {
-      const tcp = await getTcpRedis();
-      if (!tcp) return () => undefined;
-      const subscriber = tcp.duplicate();
-      subscriber.on("error", () => undefined);
-      try {
-        await subscriber.connect();
-        await subscriber.subscribe(channel);
-        subscriber.on("message", (incoming, message) => {
-          if (incoming === channel) onMessage(message);
-        });
-        return async () => {
-          await subscriber.quit().catch(() => undefined);
-        };
-      } catch {
-        subscriber.disconnect();
-        return () => undefined;
-      }
-    },
+    subscribe: subscribeTcp,
   };
+}
+
+async function subscribeTcp(channel: string, onMessage: (message: string) => void): Promise<() => void> {
+  if (!tcpRedisUrl()) return () => undefined;
+  const tcp = await getTcpRedis();
+  if (!tcp) return () => undefined;
+  const subscriber = tcp.duplicate();
+  subscriber.on("error", () => undefined);
+  try {
+    await subscriber.connect();
+    await subscriber.subscribe(channel);
+    subscriber.on("message", (incoming, message) => {
+      if (incoming === channel) onMessage(message);
+    });
+    return async () => {
+      await subscriber.quit().catch(() => undefined);
+    };
+  } catch {
+    subscriber.disconnect();
+    return () => undefined;
+  }
 }

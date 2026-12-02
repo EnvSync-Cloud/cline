@@ -91,6 +91,9 @@ export function ProjectDetailView({
         <Link href={`/projects/${project.id}/docs`} className="rounded-md border border-border px-2 py-1 hover:bg-accent">
           Documents
         </Link>
+        <Link href={`/announcements?scope=project&project=${project.id}`} className="rounded-md border border-border px-2 py-1 hover:bg-accent">
+          Announcements
+        </Link>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">

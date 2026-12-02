@@ -1,4 +1,5 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { authSecret } from "@cline/config";
 
 export function sha256Hex(value: string): string {
   return createHash("sha256").update(value).digest("hex");
@@ -28,6 +29,27 @@ export function generateInviteToken(): string {
 
 export function generateSessionToken(): string {
   return randomBytes(32).toString("base64url");
+}
+
+function secretKey(): Buffer {
+  return createHash("sha256").update(authSecret()).digest();
+}
+
+/** AES-256-GCM payload: iv.tag.ciphertext, keyed from AUTH_SECRET. */
+export function encryptSecret(plain: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", secretKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString("base64url")}.${tag.toString("base64url")}.${encrypted.toString("base64url")}`;
+}
+
+export function decryptSecret(payload: string): string {
+  const [ivPart, tagPart, dataPart] = payload.split(".");
+  if (!ivPart || !tagPart || !dataPart) throw new Error("Invalid secret payload");
+  const decipher = createDecipheriv("aes-256-gcm", secretKey(), Buffer.from(ivPart, "base64url"));
+  decipher.setAuthTag(Buffer.from(tagPart, "base64url"));
+  return Buffer.concat([decipher.update(Buffer.from(dataPart, "base64url")), decipher.final()]).toString("utf8");
 }
 
 type WsClaims = { sub: string; exp: number };

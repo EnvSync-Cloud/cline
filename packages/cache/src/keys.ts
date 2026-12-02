@@ -18,6 +18,10 @@ export function issueChannel(issueId: string): string {
   return `issue:${issueId}`;
 }
 
+export function inboxChannel(userId: string): string {
+  return `inbox:${userId}`;
+}
+
 /** `scope` isolates permission-sensitive result sets (pass the user id). */
 export function searchResultKey(query: string, scope = "all"): string {
   const normalized = query.trim().toLowerCase().replace(/\s+/g, " ");

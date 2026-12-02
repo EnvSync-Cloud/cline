@@ -62,6 +62,7 @@ export function AppShell({
   workspaceName,
   logoUrl,
   teams,
+  inboxUnread,
   children,
 }: {
   email: string;
@@ -72,17 +73,19 @@ export function AppShell({
   workspaceName: string;
   logoUrl: string | null;
   teams: TeamTreeNode[];
+  inboxUnread: number;
   children: ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const rail = pathname.startsWith("/docs");
+  const rail = pathname.startsWith("/docs/");
   const isSettings = pathname.startsWith("/settings");
   const nameOf = useDisplayName();
   const { preferences, updatePreferences } = usePreferences();
   const displayName = nameOf({ name, email });
   const [sidebar, setSidebar] = useState<SidebarState>(() => sidebarFrom(preferences.uiState));
   const [cheatsheet, setCheatsheet] = useState(false);
+  const [unread, setUnread] = useState(inboxUnread);
   const migratedSidebar = useRef(false);
 
   useEffect(() => {
@@ -93,6 +96,38 @@ export function AppShell({
     setSidebar(local);
     updatePreferences({ uiState: local });
   }, [preferences.uiState, updatePreferences]);
+
+  useEffect(() => {
+    setUnread(inboxUnread);
+  }, [inboxUnread]);
+
+  useEffect(() => {
+    let closed = false;
+    async function pull() {
+      try {
+        const response = await fetch("/api/inbox/unread", { cache: "no-store" });
+        if (!response.ok) return;
+        const body = (await response.json()) as { count?: number };
+        if (!closed) setUnread(Number(body.count) || 0);
+      } catch {
+        // The badge keeps the last server count when the poll fails.
+      }
+    }
+    const timer = window.setInterval(() => void pull(), 15000);
+    let source: EventSource | null = null;
+    try {
+      source = new EventSource("/api/inbox/stream");
+      source.onmessage = () => void pull();
+      source.onerror = () => source?.close();
+    } catch {
+      source = null;
+    }
+    return () => {
+      closed = true;
+      window.clearInterval(timer);
+      source?.close();
+    };
+  }, []);
 
   useEffect(() => {
     return registerShortcut("shift+?", (event) => {
@@ -125,12 +160,12 @@ export function AppShell({
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="flex min-h-screen bg-background text-foreground">
+      <div className={cn("flex text-foreground", isSettings ? "min-h-screen bg-background" : "h-screen overflow-hidden bg-sidebar")}>
         {isSettings ? null : (
-        <aside className={cn("flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar", rail ? "w-12" : "w-60")}>
+        <aside className={cn("flex shrink-0 flex-col bg-sidebar", rail ? "w-12" : "w-60")}>
           <WorkspaceMenu name={workspaceName} logoUrl={logoUrl} isAdmin={role === "admin"} rail={rail} onSearch={openPalette} onCompose={compose} />
-          <Sidebar rail={rail} userId={userId} teams={teams} isAdmin={role === "admin"} state={sidebar} onChange={updateSidebar} />
-          <div className={cn("border-t border-sidebar-border p-2", rail && "flex justify-center")}>
+          <Sidebar rail={rail} userId={userId} teams={teams} isAdmin={role === "admin"} state={sidebar} onChange={updateSidebar} inboxUnread={unread} />
+          <div className={cn("p-2", rail && "flex justify-center")}>
             <DropdownMenu>
               <DropdownMenuTrigger className={cn("flex items-center gap-2 rounded-md text-left hover:bg-sidebar-accent", rail ? "p-1" : "w-full px-1.5 py-1.5")}>
                 <Avatar>
@@ -161,7 +196,13 @@ export function AppShell({
           </div>
         </aside>
         )}
-        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+        {isSettings ? (
+          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+        ) : (
+          <main className="my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-y-auto rounded-lg border border-border/60 bg-background shadow-[0_1px_2px_rgba(0,0,0,0.3)] [&_.min-h-screen]:min-h-full">
+            {children}
+          </main>
+        )}
       </div>
       <Dialog open={cheatsheet} onOpenChange={setCheatsheet}>
         <DialogContent data-cheatsheet>

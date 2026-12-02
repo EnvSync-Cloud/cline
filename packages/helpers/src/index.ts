@@ -20,3 +20,6 @@ export * from "./cycles.js";
 export * from "./rollup.js";
 export * from "./sparkline.js";
 export * from "./script-runner.js";
+export * from "./branch-link.js";
+export * from "./notify.js";
+export * from "./github-map.js";

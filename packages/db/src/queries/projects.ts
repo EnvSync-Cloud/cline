@@ -2,11 +2,13 @@ import { HEALTH_VALUES, PROJECT_CATEGORY_TO_STATUS, PROJECT_PRIORITIES, PROJECT_
 import { fillDailySeries } from "@cline/helpers";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { asRows, getDb } from "../client.js";
+import { emitProjectEvent } from "../hooks.js";
 import { users } from "../schema/auth.js";
 import { labels } from "../schema/issues.js";
 import { projectDailyStats, projectLabelLinks, projectMilestones, projectStatuses, projectTeams, projectTemplates, projectUpdates, projects } from "../schema/projects.js";
 import { teams } from "../schema/workspace.js";
 import type { ProjectItem } from "../view.js";
+import { notifyProjectAudience } from "./notifications.js";
 
 export type ProjectMilestone = {
   id: string;
@@ -286,11 +288,15 @@ export async function updateProject(input: {
   return loaded ?? null;
 }
 
-export async function setProjectStatus(projectId: string, statusId: string): Promise<ProjectItem | null> {
-  const [status] = await getDb().select().from(projectStatuses).where(eq(projectStatuses.id, statusId)).limit(1);
+export async function setProjectStatus(projectId: string, statusId: string, actorId?: string | null): Promise<ProjectItem | null> {
+  const db = getDb();
+  const [status] = await db.select().from(projectStatuses).where(eq(projectStatuses.id, statusId)).limit(1);
   if (!status) throw new Error("Unknown project status.");
+  const [before] = await db.select({ statusId: projects.statusId, name: projects.name }).from(projects).where(eq(projects.id, projectId)).limit(1);
+  if (!before) return null;
+  const [previous] = before.statusId ? await db.select({ name: projectStatuses.name }).from(projectStatuses).where(eq(projectStatuses.id, before.statusId)).limit(1) : [undefined];
   const now = new Date();
-  await getDb()
+  await db
     .update(projects)
     .set({
       statusId,
@@ -300,6 +306,16 @@ export async function setProjectStatus(projectId: string, statusId: string): Pro
       updatedAt: now,
     })
     .where(eq(projects.id, projectId));
+  if (before.statusId !== statusId) {
+    await notifyProjectAudience({
+      projectId,
+      actorId,
+      title: `${before.name} is now ${status.name}`,
+      body: previous?.name ? `${previous.name} → ${status.name}` : status.name,
+      eventId: `project-status:${projectId}:${statusId}:${now.toISOString()}`,
+    }).catch(() => undefined);
+    await emitProjectEvent({ projectId, type: "project.status_changed", actorId });
+  }
   const [loaded] = (await listProjects()).filter((row) => row.id === projectId);
   return loaded ?? null;
 }
@@ -442,6 +458,14 @@ export async function createProjectUpdate(input: { projectId: string; authorId?:
   if (!row) throw new Error("Failed to post the update");
   await db.update(projects).set({ health, updatedAt: new Date() }).where(eq(projects.id, input.projectId));
   const [loaded] = await listProjectUpdates(input.projectId);
+  await notifyProjectAudience({
+    projectId: input.projectId,
+    actorId: input.authorId,
+    title: "Project update",
+    body: row.bodyMd.slice(0, 240),
+    eventId: `project-update:${row.id}`,
+  }).catch(() => undefined);
+  await emitProjectEvent({ projectId: input.projectId, type: "project.update_created", actorId: input.authorId });
   if (!loaded || loaded.id !== row.id) {
     return { id: row.id, projectId: row.projectId, authorId: row.authorId, authorName: null, health: row.health, bodyMd: row.bodyMd, createdAt: row.createdAt.toISOString() };
   }

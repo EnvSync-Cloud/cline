@@ -30,6 +30,14 @@ export async function sendInviteEmail(to: string, inviteUrl: string, workspaceNa
   });
 }
 
+export async function sendNotificationEmail(to: string, subject: string, text: string): Promise<void> {
+  const env = getEnv();
+  if (!env.SMTP_HOST) throw new Error("SMTP is not configured");
+  const mailer = transport();
+  if (!mailer) throw new Error("SMTP is not configured");
+  await mailer.sendMail({ from: env.SMTP_FROM, to, subject: subject.slice(0, 180), text });
+}
+
 export async function sendAuditEmail(event: AuditEvent): Promise<void> {
   const env = getEnv();
   if (!env.AUDIT_EMAIL_TO || !env.SMTP_HOST) return;

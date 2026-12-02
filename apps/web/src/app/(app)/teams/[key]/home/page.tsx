@@ -18,6 +18,7 @@ export default async function TeamHomePage({ params }: { params: Promise<{ key: 
     [`/teams/${team.key}/sprints`, `Sprints (${sprints.length})`],
     [`/teams/${team.key}/cycles`, `Cycles (${cycles.length})`],
     [`/teams/${team.key}/docs`, "Documents"],
+    [`/announcements?scope=team&team=${team.id}`, "Announcements"],
   ];
   return (
     <section className="min-h-screen">

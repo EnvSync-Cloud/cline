@@ -1,5 +1,5 @@
 import { getEnv } from "@cline/config";
-import { createIssue, ensureLabel, findIssueByExternalKey, setIssueLabels } from "@cline/db";
+import { createIssue, createNotifications, ensureLabel, findIssueByExternalKey, listMembers, notifyIssueAudience, recordInboxEvent, setIssueLabels } from "@cline/db";
 import { sha256Hex, verifyHmacSha256 } from "@cline/helpers";
 import { recordAudit } from "./fanout.js";
 
@@ -31,7 +31,10 @@ export async function mapIncidentToIssue(payload: unknown, raw = JSON.stringify(
   if (!incident) return null;
   const externalKey = `betterstack:${incident.id}`;
   const existing = await findIssueByExternalKey(externalKey);
-  if (existing) return existing;
+  if (existing) {
+    await recordInboxEvent({ source: "betterstack", eventType: "incident", deliveryId: externalKey, issueId: existing.id, payload: { title: incident.title, url: incident.url } });
+    return existing;
+  }
   const label = await ensureLabel("incident");
   const issue = await createIssue({
     title: `[Incident] ${incident.title}`,
@@ -47,5 +50,26 @@ export async function mapIncidentToIssue(payload: unknown, raw = JSON.stringify(
     entityId: issue.id,
     metadata: { source: "betterstack", externalKey, url: incident.url },
   });
+  await recordInboxEvent({
+    source: "betterstack",
+    eventType: "incident",
+    deliveryId: externalKey,
+    issueId: issue.id,
+    payload: { title: incident.title, url: incident.url },
+  });
+  if (issue.teamId) {
+    await notifyIssueAudience({ issueId: issue.id, type: "webhook_event", title: incident.title, eventId: externalKey });
+  } else {
+    const admins = (await listMembers()).filter((member) => member.role === "admin" && member.status === "active");
+    await createNotifications(
+      admins.map((admin) => ({
+        userId: admin.id,
+        type: "webhook_event" as const,
+        issueId: issue.id,
+        eventId: externalKey,
+        payload: { title: incident.title, url: incident.url ? `/issues/CLN-${issue.number}` : null },
+      })),
+    );
+  }
   return issue;
 }

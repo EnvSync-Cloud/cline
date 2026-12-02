@@ -94,7 +94,7 @@ export async function updateProjectAction(input: { id: string; name?: string; su
 
 export async function setProjectStatusAction(projectId: string, statusId: string) {
   const userId = await actorId();
-  const project = await setProjectStatus(projectId, statusId);
+  const project = await setProjectStatus(projectId, statusId, userId);
   await audit("project.status_changed", "project", projectId, { statusId, actorId: userId });
   refresh();
   return project;
@@ -317,7 +317,7 @@ export async function createReleaseAction(input: { name: string; version?: strin
   return release;
 }
 
-export async function updateReleaseAction(input: { id: string; name?: string; version?: string; tagName?: string; releaseDate?: string | null; notesMd?: string; status?: ReleaseStatus }) {
+export async function updateReleaseAction(input: { id: string; name?: string; version?: string; tagName?: string; releaseDate?: string | null; notesMd?: string; status?: ReleaseStatus; repoId?: string | null }) {
   await actorId();
   const release = await updateRelease(input);
   await audit("release.updated", "release", input.id, {});

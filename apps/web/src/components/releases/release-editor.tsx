@@ -1,6 +1,6 @@
 "use client";
 
-import { addReleaseIssuesAction, createReleaseAction, markReleaseReleasedAction, removeReleaseIssueAction, updateReleaseAction } from "@/lib/actions";
+import { addReleaseIssuesAction, createReleaseAction, markReleaseReleasedAction, pushReleaseTagAction, removeReleaseIssueAction, updateReleaseAction } from "@/lib/actions";
 import type { ReleaseRecord } from "@cline/db";
 import { Button, Input, Textarea, toast } from "@cline/ui";
 import Link from "next/link";
@@ -52,13 +52,14 @@ export function ReleaseList({ releases }: { releases: ReleaseRecord[] }) {
   );
 }
 
-export function ReleaseEditor({ release }: { release: ReleaseRecord }) {
+export function ReleaseEditor({ release, repos = [], isAdmin = false }: { release: ReleaseRecord; repos?: { id: string; fullName: string }[]; isAdmin?: boolean }) {
   const router = useRouter();
   const [name, setName] = useState(release.name);
   const [version, setVersion] = useState(release.version);
   const [tagName, setTagName] = useState(release.tagName);
   const [notes, setNotes] = useState(release.notesMd);
   const [date, setDate] = useState(release.releaseDate?.slice(0, 10) ?? "");
+  const [repoId, setRepoId] = useState(release.repoId ?? "");
   const [issueId, setIssueId] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -85,7 +86,7 @@ export function ReleaseEditor({ release }: { release: ReleaseRecord }) {
       </div>
       <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} aria-label="Notes" />
       <div className="flex gap-2">
-        <Button disabled={pending} onClick={() => void run(() => updateReleaseAction({ id: release.id, name, version, tagName, notesMd: notes, releaseDate: date || null }), "Release saved")}>
+        <Button disabled={pending} onClick={() => void run(() => updateReleaseAction({ id: release.id, name, version, tagName, notesMd: notes, releaseDate: date || null, repoId: repoId || null }), "Release saved")}>
           Save
         </Button>
         {release.status === "released" ? null : (
@@ -94,7 +95,26 @@ export function ReleaseEditor({ release }: { release: ReleaseRecord }) {
           </Button>
         )}
       </div>
-      <p className="text-xs text-muted-foreground">Status: {release.status}</p>
+      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+        GitHub repo
+        <select className={field} value={repoId} onChange={(event) => setRepoId(event.target.value)} aria-label="GitHub repo">
+          <option value="">None</option>
+          {repos.map((repo) => (
+            <option key={repo.id} value={repo.id}>
+              {repo.fullName}
+            </option>
+          ))}
+        </select>
+      </label>
+      {isAdmin ? (
+        <Button disabled={pending || !repoId} onClick={() => void run(() => pushReleaseTagAction(release.id), "Tag requested")}>
+          Create tag on GitHub
+        </Button>
+      ) : null}
+      <p className="text-xs text-muted-foreground">
+        Status: {release.status}
+        {release.tagPushedAt ? ` · tag pushed ${new Date(release.tagPushedAt).toLocaleString()}` : ""}
+      </p>
       <ul className="flex flex-col gap-1 text-sm">
         {release.issueIds.map((id) => (
           <li key={id} className="flex items-center justify-between">

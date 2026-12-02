@@ -3,6 +3,7 @@ import { getDb } from "../client.js";
 import { issueComments, users } from "../schema/index.js";
 import type { IssueCommentRecord } from "../view.js";
 import { notifyIssue, recordIssueActivity } from "./issue-activity.js";
+import { notifyIssueAudience, notifyMentions } from "./notifications.js";
 
 const columns = {
   id: issueComments.id,
@@ -66,6 +67,15 @@ export async function createIssueComment(input: { issueId: string; authorId: str
     return inserted;
   });
   await notifyIssue(input.issueId);
+  await notifyMentions({ body, actorId: input.authorId, issueId: input.issueId, eventId: `comment:${row.id}:mention` }).catch(() => undefined);
+  await notifyIssueAudience({
+    issueId: input.issueId,
+    actorId: input.authorId,
+    type: "comment",
+    title: "New comment",
+    body: body.slice(0, 240),
+    eventId: `comment:${row.id}`,
+  }).catch(() => undefined);
   const created = await getIssueComment(row.id);
   if (!created) throw new Error("Failed to load the new comment");
   return created;

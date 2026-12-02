@@ -1,3 +1,5 @@
+import { getRepoByFullName } from "@cline/db";
+import { decryptSecret } from "@cline/helpers";
 import { syncGitHubEvent, verifyGitHubSignature } from "@cline/integrations";
 import { NextResponse } from "next/server";
 
@@ -6,16 +8,29 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request): Promise<NextResponse> {
   const raw = await request.text();
   const signature = request.headers.get("x-hub-signature-256") ?? "";
-  if (!(await verifyGitHubSignature(raw, signature))) {
-    return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
-  }
   let payload: unknown;
   try {
     payload = JSON.parse(raw) as unknown;
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
+  let authorized = await verifyGitHubSignature(raw, signature);
+  if (!authorized) {
+    const fullName = payload && typeof payload === "object" && "repository" in payload ? (payload as { repository?: { full_name?: string } }).repository?.full_name : "";
+    if (fullName) {
+      const repo = await getRepoByFullName(fullName);
+      if (repo?.webhookSecretEnc) {
+        try {
+          authorized = await verifyGitHubSignature(raw, signature, decryptSecret(repo.webhookSecretEnc));
+        } catch {
+          authorized = false;
+        }
+      }
+    }
+  }
+  if (!authorized) return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   const event = request.headers.get("x-github-event") ?? "";
-  const result = await syncGitHubEvent(event, payload);
+  const deliveryId = request.headers.get("x-github-delivery");
+  const result = await syncGitHubEvent(event, payload, { deliveryId });
   return NextResponse.json({ ok: true, ...result });
 }

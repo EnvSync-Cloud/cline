@@ -15,6 +15,7 @@ export const users = pgTable("users", {
   suspendedBy: uuid("suspended_by").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
   suspendReason: text("suspend_reason"),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true, mode: "date" }),
+  githubLogin: text("github_login"),
   removedAt: timestamp("removed_at", { withTimezone: true, mode: "date" }),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),

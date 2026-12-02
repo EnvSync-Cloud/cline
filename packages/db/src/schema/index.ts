@@ -25,3 +25,7 @@ export { sprints } from "./sprints.js";
 export { cycleDailyStats, cycles, teamCycleSettings } from "./cycles.js";
 export { deployBindings, deployRuns, deployScripts } from "./deploy.js";
 export { publicRoadmaps } from "./roadmap.js";
+export { inboxEvents, notificationDeliveries, notifications } from "./inbox.js";
+export { announcementReads, announcements } from "./announcements.js";
+export { integrationConnections, projectWebhooks } from "./integrations.js";
+export { externalLinks, repos } from "./repos.js";

@@ -3,6 +3,7 @@ import { categoryToLegacyState, displayIssueKey, ISSUE_KEY_PREFIX, LEGACY_STATE_
 import { assertEstimate, canTransition, generateKeyBetween, normalizeViewFilter, pickStateForLegacy, pointsForEstimate, wouldParentCycle } from "@cline/helpers";
 import { and, asc, desc, eq, exists, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { getDb, type Database } from "../client.js";
+import { emitIssueMutation, type IssueMutationOrigin } from "../hooks.js";
 import { cycles, issueLabels, issueProjects, issues, labels, users } from "../schema/index.js";
 import { docs } from "../schema/docs.js";
 import { releases } from "../schema/releases.js";
@@ -12,6 +13,7 @@ import { workflowStates } from "../schema/workflows.js";
 import type { BoardData, BoardFocus, BoardIssue, BoardLabel, CycleItem } from "../view.js";
 import { assertCanAssignCycle, autoAddStarted } from "./cycles.js";
 import { notifyIssue, recordIssueActivity } from "./issue-activity.js";
+import { notifyIssueAudience } from "./notifications.js";
 import { bumpProjectStats } from "./stats.js";
 import { compileViewFilter } from "./views.js";
 import { resolveWorkflow } from "./workflows.js";
@@ -584,7 +586,30 @@ export async function updateIssue(input: {
     }
   });
   if (events.length > 0 || input.teamId !== undefined) await notifyIssue(input.id);
-  return getIssueById(input.id);
+  const loaded = await getIssueById(input.id);
+  if (loaded && events.length > 0) {
+    const assignment = events.some((event) => event.type === "assignee");
+    const due = events.some((event) => event.type === "due_date");
+    const other = events.some((event) => event.type !== "assignee" && event.type !== "due_date");
+    if (assignment) {
+      await notifyIssueAudience({ issueId: loaded.id, actorId: input.actorId, type: "assignment", title: `Assigned · ${loaded.title}` }).catch(() => undefined);
+    }
+    if (due) {
+      await notifyIssueAudience({
+        issueId: loaded.id,
+        actorId: input.actorId,
+        type: "due_date",
+        title: loaded.dueDate ? `Due ${loaded.dueDate} · ${loaded.title}` : `Due date cleared · ${loaded.title}`,
+        onlyUserIds: loaded.assigneeId ? [loaded.assigneeId] : [],
+        isPriority: true,
+      }).catch(() => undefined);
+    }
+    if (other) {
+      await notifyIssueAudience({ issueId: loaded.id, actorId: input.actorId, type: "team_update", title: `Updated · ${loaded.title}` }).catch(() => undefined);
+    }
+  }
+  if (loaded) await emitIssueMutation(loaded.id, "user");
+  return loaded;
 }
 
 export async function moveIssue(input: {
@@ -619,6 +644,7 @@ export async function transitionIssue(input: {
   rank?: string;
   releaseDate?: string | null;
   enforce?: boolean;
+  origin?: IssueMutationOrigin;
 }): Promise<BoardIssue | null> {
   const enforce = input.enforce !== false;
   const db = getDb();
@@ -637,6 +663,8 @@ export async function transitionIssue(input: {
         await db.update(issues).set({ state: input.state, rank: input.rank ?? existing.rank, completedAt: input.state === "Done" ? existing.completedAt ?? new Date() : null, canceledAt: null, updatedAt: new Date() }).where(eq(issues.id, input.id));
         await recordIssueActivity(db, { issueId: input.id, actorId: input.actorId, type: "state", fromValue: { value: existing.state }, toValue: { value: input.state } });
         await notifyIssue(input.id);
+        await notifyIssueAudience({ issueId: input.id, actorId: input.actorId, type: "status_change", title: `Status changed to ${input.state}` }).catch(() => undefined);
+        await emitIssueMutation(input.id, input.origin ?? "user");
       } else if (!enforce) {
         console.warn(`Skipped transition for issue ${input.id}: no status matches ${input.state}`);
       }
@@ -687,7 +715,11 @@ export async function transitionIssue(input: {
   if (target.category === "started" && previousCategory !== "started") await bumpProjectStats(projectIds, "started");
   if (target.category === "completed" && previousCategory !== "completed") await bumpProjectStats(projectIds, "completed");
   if (target.category === "started" && previousCategory !== "started") await autoAddStarted(input.id);
-  if (!same || legacy !== existing.state) await notifyIssue(input.id);
+  if (!same || legacy !== existing.state) {
+    await notifyIssue(input.id);
+    await notifyIssueAudience({ issueId: input.id, actorId: input.actorId, type: "status_change", title: `Status changed to ${target.name}` }).catch(() => undefined);
+    await emitIssueMutation(input.id, input.origin ?? "user");
+  }
   return getIssueById(input.id);
 }
 
@@ -695,7 +727,7 @@ export async function transitionIssue(input: {
 export async function applyExternalStateTransition(id: string, state: WorkflowState, actorId?: string | null): Promise<BoardIssue | null> {
   const before = await getIssueById(id);
   if (!before) return null;
-  const after = await transitionIssue({ id, state, actorId, enforce: false });
+  const after = await transitionIssue({ id, state, actorId, enforce: false, origin: "github" });
   if (!after || after.state === before.state) return null;
   return after;
 }

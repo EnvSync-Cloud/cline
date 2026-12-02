@@ -18,6 +18,7 @@ export type ReleaseRecord = {
   notesMd: string;
   createdBy: string | null;
   createdAt: string;
+  tagPushedAt: string | null;
   issueIds: string[];
 };
 
@@ -34,6 +35,7 @@ function toRelease(row: typeof releases.$inferSelect, issueIds: string[]): Relea
     notesMd: row.notesMd,
     createdBy: row.createdBy,
     createdAt: row.createdAt.toISOString(),
+    tagPushedAt: row.tagPushedAt ? row.tagPushedAt.toISOString() : null,
     issueIds,
   };
 }
@@ -54,6 +56,10 @@ export async function listReleases(): Promise<ReleaseRecord[]> {
   const rows = await getDb().select().from(releases).orderBy(asc(releases.createdAt));
   const links = await issueMap(rows.map((row) => row.id));
   return rows.map((row) => toRelease(row, links.get(row.id) ?? []));
+}
+
+export async function markReleaseTagPushed(id: string): Promise<void> {
+  await getDb().update(releases).set({ tagPushedAt: new Date() }).where(eq(releases.id, id));
 }
 
 export async function getRelease(id: string): Promise<ReleaseRecord | null> {

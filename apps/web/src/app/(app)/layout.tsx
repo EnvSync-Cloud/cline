@@ -2,7 +2,7 @@ import { getAccountSession } from "@/lib/auth";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 import { AppShell } from "@/components/shell/app-shell";
 import { devAuthEnabled } from "@cline/config";
-import { findUserById, getPreferences, getWorkspaceSettings, listCustomEmojis, listTeamTree, migrate } from "@cline/db";
+import { findUserById, getPreferences, getWorkspaceSettings, listCustomEmojis, listTeamTree, migrate, unreadCount } from "@cline/db";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -16,6 +16,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
   let preferences: Awaited<ReturnType<typeof getPreferences>> | null = null;
   let emojis: Awaited<ReturnType<typeof listCustomEmojis>> = [];
   let avatarUrl: string | null = null;
+  let inboxUnread = 0;
   try {
     await migrate();
     session = await getAccountSession();
@@ -26,6 +27,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
       preferences = await getPreferences(session.user.id);
       emojis = await listCustomEmojis();
       avatarUrl = account?.avatarUrl ?? null;
+      inboxUnread = await unreadCount(session.user.id);
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Database unavailable";
@@ -54,6 +56,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
           workspaceName={settings?.name ?? "Cline"}
           logoUrl={settings?.logoMediaId ? `/api/media/${settings.logoMediaId}` : null}
           teams={teams}
+          inboxUnread={inboxUnread}
         >
           {children}
         </AppShell>

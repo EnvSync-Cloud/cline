@@ -59,6 +59,10 @@ export { createIssueFromSentryUrl, sentryIssueIdFromUrl } from "./providers/sent
 export { createIssueFromZendeskTicket } from "./providers/zendesk.js";
 export { triggerTask, parseTriggerRules, runTriggerRules } from "./providers/triggerdev.js";
 export { sendDiscordTest, discordProjectHooks, installDiscordOutbound } from "./providers/discord.js";
+export { syncIssuesToAirtable, listAirtableRecords, verifyAirtableMac, scheduleAirtableUpsert } from "./providers/airtable.js";
+export { syncVantaFindings } from "./providers/vanta.js";
+export { syncDrataFindings } from "./providers/drata.js";
+export { verifySvix } from "./providers/incident-io.js";
 export { warpDeepLink, warpMcpConfig } from "./providers/warp.js";
 export { previewJamUrl } from "./providers/jam.js";
 export { previewLoomUrl, loomShareId, loomEmbedSrc } from "./providers/loom.js";

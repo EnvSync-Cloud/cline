@@ -5,6 +5,7 @@ import { getProvider, listProviders } from "./registry.js";
 import { loadCredentials, resolveExternalOnIssueClose } from "./shared.js";
 import { installDiscordOutbound, notifyDiscordIssue } from "./discord.js";
 import { runTriggerRules } from "./triggerdev.js";
+import { scheduleAirtableUpsert } from "./airtable.js";
 
 let installed = false;
 
@@ -12,6 +13,10 @@ async function dispatchOutbound(envelope: WebhookEnvelope): Promise<void> {
   const issueId = typeof envelope.payload === "object" && envelope.payload && "issueId" in envelope.payload ? String((envelope.payload as { issueId: unknown }).issueId) : "";
   if (!issueId) return;
   if (envelope.event === "issue.completed") await resolveExternalOnIssueClose(issueId);
+  if (envelope.event === "issue.created" || envelope.event === "issue.completed" || envelope.event === "issue.assigned") {
+    const airtable = await loadCredentials("airtable");
+    if (airtable) scheduleAirtableUpsert(issueId);
+  }
   if (envelope.event === "issue.created" || envelope.event === "issue.assigned") {
     const creds = await loadCredentials("triggerdev");
     if (creds) await runTriggerRules({ event: envelope.event, issueId, secrets: creds.secrets, meta: creds.meta });
@@ -27,8 +32,12 @@ export function installIntegrationOutbound(): void {
     const issue = await getIssueById(issueId);
     if (!issue) return;
     const created = Math.abs(Date.parse(issue.updatedAt) - Date.parse(issue.createdAt)) < 2000;
-    const event = issue.state === "Done" ? "issue.completed" : created ? "issue.created" : issue.assigneeId ? "issue.assigned" : "";
-    if (!event) return;
+    const event = issue.state === "Done" ? "issue.completed" : created ? "issue.created" : issue.assigneeId ? "issue.assigned" : "issue.updated";
+    if (event === "issue.updated") {
+      const airtable = await loadCredentials("airtable");
+      if (airtable) scheduleAirtableUpsert(issueId);
+      return;
+    }
     const envelope: WebhookEnvelope = {
       id: randomUUID(),
       kind: "outbound",

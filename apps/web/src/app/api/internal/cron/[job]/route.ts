@@ -1,7 +1,7 @@
 import { captureCycleDiff } from "@/lib/analytics/cycle-diff";
 import { getEnv } from "@cline/config";
 import { listTeamCycles, runCycleJob, runDigestJob, runRepoSyncJob, runStatsJob, runUsageJob } from "@cline/db";
-import { installPhase5, runWebhookJob, syncIssuesToSheet } from "@cline/integrations";
+import { installPhase5, runWebhookJob, syncDrataFindings, syncIssuesToAirtable, syncIssuesToSheet, syncVantaFindings } from "@cline/integrations";
 
 installPhase5();
 
@@ -24,6 +24,9 @@ async function run(request: Request, context: { params: Promise<{ job: string }>
   if (job === "webhooks") return Response.json(await runWebhookJob());
   if (job === "usage") return Response.json(await runUsageJob());
   if (job === "sheets") return Response.json(await syncIssuesToSheet());
+  if (job === "airtable") return Response.json(await syncIssuesToAirtable());
+  if (job === "vanta") return Response.json(await syncVantaFindings());
+  if (job === "drata") return Response.json(await syncDrataFindings());
   return new Response("Not found", { status: 404 });
 }
 

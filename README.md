@@ -88,7 +88,8 @@ moon run :typecheck
 
 ## Operations
 
-- `CRON_SECRET` gates `GET` and `POST /api/internal/cron/{cycles,stats,digest,repo-sync,webhooks,usage}`. An empty secret rejects every call. nginx proxies `/` (including `/api/internal`) to the web app; the route itself checks the secret. No extra nginx allow-list was added.
+- `CRON_SECRET` gates `GET` and `POST /api/internal/cron/{cycles,stats,digest,repo-sync,webhooks,usage,sheets,airtable,vanta,drata}`. An empty secret rejects every call. nginx proxies `/` (including `/api/internal`) to the web app; the route itself checks the secret. No extra nginx allow-list was added.
+- Airtable, Vanta, and Drata credentials are stored encrypted on the integration connection. They are not environment variables.
 - `ALLOW_PRIVATE_MCP_HOSTS=1` allows MCP connectors to use private hosts in production. Development allows them unless `NODE_ENV=production`.
 - GitHub linking uses `GITHUB_WEBHOOK_SECRET`, `GITHUB_APP_PUBLIC_URL`, `GITHUB_OAUTH_CLIENT_ID`, and `GITHUB_OAUTH_CLIENT_SECRET` from `.env.example`. The GitHub App created in Settings stores its own encrypted secret.
 - Twemoji assets load from jsDelivr (`TWEMOJI_ASSET_BASE` in `@cline/config`). They are not vendored in this repo.

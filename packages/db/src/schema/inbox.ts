@@ -34,7 +34,7 @@ export const inboxEvents = pgTable("inbox_events", {
 export const notificationDeliveries = pgTable("notification_deliveries", {
   id: uuid("id").primaryKey().defaultRandom(),
   notificationId: uuid("notification_id").references(() => notifications.id, { onDelete: "cascade" }),
-  channel: text("channel").$type<NotificationChannel | "discord">().notNull(),
+  channel: text("channel").$type<NotificationChannel | "discord" | "airtable">().notNull(),
   status: text("status").$type<DeliveryStatus>().notNull().default("pending"),
   error: text("error"),
   attemptedAt: timestamp("attempted_at", { withTimezone: true, mode: "date" }),

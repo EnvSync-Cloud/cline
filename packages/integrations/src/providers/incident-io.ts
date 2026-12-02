@@ -7,7 +7,7 @@ import type { ProviderDefinition, ProviderIssueEventContext } from "./types.js";
 
 const BASE = "https://api.incident.io";
 
-function verifySvix(raw: string, headers: Record<string, string>, secret: string): boolean {
+export function verifySvix(raw: string, headers: Record<string, string>, secret: string): boolean {
   const id = headers["svix-id"];
   const ts = headers["svix-timestamp"];
   const sig = headers["svix-signature"];

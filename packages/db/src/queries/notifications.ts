@@ -435,7 +435,7 @@ export async function listDeliveries(statuses: Array<"pending" | "deferred" | "d
     .limit(500);
 }
 
-export async function logDeliveryFailure(channel: "discord" | "slack" | "email", error: string): Promise<void> {
+export async function logDeliveryFailure(channel: "discord" | "slack" | "email" | "airtable", error: string): Promise<void> {
   await getDb().insert(notificationDeliveries).values({ channel, status: "failed", error: error.slice(0, 500), attemptedAt: new Date() });
 }
 

@@ -866,3 +866,16 @@ Deviations: `usage_daily` uses a surrogate `id` plus two partial unique indexes 
 6. **§8.5 verification — done.** In-process smoke: `usage ok series=30 api=10 users=1 timeUsers=0 timeProjects=0`, `export ok tables=82 usage_daily=27 issues=49` (issues matched `SELECT count(*)`; `token_hash`, `key_hash`, `client_secret_hash`, and `otel_auth_enc` were absent). Jira and Linear file imports each created one issue; the rerun created zero. Dry-run left `wrote` false. A file plus a Jira token did not call the network and the job JSON did not contain the token. `redis-off ok api=11` with `REDIS_URL` and the Upstash variables empty. Smoke teams `P8SMK` and `P8LIN` were deleted. `pnpm build:packages`, `pnpm --filter @cline/db --filter @cline/helpers --filter @cline/integrations --filter @cline/mcp typecheck`, and `pnpm --filter web typecheck` passed (web exit 0). `pnpm db:migrate` twice applied `0019_otel_query`. Unit tests: `release-tree.test.ts`, `otel.test.ts`, `importers/live.test.ts` (10 passed).
 
 Deviations for this completion pass: OpenTelemetry lives on `workspace_settings` because `integration_connections.provider` does not include it. Release environments are inferred from the workflow state name, category, script name, and a short stdout slice. The trigger text `workflow_stage` is not an environment. `bumpUsage` still writes Postgres first and buffers Redis only when that write fails. Storage gauges remain snapshots. A dry-run still inserts `import_jobs` and no imported entities. Live Jira and Linear were exercised with a fake `fetch`, not a third-party site. Screens were not clicked in a browser. nginx and docker-compose were unchanged; the cron route checks the secret. `.env` was not committed. No `tenant_id`. The running Next, sync, and MCP processes were left up, so MCP will not list the new tools until that process restarts. GraphQL stays out of the public API. PostHog files, `packages/config` PostHog keys, and the app sidebar were not edited.
+
+### Phase 2 / MEO-62 integrations
+
+Workspace integrations in `packages/integrations/src/providers`. Credentials are encrypted in `integration_connections`. Status is built and live against the vendor HTTP API, and untested against a real tenant unless noted.
+
+| Provider | Auth | Status |
+| --- | --- | --- |
+| github, gitlab, notion, figma, google_sheets, sentry, dash0, datadog, incident_io, sumo_logic, betterstack, posthog, jam, loom, zendesk, triggerdev, discord, warp, cursor_mcp | token, oauth, or webhook as each provider file declares | built-live-untested |
+| airtable | personal access token | built-live-untested. Upsert on `Cline ID`, cron `airtable`, `POST /api/integrations/airtable/sync` |
+| vanta | OAuth client credentials, token kept in memory | built-live-untested. Cron `vanta` |
+| drata | Bearer API key plus region host | best-effort. Monitors endpoint, then controls. Cron `drata` |
+
+Slack and Google Calendar stay on their existing connections and are listed beside the catalog by `list_integration_providers`. Airtable, Vanta, and Drata do not add environment variables; admins paste secrets in Settings. Cron jobs use the existing `CRON_SECRET`.

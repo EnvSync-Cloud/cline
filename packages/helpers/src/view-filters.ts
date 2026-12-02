@@ -11,7 +11,6 @@ export const FILTER_FIELDS = [
   "updatedWithin",
   "dueBefore",
   "cycle",
-  "sprint",
   "release",
   "hasAssignee",
 ] as const;

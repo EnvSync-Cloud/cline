@@ -74,7 +74,6 @@ export async function startImportAction(formData: FormData) {
       mode: mode as ImportMode,
       fileText: text,
       fileName,
-      includeSprints: formData.get("includeSprints") === "on",
       actorId: admin.id,
       credentialsProvided: credential.length > 0,
     });

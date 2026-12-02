@@ -2,7 +2,7 @@
 
 import type { TeamTreeNode } from "@cline/db";
 import { cn, Emoji } from "@cline/ui";
-import { Box, ChevronDown, Copy, FileText, Home, Layers, MoreHorizontal, Repeat, Timer } from "lucide-react";
+import { Box, ChevronDown, Copy, FileText, Home, Layers, MoreHorizontal, Repeat } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NavItem } from "./nav-item";
@@ -55,7 +55,6 @@ export function TeamTree({
                 <NavItem href={`/teams/${team.key}/projects`} icon={<Box className="h-3.5 w-3.5" />} label="Projects" nested active={pathname === `/teams/${team.key}/projects`} />
                 <NavItem href={`/teams/${team.key}/docs`} icon={<FileText className="h-3.5 w-3.5" />} label="Documents" nested active={pathname === `/teams/${team.key}/docs`} />
                 <NavItem href={`/teams/${team.key}/views`} icon={<Layers className="h-3.5 w-3.5" />} label="Views" nested active={pathname === `/teams/${team.key}/views`} />
-                <NavItem href={`/teams/${team.key}/sprints`} icon={<Timer className="h-3.5 w-3.5" />} label="Sprints" nested active={pathname === `/teams/${team.key}/sprints`} />
                 <NavItem href={`/teams/${team.key}/cycles`} icon={<Repeat className="h-3.5 w-3.5" />} label="Cycles" nested active={pathname === `/teams/${team.key}/cycles`} />
                 {team.children.length > 0 ? <TeamTree nodes={team.children} open={open} onToggle={onToggle} isAdmin={isAdmin} depth={depth + 1} /> : null}
               </div>

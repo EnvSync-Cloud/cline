@@ -4,7 +4,6 @@ import type { ImportStats } from "@cline/helpers";
 export type ImportRequest = {
   fileText: string;
   fileName?: string;
-  includeSprints?: boolean;
   actorId: string;
   credentialsProvided?: boolean;
 };

@@ -43,7 +43,6 @@ const MORE = [
   ["/initiatives", "Initiatives"],
   ["/cycles", "Cycles"],
   ["/releases", "Releases"],
-  ["/sprints", "Sprints"],
   ["/settings/issues/labels", "Labels"],
   ["/settings/issues/templates", "Templates"],
   ["/announcements", "Announcements"],

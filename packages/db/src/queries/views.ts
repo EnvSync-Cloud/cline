@@ -180,7 +180,6 @@ function clauseSql(clause: FilterClause, meId: string | null): SQL | null {
     clause.field === "team" ? issues.teamId :
     clause.field === "project" ? issues.projectId :
     clause.field === "cycle" ? issues.cycleId :
-    clause.field === "sprint" ? issues.sprintId :
     clause.field === "release" ? issues.releaseId :
     clause.field === "priority" ? issues.priority :
     clause.field === "estimate" ? issues.estimate :
@@ -200,7 +199,7 @@ function clauseSql(clause: FilterClause, meId: string | null): SQL | null {
   if (raw == null || raw === "none") return sql`${column} IS NULL`;
   const value = textValue(raw);
   if (!value) return null;
-  const uuidField = clause.field === "assignee" || clause.field === "team" || clause.field === "cycle" || clause.field === "sprint" || clause.field === "release";
+  const uuidField = clause.field === "assignee" || clause.field === "team" || clause.field === "cycle" || clause.field === "release";
   if (uuidField) return clause.op === "neq" ? sql`${column} IS DISTINCT FROM ${value}::uuid` : sql`${column} = ${value}::uuid`;
   if (clause.field === "estimate") return clause.op === "neq" ? sql`${column} IS DISTINCT FROM ${value}::numeric` : sql`${column} = ${value}::numeric`;
   return clause.op === "neq" ? sql`${column} IS DISTINCT FROM ${value}` : sql`${column} = ${value}`;

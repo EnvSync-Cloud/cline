@@ -7,15 +7,13 @@ import { deployBindings, deployRuns, deployScripts } from "../schema/deploy.js";
 import { issues } from "../schema/issues.js";
 import { projects } from "../schema/projects.js";
 import { releases } from "../schema/releases.js";
-import { sprints } from "../schema/sprints.js";
 import { teams } from "../schema/workspace.js";
 import { workflowStates } from "../schema/workflows.js";
 
 export type DeployPayload = {
-  trigger: "workflow_stage" | "sprint_complete" | "test";
+  trigger: "workflow_stage" | "test";
   issuedAt: string;
   issue: Record<string, unknown> | null;
-  sprint: Record<string, unknown> | null;
   project: Record<string, unknown> | null;
   release: Record<string, unknown> | null;
   workflowState: Record<string, unknown> | null;
@@ -55,7 +53,6 @@ export type DeployRunRecord = {
   exitCode: number | null;
   actorId: string | null;
   issueId: string | null;
-  sprintId: string | null;
   startedAt: string;
   finishedAt: string | null;
 };
@@ -99,7 +96,6 @@ function toRun(row: typeof deployRuns.$inferSelect): DeployRunRecord {
     exitCode: row.exitCode,
     actorId: row.actorId,
     issueId: row.issueId,
-    sprintId: row.sprintId,
     startedAt: row.startedAt.toISOString(),
     finishedAt: row.finishedAt ? row.finishedAt.toISOString() : null,
   };
@@ -223,15 +219,7 @@ export async function bindingsForWorkflowState(workflowStateId: string | null): 
   return rows.map(toBinding);
 }
 
-export async function bindingsForSprintComplete(teamId: string | null): Promise<DeployBindingRecord[]> {
-  const rows = await getDb()
-    .select()
-    .from(deployBindings)
-    .where(and(eq(deployBindings.trigger, "sprint_complete"), eq(deployBindings.enabled, true)));
-  return rows.map(toBinding).filter((binding) => !binding.teamId || binding.teamId === teamId);
-}
-
-async function issuePayload(issueId: string): Promise<Pick<DeployPayload, "issue" | "project" | "release" | "workflowState" | "sprint">> {
+async function issuePayload(issueId: string): Promise<Pick<DeployPayload, "issue" | "project" | "release" | "workflowState">> {
   const [issue] = await getDb()
     .select({
       id: issues.id,
@@ -243,14 +231,13 @@ async function issuePayload(issueId: string): Promise<Pick<DeployPayload, "issue
       projectId: issues.projectId,
       workflowStateId: issues.workflowStateId,
       releaseDate: issues.releaseDate,
-      sprintId: issues.sprintId,
       releaseId: issues.releaseId,
     })
     .from(issues)
     .leftJoin(teams, eq(issues.teamId, teams.id))
     .where(eq(issues.id, issueId))
     .limit(1);
-  if (!issue) return { issue: null, project: null, release: null, workflowState: null, sprint: null };
+  if (!issue) return { issue: null, project: null, release: null, workflowState: null };
   const [project] = issue.projectId
     ? await getDb().select({ id: projects.id, name: projects.name, status: projects.status }).from(projects).where(eq(projects.id, issue.projectId)).limit(1)
     : [];
@@ -260,24 +247,19 @@ async function issuePayload(issueId: string): Promise<Pick<DeployPayload, "issue
   const [state] = issue.workflowStateId
     ? await getDb().select({ id: workflowStates.id, name: workflowStates.name, category: workflowStates.category }).from(workflowStates).where(eq(workflowStates.id, issue.workflowStateId)).limit(1)
     : [];
-  const [sprint] = issue.sprintId
-    ? await getDb().select({ id: sprints.id, name: sprints.name, status: sprints.status, goal: sprints.goal }).from(sprints).where(eq(sprints.id, issue.sprintId)).limit(1)
-    : [];
   return {
     issue: { ...issue },
     project: project ? { ...project } : null,
     release: release ? { ...release } : null,
     workflowState: state ? { ...state } : null,
-    sprint: sprint ? { ...sprint } : null,
   };
 }
 
-export async function buildDeployPayload(input: { trigger: DeployPayload["trigger"]; issueId?: string | null; sprintId?: string | null }): Promise<DeployPayload> {
+export async function buildDeployPayload(input: { trigger: DeployPayload["trigger"]; issueId?: string | null }): Promise<DeployPayload> {
   const base: DeployPayload = {
     trigger: input.trigger,
     issuedAt: new Date().toISOString(),
     issue: null,
-    sprint: null,
     project: null,
     release: null,
     workflowState: null,
@@ -294,12 +276,6 @@ export async function buildDeployPayload(input: { trigger: DeployPayload["trigge
     const parts = await issuePayload(input.issueId);
     Object.assign(base, parts);
   }
-  if (input.sprintId) {
-    const [sprint] = await getDb().select().from(sprints).where(eq(sprints.id, input.sprintId)).limit(1);
-    if (sprint) {
-      base.sprint = { id: sprint.id, name: sprint.name, status: sprint.status, goal: sprint.goal, teamId: sprint.teamId, boardId: sprint.boardId };
-    }
-  }
   return base;
 }
 
@@ -312,7 +288,6 @@ export async function runDeploy(input: {
   scriptId?: string;
   bindingId?: string;
   issueId?: string | null;
-  sprintId?: string | null;
   actorId?: string | null;
   trigger?: DeployPayload["trigger"];
 }): Promise<DeployRunRecord> {
@@ -322,12 +297,12 @@ export async function runDeploy(input: {
     const [binding] = await getDb().select().from(deployBindings).where(eq(deployBindings.id, input.bindingId)).limit(1);
     if (!binding || !binding.enabled) throw new Error("Deploy binding not found.");
     scriptId = binding.scriptId;
-    trigger = binding.trigger === "sprint_complete" ? "sprint_complete" : "workflow_stage";
+    trigger = "workflow_stage";
   }
   if (!scriptId) throw new Error("Script not found.");
   const script = await getDeployScript(scriptId);
   if (!script) throw new Error("Script not found.");
-  const payload = await buildDeployPayload({ trigger, issueId: input.issueId, sprintId: input.sprintId });
+  const payload = await buildDeployPayload({ trigger, issueId: input.issueId });
   const result = await executeScript({ language: script.language, source: script.source, payload, timeoutMs: script.timeoutMs });
   const [finished] = await getDb()
     .insert(deployRuns)
@@ -342,7 +317,6 @@ export async function runDeploy(input: {
       exitCode: result.exitCode,
       actorId: input.actorId ?? null,
       issueId: input.issueId ?? null,
-      sprintId: input.sprintId ?? null,
       finishedAt: new Date(),
     })
     .returning();

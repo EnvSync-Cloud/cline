@@ -26,7 +26,7 @@ export function ScriptManager({
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [binding, setBinding] = useState<{ scriptId: string; trigger: "workflow_stage" | "sprint_complete"; workflowStateId: string; teamId: string } | null>(null);
+  const [binding, setBinding] = useState<{ scriptId: string; trigger: "workflow_stage"; workflowStateId: string; teamId: string } | null>(null);
   const [openRun, setOpenRun] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -48,7 +48,6 @@ export function ScriptManager({
   const states = workflows.flatMap((workflow) => workflow.states.map((state) => ({ ...state, workflow: workflow.name })));
   const scriptName = (id: string) => scripts.find((script) => script.id === id)?.name ?? "Script";
   const triggerText = (item: DeployBindingRecord) => {
-    if (item.trigger === "sprint_complete") return `Sprint completes${item.teamId ? ` · ${teams.find((team) => team.id === item.teamId)?.name ?? "Team"}` : ""}`;
     const state = states.find((entry) => entry.id === item.workflowStateId);
     return state ? `Issue enters ${state.workflow} → ${state.name}` : "Workflow stage";
   };
@@ -109,7 +108,7 @@ export function ScriptManager({
   return (
     <SettingsShell
       title="Deploy scripts"
-      description="Bind a script to a workflow stage or a sprint completion. A deploy only runs when someone presses Deploy."
+      description="Bind a script to a workflow stage. A deploy only runs when someone presses Deploy."
       actions={
         <button type="button" className={settingsPrimaryButtonClass} onClick={() => setDraft(blank())}>
           <Plus /> New script
@@ -120,7 +119,7 @@ export function ScriptManager({
         <h2 className="mb-2 px-0.5 text-[13px] font-medium text-foreground">Scripts</h2>
         <SettingsList>
           {scripts.length === 0 ? (
-            <SettingsEmpty title="No deploy scripts yet" description="Create a script, then bind it to a workflow stage or sprint completion." />
+            <SettingsEmpty title="No deploy scripts yet" description="Create a script, then bind it to a workflow stage." />
           ) : (
             scripts.map((script) => (
               <div key={script.id} role="button" tabIndex={0} onClick={() => setDraft({ id: script.id, name: script.name, description: script.description, language: script.language, source: script.source, timeoutMs: script.timeoutMs })} className="group flex min-h-[52px] cursor-pointer items-center gap-3 border-t border-[#1f2127] px-3 py-2 first:border-t-0 hover:bg-white/[0.02]">
@@ -172,15 +171,10 @@ export function ScriptManager({
                 value={binding.trigger}
                 options={[
                   { value: "workflow_stage", label: "Issue enters a stage", icon: <Zap /> },
-                  { value: "sprint_complete", label: "Sprint completes", icon: <Zap /> },
                 ]}
-                onChange={(trigger) => setBinding({ ...binding, trigger: trigger as "workflow_stage" | "sprint_complete" })}
+                onChange={(trigger) => setBinding({ ...binding, trigger: trigger as "workflow_stage" })}
               />
-              {binding.trigger === "workflow_stage" ? (
-                <PropertyPill searchable placeholder="Choose a stage" value={binding.workflowStateId} options={states.map((state) => ({ value: state.id, label: `${state.workflow} → ${state.name}` }))} onChange={(workflowStateId) => setBinding({ ...binding, workflowStateId })} />
-              ) : (
-                <PropertyPill placeholder="Any team" value={binding.teamId} options={[{ value: "", label: "Any team" }, ...teams.map((team) => ({ value: team.id, label: team.name, hint: team.key }))]} onChange={(teamId) => setBinding({ ...binding, teamId })} />
-              )}
+              <PropertyPill searchable placeholder="Choose a stage" value={binding.workflowStateId} options={states.map((state) => ({ value: state.id, label: `${state.workflow} → ${state.name}` }))} onChange={(workflowStateId) => setBinding({ ...binding, workflowStateId })} />
               <div className="ml-auto flex items-center gap-2">
                 <button type="button" className={settingsGhostButtonClass} onClick={() => setBinding(null)}>
                   Cancel

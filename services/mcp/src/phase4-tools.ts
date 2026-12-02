@@ -6,7 +6,6 @@ import {
   PROJECT_PRIORITIES,
   PROJECT_STATUS_CATEGORIES,
   RELEASE_STATUSES,
-  SPRINT_STATUSES,
   VIEW_LAYOUTS,
   VIEW_SCOPES,
   WORKFLOW_CATEGORIES,
@@ -20,7 +19,6 @@ import {
   assignWorkflow,
   bindDeployScript,
   buildDeployPayload,
-  completeSprint,
   createDeployScript,
   createInitiative,
   createInitiativeUpdate,
@@ -30,7 +28,6 @@ import {
   createProjectStatus,
   createProjectUpdate,
   createRelease,
-  createSprint,
   createView,
   createWorkflow,
   cycleBurnup,
@@ -47,7 +44,6 @@ import {
   getProject,
   getPublicRoadmap,
   getRelease,
-  getSprint,
   getTeamCycleSettings,
   getView,
   getWorkflow,
@@ -64,9 +60,6 @@ import {
   listProjects,
   listReleases,
   listRoadmapFlags,
-  listSprintBacklog,
-  listSprintIssues,
-  listSprints,
   listTeamCycles,
   listViews,
   listWorkflows,
@@ -78,13 +71,11 @@ import {
   setInitiativeProjects,
   setIssueCycle,
   setIssueRelease,
-  setIssueSprint,
   setProjectLabels,
   setProjectStatus,
   setProjectTeams,
   setRoadmapVisibility,
   setWorkflowTransitions,
-  startSprint,
   testDeployScript,
   transitionIssue,
   unbindDeployScript,
@@ -96,7 +87,6 @@ import {
   updateProjectStatus,
   updatePublicRoadmap,
   updateRelease,
-  updateSprint,
   updateTeamCycleSettings,
   updateView,
   updateWorkflow,
@@ -114,7 +104,6 @@ const health = z.enum(HEALTH_VALUES);
 const initiativeStatus = z.enum(INITIATIVE_STATUSES);
 const projectCategory = z.enum(PROJECT_STATUS_CATEGORIES);
 const releaseStatus = z.enum(RELEASE_STATUSES);
-const sprintStatus = z.enum(SPRINT_STATUSES);
 const workflowCategory = z.enum(WORKFLOW_CATEGORIES);
 const viewScope = z.enum(VIEW_SCOPES);
 const workflowScope = z.enum(WORKFLOW_SCOPES);
@@ -542,38 +531,6 @@ export function registerPhase4Tools(server: McpServer) {
     return { ok: true };
   }));
 
-  server.tool("list_sprints", "List sprints for a team or the workspace.", { teamId: uuid.optional(), boardId: uuid.optional() }, async (input) => read(() => listSprints(input)));
-  server.tool("get_sprint", "Get one sprint.", { id: uuid }, async ({ id }) => read(() => getSprint(id)));
-  server.tool("create_sprint", "Plan a sprint.", { name: z.string().min(1), teamId: uuid.nullable().optional(), boardId: uuid.nullable().optional(), goal: z.string().optional(), startsAt: z.string().nullable().optional(), endsAt: z.string().nullable().optional() }, async (input) => {
-    try {
-      const actor = requireUser();
-      const sprint = await createSprint({ ...input, createdBy: actor.id });
-      await audited("sprint.created", "sprint", sprint.id, { name: sprint.name });
-      return jsonText(sprint);
-    } catch (error) {
-      return failure(error);
-    }
-  });
-  server.tool("update_sprint", "Update a planned sprint.", { id: uuid, name: z.string().optional(), goal: z.string().optional(), startsAt: z.string().nullable().optional(), endsAt: z.string().nullable().optional(), status: sprintStatus.optional() }, async (input) => write("sprint.updated", "sprint", input.id, () => updateSprint(input)));
-  server.tool("start_sprint", "Start a sprint. A team can have one active sprint.", { id: uuid }, async ({ id }) => write("sprint.started", "sprint", id, () => startSprint(id)));
-  server.tool("complete_sprint", "Complete a sprint. Unfinished issues go to the backlog or the next planned sprint.", { id: uuid, carry: z.enum(["backlog", "next"]) }, async ({ id, carry }) => {
-    try {
-      const actor = requireUser();
-      const sprint = await completeSprint({ id, carry, actorId: actor.id });
-      await audited("sprint.completed", "sprint", id, { carry });
-      return jsonText(sprint);
-    } catch (error) {
-      return failure(error);
-    }
-  });
-  server.tool("set_issue_sprint", "Move an issue into a sprint or back to the backlog.", { issueId: uuid, sprintId: uuid.nullable() }, async ({ issueId, sprintId }) => write("issue.sprint_set", "issue", issueId, async () => {
-    const actor = requireUser();
-    await setIssueSprint(issueId, sprintId, actor.id);
-    return { ok: true };
-  }));
-  server.tool("list_sprint_issues", "List issues in a sprint.", { sprintId: uuid }, async ({ sprintId }) => read(() => listSprintIssues(sprintId)));
-  server.tool("list_sprint_backlog", "List issues on a team that are not in a sprint.", { teamId: uuid }, async ({ teamId }) => read(() => listSprintBacklog(teamId)));
-
   server.tool("list_cycles", "List Linear-style cycles. Pass a team to follow that team's cycle owner.", { teamId: uuid.optional() }, async ({ teamId }) => read(() => listTeamCycles(teamId)));
   server.tool("get_cycle", "Get one cycle.", { id: uuid }, async ({ id }) => read(() => getCycle(id)));
   server.tool("get_team_cycle_settings", "Read a team's cycle settings. Inherited teams report the parent.", { teamId: uuid }, async ({ teamId }) => read(() => getTeamCycleSettings(teamId)));
@@ -638,7 +595,7 @@ export function registerPhase4Tools(server: McpServer) {
     requireAdmin();
     return listDeployBindings(scriptId);
   }));
-  server.tool("bind_deploy_script", "Bind a script to a workflow stage or sprint completion. Admin only.", { scriptId: uuid, trigger: z.enum(DEPLOY_TRIGGERS), workflowStateId: uuid.nullable().optional(), teamId: uuid.nullable().optional() }, async (input) => {
+  server.tool("bind_deploy_script", "Bind a script to a workflow stage. Admin only.", { scriptId: uuid, trigger: z.enum(DEPLOY_TRIGGERS), workflowStateId: uuid.nullable().optional(), teamId: uuid.nullable().optional() }, async (input) => {
     try {
       requireAdmin();
       const binding = await bindDeployScript(input);
@@ -658,7 +615,7 @@ export function registerPhase4Tools(server: McpServer) {
       return failure(error);
     }
   });
-  server.tool("run_deploy", "Run a bound or chosen deploy script. A test trigger is admin-only. Nothing runs until this tool is called.", { scriptId: uuid.optional(), bindingId: uuid.optional(), issueId: uuid.nullable().optional(), sprintId: uuid.nullable().optional(), trigger: z.enum(["workflow_stage", "sprint_complete", "test"]).optional() }, async (input) => {
+  server.tool("run_deploy", "Run a bound or chosen deploy script. A test trigger is admin-only. Nothing runs until this tool is called.", { scriptId: uuid.optional(), bindingId: uuid.optional(), issueId: uuid.nullable().optional(), trigger: z.enum(["workflow_stage", "test"]).optional() }, async (input) => {
     try {
       const actor = input.trigger === "test" ? requireAdmin() : requireUser();
       const run = await runDeploy({ ...input, actorId: actor.id });
@@ -669,7 +626,7 @@ export function registerPhase4Tools(server: McpServer) {
     }
   });
   server.tool("list_deploy_runs", "List recent deploy runs.", { limit: z.number().int().optional() }, async ({ limit }) => read(() => listDeployRuns(limit)));
-  server.tool("preview_deploy_payload", "Show the generic payload a script would receive, without running it.", { trigger: z.enum(["workflow_stage", "sprint_complete", "test"]), issueId: uuid.nullable().optional(), sprintId: uuid.nullable().optional() }, async (input) => read(() => buildDeployPayload(input)));
+  server.tool("preview_deploy_payload", "Show the generic payload a script would receive, without running it.", { trigger: z.enum(["workflow_stage", "test"]), issueId: uuid.nullable().optional() }, async (input) => read(() => buildDeployPayload(input)));
 
   server.tool("get_public_roadmap", "Read the public roadmap settings and per-item visibility.", {}, async () => read(async () => ({ roadmap: await getPublicRoadmap(), flags: await listRoadmapFlags() })));
   server.tool("update_public_roadmap", "Publish or rename the public roadmap. Admin only. A slug that matches a public snapshot is rejected.", { slug: z.string().optional(), title: z.string().optional(), summary: z.string().optional(), published: z.boolean().optional() }, async (input) => {

@@ -8,7 +8,6 @@ import { cycles, issueLabels, issueProjects, issues, labels, users } from "../sc
 import { oauthApps } from "../schema/oauth.js";
 import { docs } from "../schema/docs.js";
 import { releases } from "../schema/releases.js";
-import { sprints } from "../schema/sprints.js";
 import { boards, issueViews, projects, teams } from "../schema/workspace.js";
 import { workflowStates } from "../schema/workflows.js";
 import type { BoardData, BoardFocus, BoardIssue, BoardLabel, CycleItem } from "../view.js";
@@ -58,7 +57,6 @@ export type IssueFilter = {
   states?: WorkflowState[] | null;
   parentId?: string | null;
   cycleId?: string | null;
-  sprintId?: string | null;
   includeTrashed?: boolean;
   delegated?: boolean;
   delegateAppId?: string | null;
@@ -102,8 +100,6 @@ function toIssue(
     trashedAt: Date | null;
     workflowStateId: string | null;
     workflowStateName: string | null;
-    sprintId: string | null;
-    sprintName: string | null;
     releaseId: string | null;
     releaseName: string | null;
     releaseDate: string | null;
@@ -148,8 +144,6 @@ function toIssue(
     labels: labelMap.get(row.id) ?? [],
     workflowStateId: row.workflowStateId,
     workflowStateName: row.workflowStateName,
-    sprintId: row.sprintId,
-    sprintName: row.sprintName,
     releaseId: row.releaseId,
     releaseName: row.releaseName,
     releaseDate: row.releaseDate,
@@ -172,7 +166,6 @@ async function selectIssues(db: QueryExecutor, filter: IssueFilter = {}) {
   if (filter.states && filter.states.length > 0) conditions.push(inArray(issues.state, filter.states));
   if (filter.parentId) conditions.push(eq(issues.parentId, filter.parentId));
   if (filter.cycleId) conditions.push(eq(issues.cycleId, filter.cycleId));
-  if (filter.sprintId) conditions.push(eq(issues.sprintId, filter.sprintId));
   if (!filter.includeTrashed && !filter.id) conditions.push(isNull(issues.trashedAt));
   if (filter.delegated) conditions.push(isNotNull(issues.delegateAppId));
   if (filter.delegateAppId) conditions.push(eq(issues.delegateAppId, filter.delegateAppId));
@@ -221,8 +214,6 @@ async function selectIssues(db: QueryExecutor, filter: IssueFilter = {}) {
       trashedAt: issues.trashedAt,
       workflowStateId: issues.workflowStateId,
       workflowStateName: workflowStates.name,
-      sprintId: issues.sprintId,
-      sprintName: sprints.name,
       releaseId: issues.releaseId,
       releaseName: releases.name,
       releaseDate: issues.releaseDate,
@@ -242,7 +233,6 @@ async function selectIssues(db: QueryExecutor, filter: IssueFilter = {}) {
     .leftJoin(boards, eq(issues.boardId, boards.id))
     .leftJoin(projects, eq(issues.projectId, projects.id))
     .leftJoin(workflowStates, eq(issues.workflowStateId, workflowStates.id))
-    .leftJoin(sprints, eq(issues.sprintId, sprints.id))
     .leftJoin(releases, eq(issues.releaseId, releases.id))
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(asc(issues.rank));
@@ -272,7 +262,6 @@ export async function getBoardData(query: BoardQuery = {}): Promise<BoardData> {
     assigneeId: query.assigneeId,
     states: query.states,
     cycleId: query.cycleId,
-    sprintId: query.sprintId,
   };
   let viewName: string | null = null;
   if (query.viewId) {
@@ -288,7 +277,6 @@ export async function getBoardData(query: BoardQuery = {}): Promise<BoardData> {
         assigneeId: hasFilter ? query.assigneeId : view.assigneeId,
         states: hasFilter ? query.states : view.state ? [view.state] : query.states,
         cycleId: query.cycleId,
-        sprintId: query.sprintId,
         extraSql: hasFilter ? compileViewFilter(filters, query.actorId ?? null) : undefined,
       };
     }

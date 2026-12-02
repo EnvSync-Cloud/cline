@@ -2,12 +2,12 @@
 
 import type { PickerTarget } from "@/lib/shortcuts/definitions";
 import { usePreferences } from "@/components/providers/preferences-provider";
-import { listAssignableAgentsAction, loadIssueDeliveryAction, runDeployAction, setIssueDelegateAction, setIssueLabelsAction, setIssueMilestoneAction, setIssueProjectsAction, setIssueReleaseAction, setIssueSprintAction, setRoadmapVisibilityAction, transitionIssueAction, updateIssueAction } from "@/lib/actions";
+import { listAssignableAgentsAction, loadIssueDeliveryAction, runDeployAction, setIssueDelegateAction, setIssueLabelsAction, setIssueMilestoneAction, setIssueProjectsAction, setIssueReleaseAction, setRoadmapVisibilityAction, transitionIssueAction, updateIssueAction } from "@/lib/actions";
 import { WORKFLOW_STATES, type WorkflowState } from "@cline/config/constants";
 import type { BoardIssue, BoardLabel, CycleItem, IssueProjectLink, IssueRelationRecord, IssueResourceRecord, IssueTimeEntryRecord, MemberItem, ProjectItem, TeamItem } from "@cline/db";
 import type { EstimateScale } from "@cline/config/constants";
 import { PriorityIcon, cn } from "@cline/ui";
-import { Bot, ChevronDown, CircleDashed, Diamond, Globe, Lock, Plus, RefreshCcw, Rocket, Zap } from "lucide-react";
+import { Bot, ChevronDown, CircleDashed, Diamond, Globe, Lock, Plus, RefreshCcw, Rocket } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { EstimatePicker } from "./estimate-picker";
 import { ProjectMultiSelect } from "./project-multi-select";
@@ -123,7 +123,7 @@ export function IssueProperties({
     return () => {
       cancelled = true;
     };
-  }, [issue.id, issue.workflowStateId, issue.projectId, issue.teamId, issue.sprintId, issue.releaseId]);
+  }, [issue.id, issue.workflowStateId, issue.projectId, issue.teamId, issue.releaseId]);
   useEffect(() => {
     let cancelled = false;
     void listAssignableAgentsAction()
@@ -190,22 +190,6 @@ export function IssueProperties({
           options={[none("No cycle", <RefreshCcw className="h-3.5 w-3.5" />), ...cycles.map((cycle) => ({ id: cycle.id, label: cycle.name, icon: <RefreshCcw className="h-3.5 w-3.5" /> }))]}
           selected={[issue.cycleId ?? NONE]}
           onSelect={(id) => void save({ id: issue.id, cycleId: id === NONE ? null : id })}
-        />
-      ),
-    },
-    {
-      key: "sprint",
-      filled: Boolean(issue.sprintName),
-      node: (
-        <Menu
-          label="Sprint"
-          icon={<Zap className="h-3.5 w-3.5 text-muted-foreground" />}
-          value={issue.sprintName ?? "Sprint"}
-          muted={!issue.sprintName}
-          placeholder="Set sprint..."
-          options={[none("No sprint", <Zap className="h-3.5 w-3.5" />), ...(delivery?.sprints ?? []).map((sprint) => ({ id: sprint.id, label: sprint.name, icon: <Zap className="h-3.5 w-3.5" /> }))]}
-          selected={[issue.sprintId ?? NONE]}
-          onSelect={(id) => void setIssueSprintAction(issue.id, id === NONE ? null : id).then(onRefresh)}
         />
       ),
     },

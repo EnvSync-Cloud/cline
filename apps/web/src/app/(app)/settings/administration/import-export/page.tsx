@@ -57,10 +57,7 @@ export default async function ImportExportPage({ searchParams }: { searchParams:
           <input className={settingsInputClass} type="file" name="file" accept="application/json,text/csv,.json,.csv" />
           <textarea className={`${settingsInputClass} h-28 py-2`} name="text" placeholder="Or paste JSON or CSV" />
           <input className={settingsInputClass} name="credential" type="password" placeholder="API token (ignored)" autoComplete="off" />
-          <label className="flex items-center gap-2 text-[13px]">
-            <input type="checkbox" name="includeSprints" defaultChecked />
-            Import sprints
-          </label>
+          <p className="text-[12px] text-muted-foreground">Jira sprints are matched to cycles by name on the imported team.</p>
           <div className="flex gap-2">
             <button className={settingsButtonClass} type="submit" name="mode" value="dry_run">Preview</button>
             <button className={settingsPrimaryButtonClass} type="submit" name="mode" value="import">Import</button>

@@ -36,7 +36,6 @@ export const deployRuns = pgTable("deploy_runs", {
   exitCode: integer("exit_code"),
   actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
   issueId: uuid("issue_id"),
-  sprintId: uuid("sprint_id"),
   startedAt: timestamp("started_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   finishedAt: timestamp("finished_at", { withTimezone: true, mode: "date" }),
 });

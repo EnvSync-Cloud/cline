@@ -21,7 +21,6 @@ export {
 export { initiativeLinks, initiativeProjects, initiativeUpdates, initiatives } from "./initiatives.js";
 export { workflowStates, workflowTransitions, workflows } from "./workflows.js";
 export { releaseIssues, releases } from "./releases.js";
-export { sprints } from "./sprints.js";
 export { cycleDailyStats, cycles, teamCycleSettings } from "./cycles.js";
 export { deployBindings, deployRuns, deployScripts } from "./deploy.js";
 export { publicRoadmaps } from "./roadmap.js";

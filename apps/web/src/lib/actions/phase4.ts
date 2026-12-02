@@ -6,7 +6,6 @@ import {
   assignWorkflow,
   bindDeployScript,
   bindingsForWorkflowState,
-  completeSprint,
   createDeployScript,
   createInitiative,
   createInitiativeUpdate,
@@ -14,7 +13,6 @@ import {
   createProjectStatus,
   createProjectUpdate,
   createRelease,
-  createSprint,
   createView,
   createWorkflow,
   cycleBurnup,
@@ -39,7 +37,6 @@ import {
   listProjectStatuses,
   listProjectTemplates,
   listReleases,
-  listSprints,
   listWorkflows,
   markReleaseReleased,
   removeReleaseIssue,
@@ -50,13 +47,11 @@ import {
   setIssueCycle,
   setIssueProjects,
   setIssueRelease,
-  setIssueSprint,
   setProjectLabels,
   setProjectStatus,
   setProjectTeams,
   setRoadmapVisibility,
   setWorkflowTransitions,
-  startSprint,
   testDeployScript,
   transitionIssue,
   unbindDeployScript,
@@ -68,7 +63,6 @@ import {
   updateProjectStatus,
   updatePublicRoadmap,
   updateRelease,
-  updateSprint,
   updateTeamCycleSettings,
   updateView,
   updateWorkflow,
@@ -76,7 +70,7 @@ import {
   type BoardIssue,
 } from "@cline/db";
 import type { ViewFilter } from "@cline/helpers";
-import type { HealthValue, InitiativeStatus, ProjectStatusCategory, ReleaseStatus, SprintStatus, WorkflowCategory, WorkflowScope } from "@cline/config/constants";
+import type { HealthValue, InitiativeStatus, ProjectStatusCategory, ReleaseStatus, WorkflowCategory, WorkflowScope } from "@cline/config/constants";
 import { revalidatePath } from "next/cache";
 import { actor, actorId, audit, requireAdmin } from "../action-context";
 
@@ -347,45 +341,6 @@ export async function markReleaseReleasedAction(releaseId: string, releaseDate?:
   return release;
 }
 
-export async function createSprintAction(input: { name: string; teamId?: string | null; boardId?: string | null; goal?: string; startsAt?: string | null; endsAt?: string | null }) {
-  const user = await actor();
-  const sprint = await createSprint({ ...input, createdBy: user.id });
-  await audit("sprint.created", "sprint", sprint.id, { name: sprint.name });
-  refresh();
-  return sprint;
-}
-
-export async function updateSprintAction(input: { id: string; name?: string; goal?: string; startsAt?: string | null; endsAt?: string | null; status?: SprintStatus }) {
-  await actorId();
-  const sprint = await updateSprint(input);
-  await audit("sprint.updated", "sprint", input.id, {});
-  refresh();
-  return sprint;
-}
-
-export async function startSprintAction(id: string) {
-  await actorId();
-  const sprint = await startSprint(id);
-  await audit("sprint.started", "sprint", id, {});
-  refresh();
-  return sprint;
-}
-
-export async function completeSprintAction(id: string, carry: "backlog" | "next") {
-  const user = await actor();
-  const sprint = await completeSprint({ id, carry, actorId: user.id });
-  await audit("sprint.completed", "sprint", id, { carry });
-  refresh();
-  return sprint;
-}
-
-export async function setIssueSprintAction(issueId: string, sprintId: string | null) {
-  const user = await actor();
-  await setIssueSprint(issueId, sprintId, user.id);
-  await audit("issue.sprint_set", "issue", issueId, { sprintId });
-  refresh();
-}
-
 export async function setIssueReleaseAction(issueId: string, releaseId: string | null) {
   const user = await actor();
   await setIssueRelease(issueId, releaseId, user.id);
@@ -444,7 +399,7 @@ export async function testDeployScriptAction(id: string) {
   return run;
 }
 
-export async function bindDeployScriptAction(input: { scriptId: string; trigger: "workflow_stage" | "sprint_complete"; workflowStateId?: string | null; teamId?: string | null }) {
+export async function bindDeployScriptAction(input: { scriptId: string; trigger: "workflow_stage"; workflowStateId?: string | null; teamId?: string | null }) {
   await requireAdmin();
   const binding = await bindDeployScript(input);
   await audit("deploy_script.bound", "deploy_binding", binding.id, { trigger: input.trigger });
@@ -459,11 +414,11 @@ export async function unbindDeployScriptAction(id: string) {
   refresh();
 }
 
-export async function runDeployAction(input: { scriptId?: string; bindingId?: string; issueId?: string | null; sprintId?: string | null; trigger?: "workflow_stage" | "sprint_complete" | "test" }) {
+export async function runDeployAction(input: { scriptId?: string; bindingId?: string; issueId?: string | null; trigger?: "workflow_stage" | "test" }) {
   const user = await actor();
   if (input.trigger === "test" && user.role !== "admin") throw new Error("Only an admin can test a script.");
   const run = await runDeploy({ ...input, actorId: user.id });
-  await audit("deploy.ran", "deploy_run", run.id, { status: run.status, issueId: input.issueId, sprintId: input.sprintId });
+  await audit("deploy.ran", "deploy_run", run.id, { status: run.status, issueId: input.issueId });
   refresh();
   return run;
 }
@@ -488,16 +443,14 @@ export async function loadIssueDeliveryAction(issueId: string) {
   const issue = await getIssueById(issueId);
   if (!issue) return null;
   const projectIds = issue.projectId ? [issue.projectId] : [];
-  const [workflow, sprints, releases, milestones, bindings] = await Promise.all([
+  const [workflow, releases, milestones, bindings] = await Promise.all([
     resolveWorkflow({ boardId: issue.boardId, projectId: issue.projectId }),
-    listSprints({ teamId: issue.teamId }),
     listReleases(),
     listMilestonesForProjects(projectIds),
     bindingsForWorkflowState(issue.workflowStateId),
   ]);
   return {
     states: workflow?.states ?? [],
-    sprints: sprints.filter((sprint) => sprint.status !== "completed"),
     releases,
     milestones,
     bindings,
@@ -506,7 +459,7 @@ export async function loadIssueDeliveryAction(issueId: string) {
 
 export async function loadWorkspaceCatalogAction() {
   const user = await actor();
-  const [workflows, statuses, templates, scripts, bindings, runs, initiatives, releases, sprints] = await Promise.all([
+  const [workflows, statuses, templates, scripts, bindings, runs, initiatives, releases] = await Promise.all([
     listWorkflows(),
     listProjectStatuses(),
     listProjectTemplates(),
@@ -515,9 +468,8 @@ export async function loadWorkspaceCatalogAction() {
     user.role === "admin" ? listDeployRuns() : Promise.resolve([]),
     listInitiatives(),
     listReleases(),
-    listSprints(),
   ]);
-  return { workflows, statuses, templates, scripts, bindings, runs, initiatives, releases, sprints };
+  return { workflows, statuses, templates, scripts, bindings, runs, initiatives, releases };
 }
 
 export async function loadProjectExtrasAction(projectId: string) {

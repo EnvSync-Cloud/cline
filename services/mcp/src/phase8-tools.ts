@@ -106,11 +106,11 @@ export function registerPhase8Tools(server: McpServer) {
   server.tool(
     "preview_import",
     "Dry-run a Jira or Linear JSON/CSV export. Writes an import job only. Admin only.",
-    { source: z.enum(IMPORT_SOURCES), fileText: z.string(), fileName: z.string().optional(), includeSprints: z.boolean().optional() },
-    async ({ source, fileText, fileName, includeSprints }) => {
+    { source: z.enum(IMPORT_SOURCES), fileText: z.string(), fileName: z.string().optional() },
+    async ({ source, fileText, fileName }) => {
       try {
         const actor = requireAdmin();
-        const job = await runImport({ source, mode: "dry_run", fileText, fileName, includeSprints, actorId: actor.id });
+        const job = await runImport({ source, mode: "dry_run", fileText, fileName, actorId: actor.id });
         await audited("import.previewed", "import_job", job.id, { source, status: job.status });
         return jsonText(job);
       } catch (error) {
@@ -122,11 +122,11 @@ export function registerPhase8Tools(server: McpServer) {
   server.tool(
     "run_import",
     "Import a Jira or Linear JSON/CSV export. Re-runs are idempotent. Admin only.",
-    { source: z.enum(IMPORT_SOURCES), fileText: z.string(), fileName: z.string().optional(), includeSprints: z.boolean().optional() },
-    async ({ source, fileText, fileName, includeSprints }) => {
+    { source: z.enum(IMPORT_SOURCES), fileText: z.string(), fileName: z.string().optional() },
+    async ({ source, fileText, fileName }) => {
       try {
         const actor = requireAdmin();
-        const job = await runImport({ source, mode: "import", fileText, fileName, includeSprints, actorId: actor.id });
+        const job = await runImport({ source, mode: "import", fileText, fileName, actorId: actor.id });
         await audited(job.status === "failed" ? "import.failed" : "import.completed", "import_job", job.id, { source, status: job.status });
         return jsonText(job);
       } catch (error) {

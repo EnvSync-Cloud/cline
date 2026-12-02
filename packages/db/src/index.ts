@@ -45,7 +45,6 @@ export * from "./queries/initiatives.js";
 export * from "./queries/views.js";
 export * from "./queries/workflows.js";
 export * from "./queries/releases.js";
-export * from "./queries/sprints.js";
 export * from "./queries/cycles.js";
 export * from "./queries/stats.js";
 export * from "./queries/deploy.js";

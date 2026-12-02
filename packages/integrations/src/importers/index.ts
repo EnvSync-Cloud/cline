@@ -27,7 +27,6 @@ export async function runImport(input: ImportRunInput): Promise<ImportJobRecord>
     options: {
       fileName: input.fileName ?? "",
       bytes,
-      includeSprints: input.includeSprints !== false,
       credentialsIgnored: Boolean(input.credentialsProvided),
     },
   });
@@ -49,7 +48,7 @@ export async function runImport(input: ImportRunInput): Promise<ImportJobRecord>
       warnings: doc.warnings,
     };
     if (input.mode === "import") {
-      await applyImport({ source: input.source, doc, actorId: input.actorId, includeSprints: input.includeSprints !== false, matched, stats });
+      await applyImport({ source: input.source, doc, actorId: input.actorId, matched, stats });
       stats.wrote = true;
     }
     await finishImportJob(id, stats);

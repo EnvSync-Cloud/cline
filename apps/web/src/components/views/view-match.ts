@@ -14,7 +14,6 @@ const FILTER_FIELDS = [
   "updatedWithin",
   "dueBefore",
   "cycle",
-  "sprint",
   "release",
   "hasAssignee",
 ] as const;
@@ -49,7 +48,6 @@ export const FIELD_LABEL: Record<FilterField, string> = {
   updatedWithin: "Updated",
   dueBefore: "Due date",
   cycle: "Cycle",
-  sprint: "Sprint",
   release: "Release",
   hasAssignee: "Assignee",
 };
@@ -151,7 +149,6 @@ export function rowMatchesClause(row: ViewListRow, clause: DraftClause | FilterC
     return eq(row.estimate == null ? "" : String(row.estimate), String(raw), op);
   }
   if (clause.field === "cycle") return eq(row.cycleId, String(raw ?? ""), op);
-  if (clause.field === "sprint") return eq(row.sprintId, String(raw ?? ""), op);
   if (clause.field === "release") return eq(row.releaseId, String(raw ?? ""), op);
   return true;
 }

@@ -74,7 +74,6 @@ function consumeIssue(doc: NormalizedImport, raw: unknown, index: number) {
     labelNames: names,
     assigneeEmail: assignee.email,
     assigneeName: assignee.name,
-    sprintName: "",
     cycleName: textOf(cycle?.name) || textOf(row.cycleName),
   });
   asArray(row.comments).forEach((comment, commentIndex) => {

@@ -8,10 +8,10 @@ import { DiamondGlyph, HEALTH_LABEL, HealthGlyph, ProjectGlyph } from "@/compone
 import { getSession } from "@/lib/auth";
 import { loadVisibleTeam } from "@/lib/team-page";
 import { displayIssueKey } from "@cline/config/constants";
-import { getBoardData, listAnnouncements, listMilestonesForProjects, listProjects, listSprints, listTeamCycles, listTeamMembers } from "@cline/db";
+import { getBoardData, listAnnouncements, listMilestonesForProjects, listProjects, listTeamCycles, listTeamMembers } from "@cline/db";
 import type { BoardIssue } from "@cline/db";
 import { EmptyState } from "@cline/ui";
-import { ArrowUpRight, Bell, Box, FileText, ListChecks, Pin, Plus, Repeat, Settings, Timer, Users } from "lucide-react";
+import { ArrowUpRight, Bell, Box, FileText, ListChecks, Pin, Plus, Repeat, Settings, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -78,9 +78,8 @@ export default async function TeamHomePage({ params }: { params: Promise<{ key: 
   if (!team) return <EmptyState title="Team not found" description="This shortcode is not an active team." />;
   if (!allowed) return <EmptyState title="Private team" description="You do not have access to this team." />;
   const session = await getSession();
-  const [projects, sprints, cycles, board, members, announcements] = await Promise.all([
+  const [projects, cycles, board, members, announcements] = await Promise.all([
     listProjects(team.id),
-    listSprints({ teamId: team.id }),
     listTeamCycles(team.id),
     getBoardData({ teamId: team.id, actorId: session?.user.id }),
     listTeamMembers(team.id),
@@ -119,12 +118,9 @@ export default async function TeamHomePage({ params }: { params: Promise<{ key: 
     .sort((a, b) => (a.targetDate ?? "9999").localeCompare(b.targetDate ?? "9999"))
     .slice(0, 4);
 
-  // Cycle / sprint
+  // Cycle
   const summaries = summarizeCycles(cycles, issues, [{ id: team.id, name: team.name, color: team.color }], today);
   const activeCycle = summaries.find((item) => item.status === "active") ?? null;
-  const activeSprint = sprints.find((item) => item.status === "active") ?? null;
-  const sprintDone = activeSprint ? activeSprint.issueCount - activeSprint.openCount : 0;
-  const sprintPct = activeSprint ? pct(sprintDone, activeSprint.issueCount) : 0;
   const daysLeft = (end: string | null) => {
     const day = dayOf(end);
     return day ? Math.max(0, dayNumber(day) - dayNumber(today)) : null;
@@ -150,7 +146,6 @@ export default async function TeamHomePage({ params }: { params: Promise<{ key: 
     { href: `${base}/issues`, label: "Issues", icon: ListChecks },
     { href: `${base}/views`, label: "Views", icon: Box },
     { href: `${base}/docs`, label: "Documents", icon: FileText },
-    { href: `${base}/sprints`, label: "Sprints", icon: Timer, count: sprints.length },
     { href: `${base}/cycles`, label: "Cycles", icon: Repeat, count: cycles.length },
     { href: `/announcements?scope=team&team=${team.id}`, label: "Announcements", icon: Bell, count: announcements.length },
   ];
@@ -236,12 +231,8 @@ export default async function TeamHomePage({ params }: { params: Promise<{ key: 
             >
               <Bar value={activeCycle.percent} className="mt-1.5" />
             </Stat>
-          ) : activeSprint ? (
-            <Stat label={`Active sprint · ${activeSprint.name}`} value={`${sprintPct}%`} href={`${base}/sprints?sprint=${activeSprint.id}`} sub={dateRange(activeSprint.startsAt, activeSprint.endsAt)}>
-              <Bar value={sprintPct} className="mt-1.5" />
-            </Stat>
           ) : (
-            <Stat label="Active cycle / sprint" value={<span className="text-[14px] font-normal text-muted-foreground">None active</span>} href={`${base}/cycles`} sub="Plan a cycle or start a sprint →" />
+            <Stat label="Active cycle" value={<span className="text-[14px] font-normal text-muted-foreground">None active</span>} href={`${base}/cycles`} sub="Plan a cycle →" />
           )}
           <Stat
             label="Active projects"
@@ -358,7 +349,7 @@ export default async function TeamHomePage({ params }: { params: Promise<{ key: 
               )}
             </Card>
 
-            <Card title={activeCycle || !activeSprint ? "Cycle" : "Sprint"} href={activeCycle || !activeSprint ? `${base}/cycles` : `${base}/sprints`}>
+            <Card title="Cycle" href={`${base}/cycles`}>
               {activeCycle ? (
                 <div className="space-y-2 px-3 py-3">
                   <div className="flex items-center justify-between gap-2">
@@ -373,23 +364,9 @@ export default async function TeamHomePage({ params }: { params: Promise<{ key: 
                     </span>
                   </div>
                 </div>
-              ) : activeSprint ? (
-                <div className="space-y-2 px-3 py-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-foreground">{activeSprint.name}</span>
-                    <span className="text-[12px] tabular-nums text-muted-foreground">{sprintPct}%</span>
-                  </div>
-                  <Bar value={sprintPct} />
-                  <div className="flex items-center justify-between text-[12px] text-muted-foreground">
-                    <span>{dateRange(activeSprint.startsAt, activeSprint.endsAt)}</span>
-                    <span>
-                      {sprintDone}/{activeSprint.issueCount} done
-                    </span>
-                  </div>
-                </div>
               ) : (
                 <Empty>
-                  No active cycle or sprint.{" "}
+                  No active cycle.{" "}
                   <Link href={`${base}/cycles`} className="text-[#8b94ee] hover:underline">
                     Set up cycles
                   </Link>

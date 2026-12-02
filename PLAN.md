@@ -11,6 +11,8 @@ A coding agent MUST read this whole file, `POLISH_PLAN.md` (UI polish contract, 
 
 Companion docs: `POLISH_PLAN.md` (P0–P2 UI/docs polish — keep intact).
 
+> **Sprints removed (3 Dec 2026, owner-approved):** Sprints were removed from the product in favor of **Cycles as the sole timebox primitive**. Migration `0018_remove_sprints` drops the `sprints` table, `issues.sprint_id`, `deploy_runs.sprint_id`, `sprint` activity rows and the `sprint_complete` deploy trigger. The `/sprints` and `/teams/[key]/sprints` pages, sprint planner, Sprint issue property, sprint view filter, sprint server actions and the `*_sprint*` MCP tools are gone. The Jira importer maps Jira sprints onto existing Cline cycles by name. Any Sprint references left below are historical and superseded by this note.
+
 ---
 
 # PART A — FOUNDATION CONTRACT (retained)
@@ -176,7 +178,7 @@ infra/nginx/nginx.conf   docker-compose.yml   .env.example
 - New migration = new file `packages/db/src/sql/00NN_<name>.ts` exporting `migrationNNNN` (idempotent SQL: `CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`); register it in `packages/db/src/migrate.ts` `MIGRATIONS[]`. Mirror in a Drizzle schema file under `schema/` and export from `schema/index.ts`. **Additive only** — never drop/rename existing columns or tables; backfill within the migration.
 - Query modules live in `packages/db/src/queries/<domain>.ts` and are re-exported in `packages/db/src/index.ts`. No SQL inside `apps/web` routes.
 - New enums/constants go in `packages/config/src/constants.ts` (single source), mirrored via `schema/enums.ts` or plain `text` + CHECK where values may grow.
-- Next migration numbers start at **0007**. Planned map: 0007 workspace, 0008 members/invite links/teams, 0009 preferences/notifications, 0010 issue-core, 0011 templates/labels, 0012 projects/initiatives/views, 0013 workflows/releases/sprints/cycles, 0014 inbox/announcements/repo-sync, 0015 security/connectors, 0016 api/oauth/agents, 0017 usage/import-export, 0018 initiative-recurrence (Phase 9). (Numbers may shift; keep order.)
+- Next migration numbers start at **0007**. Planned map: 0007 workspace, 0008 members/invite links/teams, 0009 preferences/notifications, 0010 issue-core, 0011 templates/labels, 0012 projects/initiatives/views, 0013 workflows/releases/sprints/cycles (sprints dropped in 0018), 0014 inbox/announcements/repo-sync, 0015 security/connectors, 0016 api/oauth/agents, 0017 usage/import-export, 0018 initiative-recurrence (Phase 9). (Numbers may shift; keep order.)
 
 **API / app**
 - Mutations: server actions in `apps/web/src/lib/actions/<domain>.ts` (split the existing monolithic `lib/actions.ts` into a folder with a re-exporting `actions/index.ts`; keep existing imports working). External/REST: `apps/web/src/app/api/...` `route.ts`.
@@ -207,7 +209,7 @@ These are the exact visual/IA targets. Adapt names to Cline (single workspace). 
 ### R1 — Left Sidebar IA (`apps/web/src/components/shell/app-shell.tsx`, split into `components/shell/{sidebar,workspace-menu,nav-item,team-tree}.tsx`)
 1. **Top org header**: workspace **logo + editable workspace name** (dropdown menu: Settings, Invite members, Sign out — no workspace switching), plus **Search** icon button (opens `Cmd+K` palette) and **Compose** icon button (new issue, shortcut `C`). Replaces the static client logo and `"client"` text. Name/logo come from `workspace_settings` (Phase 1).
 2. **Primary nav**: `Pulse` (workspace activity digest — Phase 5 minimal feed), `Inbox` (**unread count badge**, Phase 5), `My issues`, `Reviews` (open linked MRs/PRs touching me — linking only, Phase 5), `Documents`, `Agent` (issues delegated to agents / agent activity — Phase 7).
-3. **Workspace section** (collapsible): `Projects`, `Views`, `Automations` (placeholder list for rules/webhooks: Discord project hooks, branch auto-link — Phase 5), `More` (popover: Initiatives, Cycles, Releases, Sprints, Labels, Templates, Media, Usage).
+3. **Workspace section** (collapsible): `Projects`, `Views`, `Automations` (placeholder list for rules/webhooks: Discord project hooks, branch auto-link — Phase 5), `More` (popover: Initiatives, Cycles, Releases, Labels, Templates, Media, Usage).
 4. **Your teams** (collapsible tree): each team expands to `Home` (team overview), `Issues` (board/list), `Projects`, `Views`; sub-teams nest under parents (Phase 1). Team row has hover `•••` (team settings) and shows team icon/color.
 5. **Try / bottom section**: `Initiatives`, `Cycles` entries (hidden once the features ship fully in More → pinned here as in screenshot); bottom user menu (avatar + name, sign-out, `?` shortcuts).
 6. Collapsible sections persist open/closed state per user (`user_preferences.ui_state` jsonb, Phase 2; local storage until then). On `/docs` the existing POLISH_PLAN rule (compact rail) still applies.
@@ -370,7 +372,7 @@ Migration **`sql/0007_workspace_settings.ts`** + **`sql/0008_members_teams.ts`**
 - `teams` add `estimate_scale text DEFAULT 'points'` (`none|points|fibonacci|tshirt|linear`), `issue_seq int DEFAULT 0` (for `team_number`).
 - **`issue_projects`**: `issue_id`, `project_id`, `milestone_id` (nullable; FK arrives Phase 4 — plain uuid now), `is_primary bool`, `created_at`, PK(issue_id,project_id). `issues.project_id` stays as the **primary project** mirror (keep board code working); all other linked projects only in this table. Backfill from existing `issues.project_id`.
 - **`issue_relations`**: `id`, `issue_id`, `related_issue_id`, `type` CHECK in (`related`,`blocks`), `created_by`, `created_at`, UNIQUE(issue_id,related_issue_id,type). `blocked_by` is the **inverse of `blocks`** (store one row; UI shows both ends). Reject self-links and `blocks` cycles (detect via recursive CTE).
-- **`issue_activity`** (append-only like audit): `id`, `issue_id`, `actor_id` (user), `actor_app_id` (nullable, Phase 7), `type` (`created|title|description|state|priority|assignee|estimate|due_date|label_added|label_removed|project_added|project_removed|relation_added|relation_removed|parent|cycle|sprint|release|comment|link_added|branch_linked|pr_linked|delegate`), `from_value jsonb`, `to_value jsonb`, `created_at`; index (issue_id, created_at).
+- **`issue_activity`** (append-only like audit): `id`, `issue_id`, `actor_id` (user), `actor_app_id` (nullable, Phase 7), `type` (`created|title|description|state|priority|assignee|estimate|due_date|label_added|label_removed|project_added|project_removed|relation_added|relation_removed|parent|cycle|release|comment|link_added|branch_linked|pr_linked|delegate`), `from_value jsonb`, `to_value jsonb`, `created_at`; index (issue_id, created_at).
 - **`issue_resources`**: `id`, `issue_id`, `kind` (`link|attachment|pr|branch`), `title`, `url`, `media_id`, `created_by`, `created_at`.
 - `labels` (already global, `name` unique): add `description text`, `parent_id uuid` (label groups), `scope text DEFAULT 'issue'` (`issue|project`), `archived_at`; relax unique to `(scope, lower(name))`. `labels` are **workspace-global** — usable on any issue/board/team (no team scoping required; optional `team_id` nullable for team-only labels).
 - **`issue_templates`**: `id`, `name`, `description`, `team_id` (null = workspace), `title_template text`, `body_md text`, `label_ids uuid[]`, `defaults jsonb` (`{state,priority,estimate,assigneeId,projectId,dueOffsetDays}`), `created_by`, `archived_at`, timestamps.
@@ -431,8 +433,8 @@ Add tools: `get_issue_activity`, `add_issue_comment`, `link_issues(issueId, rela
 - **Default workflow** seeded = Backlog→Todo→In Progress→Done with all-to-all transitions; example template "Release flow": `To-Do → In Progress → Ready to Release → Released` (Released has `is_release=true`, completed category, transition into it prompts the **optional release date**). Existing issues backfilled to the default workflow state matching `issues.state`.
 - **Compatibility rule:** `issues.state` (enum `workflow_state`) is **kept and auto-derived** from `workflow_states.category` (`backlog→Backlog`, `unstarted→Todo`, `started→In Progress`, `completed|canceled→Done`) so Kanban, MCP, GitHub webhook transitions and Better Stack flows keep working. Transitions are enforced in `queries/issues.ts#transitionIssue(issueId, toStateId)`; webhook-driven transitions go through the same function (map to the first state in the category when the exact transition is not allowed → log and skip).
 **Releases (Jira-style tag release)** — **`releases`** (`id, name, version, tag_name, repo_id` (FK arrives Phase 5; nullable uuid now)`, target_sha, release_date, status` (`unreleased|released|archived`), `notes_md, created_by`), **`release_issues`** (release_id, issue_id), `issues.release_id` convenience. Marking `released` moves linked issues whose workflow has an `is_release` state into it (with optional release date). GitHub tag/release creation is wired in Phase 5 (§5.4).
-**Sprints (Jira-style, manual)** — **`sprints`** (`id, team_id, board_id, name, goal, starts_at, ends_at, status` (`planned|active|completed`), `completed_at, created_by`), `issues.sprint_id`. One active sprint per team/board; completing prompts **move unfinished to backlog or next sprint**; sprint backlog = issues with `sprint_id IS NULL` on that team.
-**Cycles (Linear-style, distinct from Sprints)** — `cycles` add `team_id uuid`, `number int`, `auto_generated bool`, `status`, `completed_at`; **`team_cycle_settings`** (`team_id PK, enabled, duration_weeks 1..8, start_day smallint, cooldown_weeks smallint DEFAULT 0, upcoming_count smallint DEFAULT 2, auto_add_started bool, rollover_unfinished bool DEFAULT true`); **`cycle_daily_stats`** (`cycle_id, day, scope, started, completed`). Sub-teams with `inherit.cycles=true` use the parent's cycle rows. Cooldown dates cannot receive issues. **Cycles and Sprints coexist**: sprints are manual & release-linked; cycles are automatic, release-independent, and a team may use either/both (UI shows only enabled ones).
+~~**Sprints (Jira-style, manual)**~~ — **Removed in 0018; Cycles are the sole timebox.** Historical spec: **`sprints`** (`id, team_id, board_id, name, goal, starts_at, ends_at, status` (`planned|active|completed`), `completed_at, created_by`), `issues.sprint_id`. One active sprint per team/board; completing prompts **move unfinished to backlog or next sprint**; sprint backlog = issues with `sprint_id IS NULL` on that team.
+**Cycles (Linear-style; the only timebox primitive)** — `cycles` add `team_id uuid`, `number int`, `auto_generated bool`, `status`, `completed_at`; **`team_cycle_settings`** (`team_id PK, enabled, duration_weeks 1..8, start_day smallint, cooldown_weeks smallint DEFAULT 0, upcoming_count smallint DEFAULT 2, auto_add_started bool, rollover_unfinished bool DEFAULT true`); **`cycle_daily_stats`** (`cycle_id, day, scope, started, completed`). Sub-teams with `inherit.cycles=true` use the parent's cycle rows. Cooldown dates cannot receive issues. **Cycles and Sprints coexist**: sprints are manual & release-linked; cycles are automatic, release-independent, and a team may use either/both (UI shows only enabled ones).
 
 ### 4.2 Packages
 - `@cline/config`: `PROJECT_STATUS_CATEGORIES`, `HEALTH_VALUES`, `INITIATIVE_STATUSES`, `WORKFLOW_CATEGORIES`, `CATEGORY_TO_LEGACY_STATE`, `MAX_INITIATIVE_DEPTH=5`, `CYCLE_MAX_WEEKS=8`.
@@ -448,14 +450,14 @@ Add tools: `get_issue_activity`, `add_issue_comment`, `link_issues(issueId, rela
 - **Views** `app/(app)/views/page.tsx` (list: personal/team/workspace) + `views/[id]/page.tsx` (board/list rendering `runView`) + filter-bar editor "Save as view"; seeded "All issues" workspace view.
 - **Workflow-driven board:** `components/kanban/board.tsx` builds columns from the board/project's workflow (falls back to default 4); drag enforces `workflow_transitions` (invalid drop = toast); moving into an `is_release` state opens the optional **release date** popover.
 - **Releases** `app/(app)/releases/page.tsx` + `releases/[id]/page.tsx` (create release: name/version/tag/repo/date, add issues, "Mark released").
-- **Sprints** `teams/[key]/sprints/page.tsx` (planning: sprint backlog vs sprint columns, drag issues, start/complete sprint) ; **Cycles** `app/(app)/cycles/page.tsx` + `teams/[key]/cycles/page.tsx` + `cycles/[id]/page.tsx` (progress/burn-up) + `settings/administration/teams/[key]` Cycles tab (settings).
-- Issue properties sidebar now fully shows Project+Milestone, Cycle, Sprint, Release, workflow state picker.
+- ~~**Sprints** `teams/[key]/sprints/page.tsx`~~ (removed — use Cycles); **Cycles** `app/(app)/cycles/page.tsx` + `teams/[key]/cycles/page.tsx` + `cycles/[id]/page.tsx` (progress/burn-up) + `settings/administration/teams/[key]` Cycles tab (settings).
+- Issue properties sidebar now fully shows Project+Milestone, Cycle, Release, workflow state picker.
 - Audit events for all new mutations.
 
 ### 4.4 services/mcp
 `list_projects` (with status/health), `create_project`, `post_project_update`, `list_views`, `run_view`, `list_cycles`, `list_initiatives`, `transition_issue`.
 
-- **Custom Deployment Workflow & Scripted Stage Actions (Item 62):** When an issue enters a configured workflow stage (e.g., `Ready to Release`) or a sprint completes, surface a contextual **Deploy** button. Clicking **Deploy** runs a user-defined **sandboxed JavaScript** or **shell script** (e.g., running `gh` to create a GitHub Deployment request approved on GitHub). The runner and payload (issue/sprint/project/tag metadata) must be **generic and target-agnostic** for any deployment target, with a **Script Management UI** in Workspace Settings to create, edit, test, delete, and bind scripts to workflow stages or sprint completions.
+- **Custom Deployment Workflow & Scripted Stage Actions (Item 62):** When an issue enters a configured workflow stage (e.g., `Ready to Release`), surface a contextual **Deploy** button. Clicking **Deploy** runs a user-defined **sandboxed JavaScript** or **shell script** (e.g., running `gh` to create a GitHub Deployment request approved on GitHub). The runner and payload (issue/sprint/project/tag metadata) must be **generic and target-agnostic** for any deployment target, with a **Script Management UI** in Workspace Settings to create, edit, test, delete, and bind scripts to workflow stages or sprint completions.
 - **Public Roadmap (Item 64):** Extend Foundation Phase C public publish (`/p/[slug]`) with a **read-only publicly publishable roadmap page** accessible without login, granular **opt-in visibility** per project, initiative, and issue (no public comments/interactions), and a shareable link / custom public URL.
 
 ### 4.5 Verification (Phase 4)
@@ -464,8 +466,8 @@ Add tools: `get_issue_activity`, `add_issue_comment`, `link_issues(issueId, rela
 - [ ] Initiative rolls up progress from nested sub-initiatives; statuses + health updates work; depth 6 refused.
 - [ ] Saved views: "Sales new issues" view (team + createdWithin 7d) auto-surfaces a newly created issue; "All issues" overview exists; personal/team/workspace scoping honoured.
 - [ ] Custom workflow `To-Do → In Progress → Ready to Release → Released` assigned to a project: board columns follow it, illegal transition blocked, release date prompt appears, `issues.state` derives correctly; GitHub webhook/MCP transitions still work.
-- [ ] Release created, issues linked, marked released. Sprint planned/started/completed with carry-over choice.
-- [ ] Cycles: enabled for a team, upcoming cycles auto-generated (1–8 wks, cooldown honoured), unfinished issues roll over, started issues auto-added, burn-up renders; sprints unaffected.
+- [ ] Release created, issues linked, marked released. ~~Sprint planned/started/completed with carry-over choice.~~ (Sprints removed.)
+- [ ] Cycles: enabled for a team, upcoming cycles auto-generated (1–8 wks, cooldown honoured), unfinished issues roll over, started issues auto-added, burn-up renders.
 - [ ] Baseline checks.
 - **Commit:** `feat(phase-4): projects, initiatives, saved views, workflows, releases, sprints, cycles`
 
@@ -617,7 +619,7 @@ OAuth-token auth; tools `delegate_issue`, `list_delegated_issues`, `post_agent_c
 - Call sites to instrument: `/api/v1` middleware (api_calls), `queries/issues.ts`, `docs.ts`, `comments`, `media.ts`, MCP calls, logins.
 - `@cline/integrations/src/importers/{index,types,jira,linear}.ts` — common `Importer` interface **for exactly Jira and Linear** (no generic multi-platform framework): `preview()`, `run()`, with mappers; `adf-to-markdown.ts` (Jira ADF), Linear Markdown passthrough.
   - **Linear importer:** Linear GraphQL API with user-supplied read-only API key (or Linear JSON/CSV export upload) → teams, projects (+ milestones/status), issues (state→category map, priority, estimate, labels, parent, relations, cycle optional), labels, comments (author mapped by email, else `imported_author_name` preserved in body footer), attachments as resources.
-  - **Jira importer:** Jira Cloud REST v3 (site URL + email + API token) or JSON export → projects→teams/projects, issues (issue types→labels, statuses→workflow category map, priority, story points→estimate, sprints→sprints optionally), labels, comments (ADF→Markdown), issue links→relations.
+  - **Jira importer:** Jira Cloud REST v3 (site URL + email + API token) or JSON export → projects→teams/projects, issues (issue types→labels, statuses→workflow category map, priority, story points→estimate, Jira sprints→Cline cycles matched by name), labels, comments (ADF→Markdown), issue links→relations.
 - `@cline/helpers`: `export-format.ts` (versioned envelope), `import-mapping.ts`.
 
 ### 8.3 apps/web
@@ -752,8 +754,8 @@ Full MCP-everything surface (§B.2 Item 66) in `services/mcp`, with `zod` valida
 | Initiatives + sub-initiatives (statuses, health, rolled-up progress) | 4 |
 | Custom saved views (sales view, global overview) | 4 |
 | Jira-style workflow pipelines per project/board + optional release date | 4 |
-| Tag releases; Sprints | 4 (+5.4.7 GitHub tag) |
-| Linear-style Cycles (distinct from Sprints) | 4 |
+| Tag releases (Sprints removed in favor of Cycles) | 4 (+5.4.7 GitHub tag) |
+| Linear-style Cycles (sole timebox primitive) | 4 |
 | Linear 1:1 parity target (products, projects, views, automation, teams) | 4, 5, 8.4 audit |
 | Unified Inbox with webhook events (R4) | 5 |
 | Branch-to-ticket auto-linking; repository-to-board sync | 5.4 |

@@ -54,14 +54,10 @@ function consumeIssue(doc: NormalizedImport, raw: unknown, index: number) {
   const category = asRecord(status?.statusCategory);
   const assignee = personOf(fields.assignee);
   rememberUser(doc, assignee.email, assignee.name);
-  const sprintRaw = fields.sprint ?? fields.customfield_10020;
-  const sprints = asArray(sprintRaw);
-  const sprint = asRecord(sprints[0] ?? sprintRaw);
-  const sprintName = textOf(sprint?.name) || (typeof sprintRaw === "string" ? sprintRaw : "");
-  if (sprintName) {
-    const sprintId = textOf(sprint?.id) || sprintName.toLowerCase();
-    if (!doc.sprints.some((item) => item.sourceId === sprintId)) doc.sprints.push({ sourceId: sprintId, name: sprintName, teamSourceId: projectId });
-  }
+  // Jira sprints map onto Cline cycles (matched by name on the imported team).
+  const jiraSprintRaw = fields.sprint ?? fields.customfield_10020;
+  const jiraSprint = asRecord(asArray(jiraSprintRaw)[0] ?? jiraSprintRaw);
+  const cycleName = textOf(jiraSprint?.name) || (typeof jiraSprintRaw === "string" ? jiraSprintRaw : "");
   const parent = asRecord(fields.parent);
   doc.issues.push({
     sourceId,
@@ -77,8 +73,7 @@ function consumeIssue(doc: NormalizedImport, raw: unknown, index: number) {
     labelNames: [typeName, ...labels].map((label) => label.trim()).filter(Boolean),
     assigneeEmail: assignee.email,
     assigneeName: assignee.name,
-    sprintName,
-    cycleName: "",
+    cycleName,
   });
   const comments = asArray(asRecord(fields.comment)?.comments ?? fields.comments);
   comments.forEach((comment, commentIndex) => {

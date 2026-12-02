@@ -5,18 +5,15 @@ import {
   createIssueComment,
   createProject,
   createProjectMilestone,
-  createSprint,
   createTeam,
   ensureLabel,
   findIssueByExternalKey,
   findUserByEmail,
   getTeamByKey,
   linkIssues,
-  listSprints,
   listTeamCycles,
   lookupImport,
   rememberImport,
-  setIssueSprint,
   updateIssue,
 } from "@cline/db";
 import { importFooter, sourceLabel, type ImportStats, type NormalizedImport } from "@cline/helpers";
@@ -48,7 +45,6 @@ export async function applyImport(input: {
   source: ImportSource;
   doc: NormalizedImport;
   actorId: string;
-  includeSprints: boolean;
   matched: Map<string, string>;
   stats: ImportStats;
 }): Promise<void> {
@@ -129,30 +125,6 @@ export async function applyImport(input: {
     bump(stats.created, "labels");
   }
 
-  const sprints = new Map<string, string>();
-  if (input.includeSprints) {
-    for (const sprint of doc.sprints) {
-      const existing = await mapped(source, "sprint", sprint.sourceId);
-      if (existing) {
-        sprints.set(sprint.name.toLowerCase(), existing);
-        bump(stats.skipped, "sprints");
-        continue;
-      }
-      const teamId = sprint.teamSourceId ? teams.get(sprint.teamSourceId) ?? null : null;
-      const found = (await listSprints({ teamId })).find((item) => item.name.toLowerCase() === sprint.name.toLowerCase());
-      if (found) {
-        sprints.set(sprint.name.toLowerCase(), found.id);
-        await remember(source, "sprint", sprint.sourceId, "sprints", found.id);
-        bump(stats.skipped, "sprints");
-        continue;
-      }
-      const created = await createSprint({ name: sprint.name, teamId, createdBy: actorId });
-      sprints.set(sprint.name.toLowerCase(), created.id);
-      await remember(source, "sprint", sprint.sourceId, "sprints", created.id);
-      bump(stats.created, "sprints");
-    }
-  }
-
   const issues = new Map<string, string>();
   for (const issue of doc.issues) {
     const externalKey = `${source}:${issue.key || issue.sourceId}`;
@@ -194,10 +166,6 @@ export async function applyImport(input: {
     issues.set(issue.sourceId, created.id);
     await remember(source, "issue", issue.sourceId, "issues", created.id);
     bump(stats.created, "issues");
-    if (input.includeSprints && issue.sprintName) {
-      const sprintId = sprints.get(issue.sprintName.toLowerCase());
-      if (sprintId) await setIssueSprint(created.id, sprintId, actorId).catch(() => undefined);
-    }
     if (issue.cycleName && teamId) {
       const cycles = await listTeamCycles(teamId);
       const cycle = cycles.find((item) => item.name.toLowerCase() === issue.cycleName.toLowerCase());

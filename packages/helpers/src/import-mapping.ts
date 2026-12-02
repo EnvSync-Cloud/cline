@@ -35,7 +35,6 @@ export type NormalizedIssue = {
   labelNames: string[];
   assigneeEmail: string;
   assigneeName: string;
-  sprintName: string;
   cycleName: string;
 };
 export type NormalizedImport = {
@@ -47,7 +46,6 @@ export type NormalizedImport = {
   comments: { sourceId: string; issueSourceId: string; body: string; email: string; name: string }[];
   relations: { sourceId: string; fromSourceId: string; toSourceId: string; direction: "out-blocks" | "in-blocks" | "related" }[];
   attachments: { sourceId: string; issueSourceId: string; title: string; url: string }[];
-  sprints: { sourceId: string; name: string; teamSourceId: string | null }[];
   users: { email: string; name: string }[];
   warnings: ImportWarning[];
 };
@@ -62,7 +60,6 @@ export function emptyImport(): NormalizedImport {
     comments: [],
     relations: [],
     attachments: [],
-    sprints: [],
     users: [],
     warnings: [],
   };
@@ -78,7 +75,6 @@ export function countNormalized(doc: NormalizedImport): Record<string, number> {
     comments: doc.comments.length,
     relations: doc.relations.length,
     attachments: doc.attachments.length,
-    sprints: doc.sprints.length,
     users: doc.users.length,
   };
 }

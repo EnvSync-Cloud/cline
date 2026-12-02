@@ -11,7 +11,7 @@ Marks compare this workspace with the Linear product areas called out in `PLAN.m
 | Views | ✅ | Saved views, filters, team view routes. |
 | Teams | ✅ | Shortcodes, hierarchy, members, per-team settings. |
 | Cycles | ✅ | Team cycles, rollover job, `/cycles`. |
-| Sprints | 🟡 | Sprint model and optional Jira sprint import. Not a Linear concept. |
+| Sprints | ❌ | Removed in favor of Cycles (sole timebox). Jira sprints import as cycles by name. |
 | Documents | ✅ | Pages, BlockSuite, Yjs sync, templates. |
 | Inbox | ✅ | Notifications and inbox filters. |
 | Pulse | 🟡 | Feed exists at `/pulse`. Not a full Linear Pulse analytics suite. |

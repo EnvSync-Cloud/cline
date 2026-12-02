@@ -37,8 +37,6 @@ export type BoardIssue = {
   labels: BoardLabel[];
   workflowStateId: string | null;
   workflowStateName: string | null;
-  sprintId: string | null;
-  sprintName: string | null;
   releaseId: string | null;
   releaseName: string | null;
   releaseDate: string | null;

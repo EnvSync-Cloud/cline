@@ -46,7 +46,6 @@ export const issues = pgTable("issues", {
   workflowStateId: uuid("workflow_state_id"),
   releaseDate: date("release_date"),
   releaseId: uuid("release_id"),
-  sprintId: uuid("sprint_id"),
   publicOnRoadmap: boolean("public_on_roadmap").notNull().default(false),
   delegateAppId: uuid("delegate_app_id"),
   delegatedBy: uuid("delegated_by").references(() => users.id, { onDelete: "set null" }),

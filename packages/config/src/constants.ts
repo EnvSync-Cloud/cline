@@ -211,7 +211,6 @@ export const ACTIVITY_TYPES = [
   "parent",
   "cycle",
   "team",
-  "sprint",
   "release",
   "comment",
   "link_added",
@@ -269,16 +268,13 @@ export type WorkflowScope = (typeof WORKFLOW_SCOPES)[number];
 export const RELEASE_STATUSES = ["unreleased", "released", "archived"] as const;
 export type ReleaseStatus = (typeof RELEASE_STATUSES)[number];
 
-export const SPRINT_STATUSES = ["planned", "active", "completed"] as const;
-export type SprintStatus = (typeof SPRINT_STATUSES)[number];
-
 export const CYCLE_STATUSES = ["upcoming", "active", "completed"] as const;
 export type CycleStatus = (typeof CYCLE_STATUSES)[number];
 
 export const DEPLOY_LANGUAGES = ["javascript", "shell"] as const;
 export type DeployLanguage = (typeof DEPLOY_LANGUAGES)[number];
 
-export const DEPLOY_TRIGGERS = ["workflow_stage", "sprint_complete"] as const;
+export const DEPLOY_TRIGGERS = ["workflow_stage"] as const;
 export type DeployTrigger = (typeof DEPLOY_TRIGGERS)[number];
 
 /** Legacy `projects.status` text mirrored from the status category. */

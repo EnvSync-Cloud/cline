@@ -17,7 +17,6 @@ import {
 
 export type ViewListRow = IssueRow & {
   cycleId: string | null;
-  sprintId: string | null;
   releaseId: string | null;
   state: string;
 };
@@ -75,7 +74,6 @@ function toRow(
     subIssues: subIssues.get(issue.id) ?? [],
     context,
     cycleId: issue.cycleId,
-    sprintId: issue.sprintId,
     releaseId: issue.releaseId,
     state: issue.state,
   };

@@ -5,7 +5,7 @@ import { cn, toast } from "@cline/ui";
 import { Plug, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { SettingsPage, SettingsSwitch, settingsButtonClass, settingsInputClass, settingsPrimaryButtonClass } from "./settings-card";
+import { SettingsSwitch, settingsButtonClass, settingsInputClass, settingsPrimaryButtonClass } from "./settings-card";
 import { RowMenu, RowSelect, SettingsList, relativeDate, settingsGhostButtonClass } from "./settings-kit";
 
 type Workspace = Awaited<ReturnType<typeof loadWorkspaceConnectorsAction>>;
@@ -124,7 +124,7 @@ export function McpAdminPanel() {
   const canSave = name.trim() && url.trim() && (authType === "none" || (secret && (authType !== "header" || headerName.trim())));
 
   return (
-    <SettingsPage title="MCP connectors" description="Connect Model Context Protocol servers so agents can use their tools across the workspace.">
+    <>
       {error ? <p className="rounded-md border border-red-500/20 bg-red-500/[0.05] px-3 py-2 text-[13px] text-red-300">{error}</p> : null}
 
       <Section
@@ -246,6 +246,6 @@ export function McpAdminPanel() {
           })}
         </Section>
       ) : null}
-    </SettingsPage>
+    </>
   );
 }

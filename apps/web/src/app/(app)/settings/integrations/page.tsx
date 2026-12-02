@@ -1,4 +1,6 @@
+import { McpConnectClient } from "@/components/settings/mcp-connect-client";
 import { SettingsShell } from "@/components/settings/settings-kit";
+import { resolveMcpServerUrl } from "@/lib/mcp-server-url";
 import { listIntegrations, listProjectWebhooks } from "@cline/db";
 import { CalendarDays, ChevronRight, Github, MessageCircle, Slack } from "lucide-react";
 import Link from "next/link";
@@ -16,8 +18,10 @@ const CARDS: { provider: "github" | "discord" | "slack" | "google_calendar"; lab
 export default async function IntegrationsPage() {
   const [integrations, hooks] = await Promise.all([listIntegrations(), listProjectWebhooks()]);
   const byProvider = new Map(integrations.map((item) => [item.provider, item]));
+  const serverUrl = resolveMcpServerUrl();
   return (
     <SettingsShell title="Integrations" description="Connect Cline to the tools your team already uses. Tokens stay encrypted and are never shown here.">
+      <McpConnectClient serverUrl={serverUrl} />
       <section>
         <h2 className="mb-2 px-0.5 text-[13px] font-medium text-foreground">Workspace integrations</h2>
         <div className="overflow-hidden rounded-[8px] border border-[#24252a] bg-[#17181b]">
@@ -48,6 +52,13 @@ export default async function IntegrationsPage() {
             );
           })}
         </div>
+        <p className="mt-3 px-0.5 text-[12px] text-[#8a8b91]">
+          Admins can also{" "}
+          <Link href="/settings/administration/mcp" className="text-[#a5b4fc] hover:underline">
+            manage workspace MCP connectors
+          </Link>
+          .
+        </p>
       </section>
     </SettingsShell>
   );

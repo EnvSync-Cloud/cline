@@ -1,0 +1,51 @@
+"use client";
+
+import { cn } from "@cline/ui";
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+export function NavItem({
+  href,
+  icon,
+  label,
+  active,
+  count,
+  nested,
+  badge,
+  onClick,
+}: {
+  href?: string;
+  icon?: ReactNode;
+  label: string;
+  active?: boolean;
+  count?: number;
+  nested?: boolean;
+  badge?: number;
+  onClick?: () => void;
+}) {
+  const className = cn(
+    "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[13px]",
+    nested && "pl-7",
+    active ? "bg-sidebar-accent text-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground",
+  );
+  const body = (
+    <>
+      {icon ? <span className="text-muted-foreground">{icon}</span> : null}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {badge && badge > 0 ? <span className="rounded-full bg-primary px-1.5 text-[10px] font-medium text-primary-foreground">{badge}</span> : null}
+      {count !== undefined ? <span className="text-[11px] tabular-nums text-muted-foreground">{count}</span> : null}
+    </>
+  );
+  if (!href) {
+    return (
+      <button type="button" onClick={onClick} className={className}>
+        {body}
+      </button>
+    );
+  }
+  return (
+    <Link href={href} className={className} onClick={onClick}>
+      {body}
+    </Link>
+  );
+}

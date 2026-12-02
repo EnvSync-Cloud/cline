@@ -91,12 +91,21 @@ export async function completeOidcLogin(callbackUrl: URL, checks: { expectedStat
   return { email: email.toLowerCase(), sub, name, picture };
 }
 
-/** Existing members may return. New accounts require a single-use invite for the same email. */
-export async function assertInviteAllowlist(profile: OidcProfile, inviteToken: string | null): Promise<"member" | "invite"> {
+/** Existing active members may return. New accounts require a single-use invite or a live invite link. */
+export async function assertInviteAllowlist(
+  profile: OidcProfile,
+  inviteToken: string | null,
+  inviteLinkToken: string | null = null,
+): Promise<"member" | "invite" | "invite_link"> {
   const existing = await findUserByEmail(profile.email);
-  if (existing) return "member";
-  if (!inviteToken) throw new Error("An invite is required");
-  const invite = await findValidInvite(profile.email, inviteToken);
-  if (!invite) throw new Error("The invite is missing, expired, or already used");
-  return "invite";
+  if (existing) {
+    if (existing.status !== "active") throw new Error("This account is suspended");
+    return "member";
+  }
+  if (inviteToken) {
+    const invite = await findValidInvite(profile.email, inviteToken);
+    if (invite) return "invite";
+  }
+  if (inviteLinkToken) return "invite_link";
+  throw new Error("An invite is required");
 }

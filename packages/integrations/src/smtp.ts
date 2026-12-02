@@ -17,15 +17,16 @@ export function smtpConfigured(): boolean {
   return Boolean(getEnv().SMTP_HOST);
 }
 
-export async function sendInviteEmail(to: string, inviteUrl: string): Promise<void> {
+export async function sendInviteEmail(to: string, inviteUrl: string, workspaceName = "Cline"): Promise<void> {
   const env = getEnv();
   const mailer = transport();
   if (!mailer) throw new Error("SMTP is not configured");
+  const name = workspaceName.trim() || "Cline";
   await mailer.sendMail({
     from: env.SMTP_FROM,
     to,
-    subject: "You're invited to Cline",
-    text: `You have been invited to Cline. This link works once:\n\n${inviteUrl}\n`,
+    subject: `You're invited to ${name}`,
+    text: `You have been invited to ${name}. This link works once:\n\n${inviteUrl}\n`,
   });
 }
 

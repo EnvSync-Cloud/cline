@@ -15,8 +15,56 @@ export type MemberRole = (typeof MEMBER_ROLES)[number];
 export const DOC_KINDS = ["page", "issue_description"] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 
-export const MEDIA_OWNER_TYPES = ["doc", "issue"] as const;
+export const MEDIA_OWNER_TYPES = ["doc", "issue", "workspace"] as const;
 export type MediaOwnerType = (typeof MEDIA_OWNER_TYPES)[number];
+
+export const TEAM_VISIBILITY = ["public", "restricted", "private"] as const;
+export type TeamVisibility = (typeof TEAM_VISIBILITY)[number];
+
+export const USER_STATUS = ["active", "suspended", "removed"] as const;
+export type UserStatus = (typeof USER_STATUS)[number];
+
+export const MAX_TEAM_DEPTH = 5;
+
+export const DOMAIN_POLICIES = ["restrict_invites", "off"] as const;
+export type DomainPolicy = (typeof DOMAIN_POLICIES)[number];
+
+/** Event types permitted to fan out to external channels. Empty workspace list keeps current behaviour. */
+export const APPROVED_EVENT_TYPES = [
+  "issue.created",
+  "issue.state_changed",
+  "project.status_changed",
+  "project.update_created",
+  "member.invited",
+  "member.suspended",
+  "webhook.github",
+  "webhook.betterstack",
+] as const;
+export type ApprovedEventType = (typeof APPROVED_EVENT_TYPES)[number];
+
+/** Uppercase letter, then 1–5 letters or digits. `teams.key` is this shortcode. */
+export const TEAM_KEY_REGEX = /^[A-Z][A-Z0-9]{1,5}$/;
+
+export const INVITE_LINK_COOKIE = "cline_invite_link";
+
+export const TEAM_MEMBER_ROLES = ["lead", "member"] as const;
+export type TeamMemberRole = (typeof TEAM_MEMBER_ROLES)[number];
+
+export const WORKSPACE_MEDIA_OWNER_ID = "00000000-0000-4000-8000-000000000001";
+
+export type TeamInherit = {
+  workflow: boolean;
+  labels: boolean;
+  cycles: boolean;
+  estimates: boolean;
+};
+
+export const DEFAULT_TEAM_INHERIT: TeamInherit = {
+  workflow: false,
+  labels: false,
+  cycles: false,
+  estimates: false,
+};
 
 export const PUBLISH_TARGETS = ["doc", "board"] as const;
 export type PublishTarget = (typeof PUBLISH_TARGETS)[number];

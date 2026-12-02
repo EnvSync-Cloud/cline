@@ -11,6 +11,7 @@ import {
   getIssueById,
   getIssueByNumber,
   listDocsForMcp,
+  listTeamTree,
   migrate,
   updateDoc,
   updateIssue,
@@ -105,6 +106,14 @@ function createMcpServer() {
       }
     },
   );
+
+  server.tool("list_teams", "List teams and sub-teams with shortcodes.", {}, async () => {
+    try {
+      return jsonText(await listTeamTree({ id: "00000000-0000-4000-8000-000000000001", role: "admin" }));
+    } catch (error) {
+      return failure(error);
+    }
+  });
 
   server.tool("list_docs", "List documents and issue descriptions.", {}, async () => {
     try {

@@ -4,12 +4,10 @@ import { getDb } from "../client.js";
 import { users } from "../schema/auth.js";
 import { issues } from "../schema/issues.js";
 import { boards, issueViews, projects, teams } from "../schema/workspace.js";
-import type { BoardItem, ProjectItem, TeamItem, ViewItem } from "../view.js";
+import type { BoardItem, ProjectItem, ViewItem } from "../view.js";
+import { listTeams } from "./teams.js";
 
-export async function listTeams(): Promise<TeamItem[]> {
-  const rows = await getDb().select().from(teams).orderBy(asc(teams.name));
-  return rows.map((team) => ({ id: team.id, name: team.name, key: team.key, color: team.color }));
-}
+export { createTeam, listTeams } from "./teams.js";
 
 export async function listBoards(): Promise<BoardItem[]> {
   const rows = await getDb().select().from(boards).orderBy(asc(boards.rank), asc(boards.name));
@@ -102,18 +100,6 @@ export async function listWorkspace(teamId?: string | null) {
     listTeamIssueCounts(),
   ]);
   return { teams: teamRows, boards: boardRows, projects: projectRows, views: viewRows, teamCounts };
-}
-
-export async function createTeam(input: { name: string; key: string; color?: string }): Promise<TeamItem> {
-  const key = input.key.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
-  if (!input.name.trim() || key.length < 2) throw new Error("A team needs a name and a short key.");
-  const [team] = await getDb()
-    .insert(teams)
-    .values({ name: input.name.trim(), key, color: input.color || "#5e6ad2" })
-    .returning();
-  if (!team) throw new Error("Failed to create the team");
-  await getDb().insert(boards).values({ teamId: team.id, name: "General", rank: "a0" });
-  return { id: team.id, name: team.name, key: team.key, color: team.color };
 }
 
 export async function createBoard(input: { name: string; teamId?: string | null }): Promise<BoardItem> {

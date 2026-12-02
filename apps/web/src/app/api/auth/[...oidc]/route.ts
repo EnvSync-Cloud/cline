@@ -1,5 +1,6 @@
 import {
   INVITE_COOKIE,
+  INVITE_LINK_COOKIE,
   INVITE_TTL_SECONDS,
   OIDC_STATE_COOKIE,
   OIDC_VERIFIER_COOKIE,
@@ -8,7 +9,7 @@ import {
   devAuthEnabled,
   getEnv,
 } from "@cline/config";
-import { consumeInvite, createInviteRecord, createSession, deleteSessionByToken, ensureDevUser, findInviteByToken, findUserBySessionToken, findValidInvite, upsertOidcUser } from "@cline/db";
+import { addUserToTeams, assertEmailDomainAllowed, consumeInvite, createInviteRecord, createSession, deleteSessionByToken, ensureDevUser, findInviteByToken, findUserByEmail, findUserBySessionToken, findValidInvite, getWorkspaceSettings, previewInviteLink, redeemInviteLink, upsertOidcUser } from "@cline/db";
 import { generateInviteToken, generateSessionToken } from "@cline/helpers";
 import { assertInviteAllowlist, beginOidcLogin, completeOidcLogin, getOidcConfig, recordAudit, sendInviteEmail, smtpConfigured } from "@cline/integrations";
 import { cookies } from "next/headers";
@@ -72,6 +73,7 @@ export async function POST(request: Request, context: { params: Promise<{ oidc: 
 async function devLogin(request: Request) {
   if (!devAuthEnabled()) return NextResponse.json({ error: "Development sign-in is disabled" }, { status: 404 });
   const user = await ensureDevUser();
+  if (user.status !== "active") return redirectTo(request, "/suspended");
   const token = generateSessionToken();
   await createSession(user.id, token, new Date(Date.now() + SESSION_TTL_SECONDS * 1000));
   const origin = publicOrigin(request);
@@ -104,22 +106,41 @@ async function finishLogin(request: Request) {
     const profile = await completeOidcLogin(new URL(request.url), { expectedState: state, pkceCodeVerifier: verifier });
     const env = getEnv();
     const inviteToken = jar.get(INVITE_COOKIE)?.value ?? null;
+    const inviteLinkToken = jar.get(INVITE_LINK_COOKIE)?.value ?? null;
+    const existing = await findUserByEmail(profile.email);
+    if (existing && existing.status !== "active") return redirectTo(request, "/suspended");
     const bootstrap = env.BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
     const isBootstrap = Boolean(bootstrap) && profile.email === bootstrap;
-    const gate = isBootstrap ? "member" : await assertInviteAllowlist(profile, inviteToken);
+    const gate = isBootstrap ? "member" : await assertInviteAllowlist(profile, inviteToken, inviteLinkToken);
+    const invite = gate === "invite" && inviteToken ? await findValidInvite(profile.email, inviteToken) : null;
+    let linkRole: "admin" | "member" | undefined;
+    let linkTeams: string[] = [];
+    if (gate === "invite_link") {
+      if (!inviteLinkToken) return redirectTo(request, "/login?error=invite");
+      const preview = await previewInviteLink(inviteLinkToken);
+      if (!preview.ok) return redirectTo(request, "/login?error=invite");
+      linkRole = preview.role;
+      linkTeams = preview.teamIds;
+    }
+    if (gate === "invite" || gate === "invite_link") await assertEmailDomainAllowed(profile.email);
     const user = await upsertOidcUser({
       email: profile.email,
       name: profile.name,
       avatarUrl: profile.picture,
       oidcSubject: profile.sub,
-      role: isBootstrap ? "admin" : undefined,
+      role: isBootstrap ? "admin" : invite?.role ?? linkRole,
     });
-    if (gate === "invite" && inviteToken) {
-      const invite = await findValidInvite(profile.email, inviteToken);
-      if (invite) {
-        await consumeInvite(invite.id);
-        await recordAudit({ actorId: user.id, action: "invite.accepted", entityType: "invite", entityId: invite.id, metadata: { email: profile.email } });
-      }
+    if (existing && existing.status !== "active") return redirectTo(request, "/suspended");
+    if (user.status !== "active") return redirectTo(request, "/suspended");
+    if (invite) {
+      await consumeInvite(invite.id);
+      await addUserToTeams(user.id, invite.teamIds ?? []);
+      await recordAudit({ actorId: user.id, action: "invite.accepted", entityType: "invite", entityId: invite.id, metadata: { email: profile.email } });
+    }
+    if (gate === "invite_link" && inviteLinkToken && !existing) {
+      await redeemInviteLink(inviteLinkToken, user.id, profile.email);
+      await addUserToTeams(user.id, linkTeams);
+      await recordAudit({ actorId: user.id, action: "invite_link.redeemed", entityType: "invite_link", entityId: user.id, metadata: { email: profile.email } });
     }
     const token = generateSessionToken();
     await createSession(user.id, token, new Date(Date.now() + SESSION_TTL_SECONDS * 1000));
@@ -129,6 +150,7 @@ async function finishLogin(request: Request) {
     response.cookies.delete(OIDC_STATE_COOKIE);
     response.cookies.delete(OIDC_VERIFIER_COOKIE);
     response.cookies.delete(INVITE_COOKIE);
+    response.cookies.delete(INVITE_LINK_COOKIE);
     return response;
   } catch (error) {
     console.error("[auth] callback failed", error instanceof Error ? error.message : error);
@@ -169,6 +191,7 @@ async function createInvite(request: Request) {
   }
   const token = generateInviteToken();
   const inviteUrl = `${env.APP_ORIGIN}/api/auth/invite?token=${encodeURIComponent(token)}`;
+  const settings = await getWorkspaceSettings();
   await createInviteRecord({
     email,
     rawToken: token,
@@ -178,7 +201,7 @@ async function createInvite(request: Request) {
   let emailed = false;
   if (smtpConfigured()) {
     try {
-      await sendInviteEmail(email, inviteUrl);
+      await sendInviteEmail(email, inviteUrl, settings.name);
       emailed = true;
     } catch (error) {
       console.error("[invite] smtp failed", error instanceof Error ? error.message : error);

@@ -1,20 +1,24 @@
+import { getAccountSession } from "@/lib/auth";
+import { AppShell } from "@/components/shell/app-shell";
 import { devAuthEnabled } from "@cline/config";
-import { listWorkspace, migrate } from "@cline/db";
+import { getWorkspaceSettings, listTeamTree, migrate } from "@cline/db";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
-import { AppShell } from "@/components/shell/app-shell";
-import { getSession } from "@/lib/auth";
 import { Suspense } from "react";
 
 export const dynamic = "force-dynamic";
 
 export default async function WorkspaceLayout({ children }: { children: ReactNode }) {
-  let session: Awaited<ReturnType<typeof getSession>> = null;
-  let workspace: Awaited<ReturnType<typeof listWorkspace>> | null = null;
+  let session: Awaited<ReturnType<typeof getAccountSession>> = null;
+  let settings: Awaited<ReturnType<typeof getWorkspaceSettings>> | null = null;
+  let teams: Awaited<ReturnType<typeof listTeamTree>> = [];
   try {
     await migrate();
-    session = await getSession();
-    if (session) workspace = await listWorkspace();
+    session = await getAccountSession();
+    if (session && session.user.status === "active") {
+      settings = await getWorkspaceSettings();
+      teams = await listTeamTree({ id: session.user.id, role: session.user.role });
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Database unavailable";
     return (
@@ -25,6 +29,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
       </main>
     );
   }
+  if (session && session.user.status !== "active") redirect("/suspended");
   if (!session) {
     if (devAuthEnabled()) redirect("/api/auth/dev");
     redirect("/login");
@@ -35,11 +40,10 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
         email={session.user.email}
         name={session.user.name}
         userId={session.user.id}
-        teams={workspace?.teams ?? []}
-        boards={workspace?.boards ?? []}
-        views={workspace?.views ?? []}
-        projects={workspace?.projects ?? []}
-        teamCounts={workspace?.teamCounts ?? {}}
+        role={session.user.role}
+        workspaceName={settings?.name ?? "Cline"}
+        logoUrl={settings?.logoMediaId ? `/api/media/${settings.logoMediaId}` : null}
+        teams={teams}
       >
         {children}
       </AppShell>

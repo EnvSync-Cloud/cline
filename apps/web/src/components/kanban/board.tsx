@@ -112,7 +112,10 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   const [paletteQuery, setPaletteQuery] = useState("");
   const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
   const [searching, setSearching] = useState(false);
-  const issueParam = useSearchParams().get("issue");
+  const search = useSearchParams();
+  const issueParam = search.get("issue");
+  const paletteParam = search.get("palette");
+  const composeParam = search.get("compose");
   const dragged = useRef(false);
   const issuesRef = useRef(issues);
   issuesRef.current = issues;
@@ -218,6 +221,16 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   }
 
   useEffect(() => {
+    if (paletteParam) setPaletteOpen(true);
+  }, [paletteParam]);
+
+  useEffect(() => {
+    if (!composeParam) return;
+    const state = issuesRef.current.find((issue) => issue.id === selectedId)?.state ?? "Backlog";
+    void createIn(state);
+  }, [composeParam]);
+
+  useEffect(() => {
     if (!issueParam) return;
     let cancelled = false;
     const existing = issuesRef.current.find((issue) => issue.id === issueParam);
@@ -266,6 +279,20 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
       window.clearTimeout(handle);
     };
   }, [paletteOpen, paletteQuery]);
+
+  useEffect(() => {
+    const onPalette = () => setPaletteOpen(true);
+    const onCompose = () => {
+      const state = issuesRef.current.find((issue) => issue.id === selectedId)?.state ?? "Backlog";
+      void createIn(state);
+    };
+    window.addEventListener("cline:open-palette", onPalette);
+    window.addEventListener("cline:compose", onCompose);
+    return () => {
+      window.removeEventListener("cline:open-palette", onPalette);
+      window.removeEventListener("cline:compose", onCompose);
+    };
+  }, [selectedId]);
 
   useEffect(() => {
     function blocked(ignoreSheet = false) {

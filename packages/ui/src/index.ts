@@ -1,5 +1,17 @@
+export { AlertDialog } from "./components/alert-dialog";
 export { Avatar, AvatarFallback, AvatarImage } from "./components/avatar";
+export { AvatarStack } from "./components/avatar-stack";
 export { Badge, badgeVariants } from "./components/badge";
+export { Checkbox } from "./components/checkbox";
+export { EmptyState } from "./components/empty-state";
+export { FormRow } from "./components/form-row";
+export { Input } from "./components/input";
+export { Label } from "./components/label";
+export { Switch } from "./components/switch";
+export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./components/table";
+export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/tabs";
+export { Textarea } from "./components/textarea";
+export { toast, Toaster } from "./components/toaster";
 export { Button, buttonVariants } from "./components/button";
 export { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from "./components/command";
 export { CommandPalette, type PaletteCommand } from "./components/command-palette";

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const SESSION_COOKIE = "cline_session";
 
-const PUBLIC_PREFIXES = ["/login", "/api/auth/login", "/api/auth/callback", "/api/auth/invite", "/api/auth/dev", "/api/auth/logout", "/api/webhooks/", "/p/"];
+const PUBLIC_PREFIXES = ["/login", "/suspended", "/join", "/api/auth/login", "/api/auth/callback", "/api/auth/invite", "/api/auth/dev", "/api/auth/logout", "/api/webhooks/", "/p/"];
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;

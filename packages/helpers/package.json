@@ -31,6 +31,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@cline/config": "workspace:*",
     "fractional-indexing": "3.2.0",
     "yjs": "13.6.27"
   },

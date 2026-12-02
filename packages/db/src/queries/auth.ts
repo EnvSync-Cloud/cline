@@ -1,5 +1,5 @@
 import { hashToken } from "@cline/helpers";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { getDb } from "../client.js";
 import { invites, sessions, users } from "../schema/index.js";
 
@@ -40,6 +40,12 @@ export async function ensureDevUser() {
   return created;
 }
 
+export async function findUserById(id: string) {
+  const db = getDb();
+  const rows = await db.select().from(users).where(eq(users.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
 export async function findUserByEmail(email: string) {
   const db = getDb();
   const rows = await db.select().from(users).where(eq(users.email, email.toLowerCase())).limit(1);
@@ -51,12 +57,21 @@ export async function findValidInvite(email: string, rawToken: string) {
   const rows = await db
     .select()
     .from(invites)
-    .where(and(eq(invites.tokenHash, hashToken(rawToken)), eq(invites.email, email.toLowerCase()), isNull(invites.usedAt), gt(invites.expiresAt, new Date())))
+    .where(and(eq(invites.tokenHash, hashToken(rawToken)), eq(invites.email, email.toLowerCase()), isNull(invites.usedAt), isNull(invites.revokedAt), gt(invites.expiresAt, new Date())))
     .limit(1);
   return rows[0] ?? null;
 }
 
-export async function createInviteRecord(input: { email: string; rawToken: string; invitedBy: string | null; expiresAt: Date }) {
+export async function createInviteRecord(input: {
+  email: string;
+  rawToken: string;
+  invitedBy: string | null;
+  expiresAt: Date;
+  role?: "admin" | "member";
+  teamIds?: string[];
+}) {
+  const { assertEmailDomainAllowed } = await import("./settings.js");
+  await assertEmailDomainAllowed(input.email);
   const db = getDb();
   const [invite] = await db
     .insert(invites)
@@ -65,10 +80,33 @@ export async function createInviteRecord(input: { email: string; rawToken: strin
       tokenHash: hashToken(input.rawToken),
       invitedBy: input.invitedBy,
       expiresAt: input.expiresAt,
+      role: input.role ?? "member",
+      teamIds: input.teamIds ?? [],
     })
     .returning();
   if (!invite) throw new Error("Failed to create invite");
   return invite;
+}
+
+export async function listOpenInvites() {
+  const db = getDb();
+  return db.select().from(invites).where(isNull(invites.usedAt)).orderBy(sql`${invites.createdAt} desc`);
+}
+
+export async function revokeInvite(id: string) {
+  const db = getDb();
+  const rows = await db.update(invites).set({ revokedAt: new Date() }).where(and(eq(invites.id, id), isNull(invites.usedAt), isNull(invites.revokedAt))).returning();
+  return rows[0] ?? null;
+}
+
+export async function replaceInviteToken(id: string, rawToken: string, expiresAt: Date) {
+  const db = getDb();
+  const rows = await db
+    .update(invites)
+    .set({ tokenHash: hashToken(rawToken), expiresAt, revokedAt: null })
+    .where(and(eq(invites.id, id), isNull(invites.usedAt)))
+    .returning();
+  return rows[0] ?? null;
 }
 
 export async function consumeInvite(id: string) {
@@ -137,7 +175,7 @@ export async function findInviteByToken(rawToken: string) {
   const rows = await db
     .select()
     .from(invites)
-    .where(and(eq(invites.tokenHash, hashToken(rawToken)), isNull(invites.usedAt), gt(invites.expiresAt, new Date())))
+    .where(and(eq(invites.tokenHash, hashToken(rawToken)), isNull(invites.usedAt), isNull(invites.revokedAt), gt(invites.expiresAt, new Date())))
     .limit(1);
   return rows[0] ?? null;
 }

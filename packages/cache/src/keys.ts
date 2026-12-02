@@ -1,3 +1,7 @@
+export function workspaceSettings(): string {
+  return "workspace:settings";
+}
+
 export function docTextKey(docId: string): string {
   return `doc:text:${docId}`;
 }

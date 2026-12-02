@@ -704,3 +704,9 @@ OAuth-token auth; tools `delegate_issue`, `list_delegated_issues`, `post_agent_c
 4. Never stop, restart or build over the running `next dev` / sync / MCP processes (`pnpm typecheck` + `pnpm build:packages` only).
 5. If something conflicts with Part A invariants or is ambiguous, prefer the invariant, record the decision as a short note in the phase's commit body, and continue; ask only for new vendors/services/deploy changes.
 6. After finishing a phase, append a dated `### Phase N status` note at the bottom of this file (what shipped, deviations, follow-ups) in the same commit.
+
+### Phase 1 status
+
+2026-12-02. Shipped the workspace shell, `workspace_settings`, member suspend/remove, email-domain policy, invite links, teams and sub-teams (depth ≤ 5), the settings rail, and Administration pages for Workspace, Members, Teams, and Permissions. Later-phase destinations are stub routes. Verified with `pnpm build:packages`, `pnpm db:migrate` twice, and `pnpm --filter web typecheck` (sync and MCP typecheck also clean).
+
+Deviations: `/my-issues` and `/teams/[key]/issues` render the existing board (mine / team filter) rather than an empty state. `/join/[token]` is a route handler so it can set the httpOnly cookie. Logo crop is a client 256×256 PNG; the server checks MIME and a 2MB cap (no sharp). Unsuspend does not restore a removed member. An empty domain list with `restrict_invites` still allows every domain. Suspend deletes sessions, so a later realtime call is 401 unless a session row remains (then 403). Creating a team is admin-only. The inbox unread badge is unwired until Phase 5. The global board still lists private-team issues; the sidebar tree and the team issues route hide teams the viewer cannot see.

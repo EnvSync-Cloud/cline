@@ -4,6 +4,23 @@ export * from "./view.js";
 export * from "./queries/auth.js";
 export * from "./queries/issues.js";
 export * from "./queries/workspace.js";
+export * from "./queries/settings.js";
+export * from "./queries/members.js";
+export * from "./queries/invite-links.js";
+export {
+  addTeamMember,
+  addUserToTeams,
+  archiveTeam,
+  getTeamByKey,
+  listTeamMembers,
+  listTeamTree,
+  listTeamsForUser,
+  moveTeam,
+  removeTeamMember,
+  setTeamMemberRole,
+  updateTeam,
+} from "./queries/teams.js";
+export type { TeamMemberRecord, TeamRecord, TeamTreeNode } from "./queries/teams.js";
 export * from "./queries/docs.js";
 export * from "./queries/media.js";
 export * from "./queries/access.js";

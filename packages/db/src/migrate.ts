@@ -5,6 +5,8 @@ import { migration0003 } from "./sql/0003_workspace.js";
 import { migration0004 } from "./sql/0004_icons.js";
 import { migration0005 } from "./sql/0005_priority.js";
 import { migration0006 } from "./sql/0006_issue_comments.js";
+import { migration0007 } from "./sql/0007_workspace_settings.js";
+import { migration0008 } from "./sql/0008_members_teams.js";
 
 const MIGRATIONS = [
   { id: "0001_init", sql: migration0001 },
@@ -13,6 +15,8 @@ const MIGRATIONS = [
   { id: "0004_icons", sql: migration0004 },
   { id: "0005_priority", sql: migration0005 },
   { id: "0006_issue_comments", sql: migration0006 },
+  { id: "0007_workspace_settings", sql: migration0007 },
+  { id: "0008_members_teams", sql: migration0008 },
 ];
 
 let skippedSearch = false;

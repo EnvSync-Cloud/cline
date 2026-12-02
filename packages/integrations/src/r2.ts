@@ -1,10 +1,12 @@
 import { PutObjectCommand, GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { getEnv } from "@cline/config";
+import { getEnv, WORKSPACE_MEDIA_OWNER_ID, type MediaOwnerType } from "@cline/config";
 import { getDb, mediaObjects } from "@cline/db";
+import { validateWorkspaceImage } from "@cline/helpers";
 import { randomUUID } from "node:crypto";
 
 export type PresignedUpload = {
+  id: string;
   uploadUrl: string;
   objectKey: string;
   headers: Record<string, string>;
@@ -23,14 +25,14 @@ function client(): S3Client | null {
   });
 }
 
-function objectKey(ownerType: "doc" | "issue", ownerId: string, fileName?: string) {
+function objectKey(ownerType: MediaOwnerType, ownerId: string, fileName?: string) {
   const safe = (fileName ?? "file").replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 80) || "file";
   return `${ownerType}/${ownerId}/${randomUUID()}-${safe}`;
 }
 
 export async function createPresignedUploadUrl(input: {
   contentType: string;
-  ownerType: "doc" | "issue";
+  ownerType: MediaOwnerType;
   ownerId: string;
   byteSize?: number | null;
   fileName?: string;
@@ -40,8 +42,10 @@ export async function createPresignedUploadUrl(input: {
   const s3 = client();
   if (!s3) throw new Error("Cloudflare R2 is not configured");
   if (!input.contentType) throw new Error("contentType is required");
-  if (input.byteSize && input.byteSize > 25 * 1024 * 1024) throw new Error("File exceeds the 25MB limit");
-  const key = objectKey(input.ownerType, input.ownerId, input.fileName);
+  const ownerId = input.ownerType === "workspace" ? WORKSPACE_MEDIA_OWNER_ID : input.ownerId;
+  if (input.ownerType === "workspace") validateWorkspaceImage({ contentType: input.contentType, byteSize: input.byteSize });
+  else if (input.byteSize && input.byteSize > 25 * 1024 * 1024) throw new Error("File exceeds the 25MB limit");
+  const key = objectKey(input.ownerType, ownerId, input.fileName);
   const uploadUrl = await getSignedUrl(
     s3,
     new PutObjectCommand({
@@ -51,15 +55,20 @@ export async function createPresignedUploadUrl(input: {
     }),
     { expiresIn: 600 },
   );
-  await getDb().insert(mediaObjects).values({
-    objectKey: key,
-    contentType: input.contentType,
-    byteSize: input.byteSize ?? null,
-    ownerType: input.ownerType,
-    ownerId: input.ownerId,
-    uploadedBy: input.uploadedBy ?? null,
-  });
+  const [media] = await getDb()
+    .insert(mediaObjects)
+    .values({
+      objectKey: key,
+      contentType: input.contentType,
+      byteSize: input.byteSize ?? null,
+      ownerType: input.ownerType,
+      ownerId,
+      uploadedBy: input.uploadedBy ?? null,
+    })
+    .returning();
+  if (!media) throw new Error("Failed to record the upload");
   return {
+    id: media.id,
     uploadUrl,
     objectKey: key,
     headers: { "content-type": input.contentType },

@@ -5,3 +5,4 @@ export * from "./workspace.js";
 export * from "./issues.js";
 export * from "./media.js";
 export * from "./audit.js";
+export * from "./settings.js";

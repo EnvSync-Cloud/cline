@@ -1,5 +1,6 @@
 import { authSecret, devAuthEnabled, getEnv, SESSION_COOKIE, SESSION_TTL_SECONDS, WS_TOKEN_TTL_SECONDS } from "@cline/config";
-import { createSession, deleteSessionByToken, ensureDevUser, findUserBySessionToken } from "@cline/db";
+import type { UserStatus } from "@cline/config";
+import { createSession, deleteSessionByToken, ensureDevUser, findUserBySessionToken, touchLastSeen } from "@cline/db";
 import { generateSessionToken, signWsToken } from "@cline/helpers";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -9,6 +10,7 @@ export type SessionUser = {
   email: string;
   name: string | null;
   role: "admin" | "member";
+  status: UserStatus;
 };
 
 const cookieOptions = {
@@ -19,19 +21,24 @@ const cookieOptions = {
   maxAge: SESSION_TTL_SECONDS,
 };
 
-export async function getSession(): Promise<{ user: SessionUser } | null> {
+function toSessionUser(user: { id: string; email: string; name: string | null; role: "admin" | "member"; status: UserStatus }): SessionUser {
+  return { id: user.id, email: user.email, name: user.name, role: user.role, status: user.status };
+}
+
+/** Returns the signed-in account even when access is suspended or removed. */
+export async function getAccountSession(): Promise<{ user: SessionUser } | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const found = await findUserBySessionToken(token);
   if (!found) return null;
-  return {
-    user: {
-      id: found.user.id,
-      email: found.user.email,
-      name: found.user.name,
-      role: found.user.role,
-    },
-  };
+  if (found.user.status === "active") void touchLastSeen(found.user.id).catch(() => undefined);
+  return { user: toSessionUser(found.user) };
+}
+
+export async function getSession(): Promise<{ user: SessionUser } | null> {
+  const session = await getAccountSession();
+  if (!session || session.user.status !== "active") return null;
+  return session;
 }
 
 export async function setSessionCookie(userId: string) {
@@ -48,10 +55,17 @@ export async function clearSessionCookie() {
 }
 
 export async function requireUser(): Promise<{ user: SessionUser }> {
-  const session = await getSession();
+  const session = await getAccountSession();
+  if (session?.user.status && session.user.status !== "active") redirect("/suspended");
   if (session) return session;
   if (devAuthEnabled()) redirect("/api/auth/dev");
   redirect("/login");
+}
+
+export async function requireAdmin(): Promise<{ user: SessionUser }> {
+  const session = await requireUser();
+  if (session.user.role !== "admin") throw new Error("Only an admin can do that.");
+  return session;
 }
 
 export async function issueWsToken(userId: string): Promise<string> {

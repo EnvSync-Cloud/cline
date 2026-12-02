@@ -1,5 +1,5 @@
 import { getEnv, authSecret } from "@cline/config";
-import { effectiveDocRole, getDocById, loadYjsSnapshot, migrate, saveYjsSnapshot } from "@cline/db";
+import { effectiveDocRole, findUserById, getDocById, loadYjsSnapshot, migrate, saveYjsSnapshot } from "@cline/db";
 import { extractPlainText, parseDocChannelName, verifyWsToken } from "@cline/helpers";
 import { Database } from "@hocuspocus/extension-database";
 import { Redis as PresenceRedis } from "@hocuspocus/extension-redis";
@@ -39,6 +39,8 @@ const server = new Server({
   async onAuthenticate({ token, documentName, connectionConfig }) {
     const claims = verifyWsToken(token, authSecret(env));
     if (!claims) throw new Error("Unauthorized");
+    const account = await findUserById(claims.sub);
+    if (!account || account.status !== "active") throw new Error("Forbidden");
     const docId = parseDocChannelName(documentName);
     if (!docId) throw new Error("Unknown document");
     const doc = await getDocById(docId);

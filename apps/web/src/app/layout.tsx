@@ -1,3 +1,4 @@
+import { Toaster } from "@cline/ui";
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import type { ReactNode } from "react";
@@ -17,7 +18,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`dark ${geist.variable}`} data-theme="dark">
-      <body className="bg-background font-sans text-[13px] text-foreground antialiased">{children}</body>
+      <body className="bg-background font-sans text-[13px] text-foreground antialiased">
+        {children}
+        <Toaster />
+      </body>
     </html>
   );
 }

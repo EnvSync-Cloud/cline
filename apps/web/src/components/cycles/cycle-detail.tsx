@@ -23,6 +23,7 @@ import { Check, ChevronDown, ChevronRight, ListFilter, MoreHorizontal, PanelRigh
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import type { CycleVelocity } from "./cycle-data";
 import { CycleRail } from "./cycle-rail";
 import { CycleIcon, PersonDot, TeamSquare } from "./cycle-ui";
 import { cycleTitle, dateRange, dayOf, shortDay, statusLabel, type DayPoint } from "./cycle-utils";
@@ -173,6 +174,7 @@ export function CycleDetail({
   today,
   cycles,
   actorName,
+  velocity,
 }: {
   cycle: CycleItem;
   team: { name: string; key: string; color: string } | null;
@@ -181,6 +183,7 @@ export function CycleDetail({
   today: string;
   cycles: CycleItem[];
   actorName: string;
+  velocity?: CycleVelocity | null;
 }) {
   const [railOpen, setRailOpen] = useState(true);
   const [composer, setComposer] = useState(false);
@@ -477,7 +480,7 @@ export function CycleDetail({
             })
           )}
         </div>
-        {railOpen ? <CycleRail cycle={cycle} issues={issues} points={points} today={today} cyclesHref={cyclesHref} settingsHref={team ? `/teams/${team.key}/cycles` : null} /> : null}
+        {railOpen ? <CycleRail cycle={cycle} issues={issues} points={points} today={today} cyclesHref={cyclesHref} settingsHref={team ? `/teams/${team.key}/cycles` : null} velocity={velocity} /> : null}
       </div>
       <NewIssueDialog open={composer} onOpenChange={setComposer} teamId={cycle.teamId} cycleId={cycle.id} actorName={actorName} />
     </section>

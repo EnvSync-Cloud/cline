@@ -74,3 +74,22 @@ export function initialsOf(name: string): string {
       .join("") || "?"
   );
 }
+
+/** 0 = Sunday … 6 = Saturday. 1970-01-01 was a Thursday. */
+export function weekdayOf(day: string): number {
+  return (((dayNumber(day) + 4) % 7) + 7) % 7;
+}
+
+export function isWeekend(day: string): boolean {
+  const weekday = weekdayOf(day);
+  return weekday === 0 || weekday === 6;
+}
+
+/** Weekdays from `from` through `to`, inclusive. */
+export function weekdaysBetween(from: string, to: string): number {
+  const a = dayNumber(from);
+  const b = dayNumber(to);
+  let count = 0;
+  for (let i = a; i <= b; i += 1) if (!isWeekend(dayFromNumber(i))) count += 1;
+  return count;
+}

@@ -10,9 +10,34 @@ export {
   moveIssueAction,
   publishBoardAction,
   searchWorkspaceAction,
+  addIssueResourceAction,
+  deleteIssueTimeAction,
+  loadIssueDetailAction,
+  loadIssueFeedAction,
+  logIssueTimeAction,
+  removeIssueResourceAction,
+  restoreIssueAction,
+  searchIssueOptionsAction,
   setIssueLabelsAction,
+  setIssueParentAction,
+  setIssueProjectsAction,
+  startIssueTimerAction,
+  stopIssueTimerAction,
+  trashIssueAction,
   updateIssueAction,
 } from "./issues";
+export { archiveLabelAction, createLabelRecordAction, deleteLabelAction, listLabelsAction, mergeLabelsAction, updateLabelAction } from "./labels";
+export { linkIssuesAction, listIssueRelationsAction, unlinkIssuesAction } from "./relations";
+export {
+  archiveIssueTemplateAction,
+  createDocFromTemplateAction,
+  createIssueFromTemplateAction,
+  listDocTemplatesAction,
+  listIssueTemplatesAction,
+  saveDocAsTemplateAction,
+  saveDocTemplateAction,
+  saveIssueTemplateAction,
+} from "./templates";
 export {
   createCommentAction,
   createDocAction,

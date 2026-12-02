@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { boolean, check, customType, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { users } from "./auth.js";
 import { docKindEnum, publishTargetEnum, rbacRoleEnum, visibilityEnum } from "./enums.js";
+import { projects, teams } from "./workspace.js";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType() {
@@ -39,6 +40,9 @@ export const docs = pgTable("docs", {
   visibility: visibilityEnum("visibility").notNull().default("internal"),
   restricted: boolean("restricted").notNull().default(false),
   plainText: text("plain_text").notNull().default(""),
+  teamId: uuid("team_id").references(() => teams.id, { onDelete: "set null" }),
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+  ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),

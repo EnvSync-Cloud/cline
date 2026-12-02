@@ -1,7 +1,7 @@
 "use server";
 
-import type { TeamInherit, TeamVisibility } from "@cline/config";
-import { TEAM_VISIBILITY } from "@cline/config";
+import type { EstimateScale, TeamInherit, TeamVisibility } from "@cline/config";
+import { ESTIMATE_SCALES, TEAM_VISIBILITY } from "@cline/config";
 import { addTeamMember, archiveTeam, createTeam, moveTeam, removeTeamMember, setTeamMemberRole, updateTeam } from "@cline/db";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -50,6 +50,7 @@ export async function updateTeamAction(input: {
   icon?: string | null;
   visibility?: TeamVisibility;
   inherit?: Partial<TeamInherit>;
+  estimateScale?: EstimateScale;
 }) {
   await requireAdmin();
   const parsed = z
@@ -69,6 +70,7 @@ export async function updateTeamAction(input: {
           estimates: z.boolean().optional(),
         })
         .optional(),
+      estimateScale: z.enum(ESTIMATE_SCALES).optional(),
     })
     .parse(input);
   await updateTeam(parsed);

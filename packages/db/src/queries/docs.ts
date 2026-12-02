@@ -1,8 +1,8 @@
 import { docTextKey, getPubSub, getRedis } from "@cline/cache";
 import { generateKeyBetween, replaceDocumentPlainText } from "@cline/helpers";
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
 import { getDb, getDbUnpooled } from "../client.js";
-import { docYjsSnapshots, docs } from "../schema/index.js";
+import { docYjsSnapshots, docs, folders, projects, users } from "../schema/index.js";
 import type { DocListItem, DocRecord } from "../view.js";
 
 async function rememberDocText(docId: string, plainText: string) {
@@ -29,6 +29,9 @@ function toRecord(row: typeof docs.$inferSelect): DocRecord {
     restricted: row.restricted,
     plainText: row.plainText,
     icon: row.icon,
+    teamId: row.teamId,
+    projectId: row.projectId,
+    ownerId: row.ownerId,
   };
 }
 
@@ -49,7 +52,16 @@ export async function getDocById(id: string): Promise<DocRecord | null> {
   return rows[0] ? toRecord(rows[0]) : null;
 }
 
-export async function createPage(input: { title: string; createdBy?: string | null; folderId?: string | null; parentId?: string | null }): Promise<DocRecord> {
+export async function createPage(input: {
+  title: string;
+  createdBy?: string | null;
+  folderId?: string | null;
+  parentId?: string | null;
+  teamId?: string | null;
+  projectId?: string | null;
+  ownerId?: string | null;
+  icon?: string | null;
+}): Promise<DocRecord> {
   const db = getDb();
   const siblings = await db
     .select({ rank: docs.rank })
@@ -72,6 +84,10 @@ export async function createPage(input: { title: string; createdBy?: string | nu
       rank,
       folderId: input.folderId ?? null,
       parentId: input.parentId ?? null,
+      teamId: input.teamId ?? null,
+      projectId: input.projectId ?? null,
+      ownerId: input.ownerId ?? input.createdBy ?? null,
+      icon: input.icon ?? null,
       createdBy: input.createdBy ?? null,
       updatedBy: input.createdBy ?? null,
     })
@@ -142,4 +158,53 @@ export async function listDocsForMcp() {
     })
     .from(docs)
     .orderBy(asc(docs.title));
+}
+
+export type ScopedDoc = {
+  id: string;
+  title: string;
+  icon: string | null;
+  teamId: string | null;
+  projectId: string | null;
+  projectName: string | null;
+  folderId: string | null;
+  folderName: string | null;
+  ownerId: string | null;
+  ownerName: string | null;
+  ownerEmail: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export async function listDocsByScope(filter: { teamId?: string | null; projectId?: string | null } = {}): Promise<ScopedDoc[]> {
+  const conditions = [eq(docs.kind, "page")];
+  if (filter.projectId) conditions.push(eq(docs.projectId, filter.projectId));
+  else if (filter.teamId) conditions.push(or(eq(docs.teamId, filter.teamId), eq(projects.teamId, filter.teamId))!);
+  const rows = await getDb()
+    .select({
+      id: docs.id,
+      title: docs.title,
+      icon: docs.icon,
+      teamId: docs.teamId,
+      projectId: docs.projectId,
+      projectName: projects.name,
+      folderId: docs.folderId,
+      folderName: folders.name,
+      ownerId: docs.ownerId,
+      ownerName: users.name,
+      ownerEmail: users.email,
+      createdAt: docs.createdAt,
+      updatedAt: docs.updatedAt,
+    })
+    .from(docs)
+    .leftJoin(projects, eq(docs.projectId, projects.id))
+    .leftJoin(folders, eq(docs.folderId, folders.id))
+    .leftJoin(users, eq(docs.ownerId, users.id))
+    .where(and(...conditions))
+    .orderBy(asc(docs.title));
+  return rows.map((row) => ({
+    ...row,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }));
 }

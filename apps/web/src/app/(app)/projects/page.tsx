@@ -1,4 +1,5 @@
 import { ProjectForm } from "@/components/workspace/project-form";
+import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { getBoardData, getPreferences, listProjects, listTeams } from "@cline/db";
 import { formatDisplayName } from "@cline/helpers/display-name";
@@ -55,6 +56,9 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                       {project.name}
                     </a>
                     {project.summary ? <p className="text-xs text-muted-foreground">{project.summary}</p> : null}
+                    <Link href={`/projects/${project.id}/docs`} className="text-xs text-muted-foreground hover:text-foreground hover:underline">
+                      Documents
+                    </Link>
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">{HEALTH[project.health] ?? project.health}</td>
                   <td className="px-4 py-3 capitalize text-muted-foreground">{project.priority === "none" ? "—" : project.priority}</td>

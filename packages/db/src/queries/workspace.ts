@@ -1,5 +1,5 @@
 import type { WorkflowState } from "@cline/config";
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "../client.js";
 import { users } from "../schema/auth.js";
 import { issues } from "../schema/issues.js";
@@ -44,6 +44,7 @@ export async function listProjects(teamId?: string | null): Promise<ProjectItem[
       done: sql<number>`count(*) filter (where ${issues.state} = 'Done')`,
     })
     .from(issues)
+    .where(isNull(issues.trashedAt))
     .groupBy(issues.projectId);
   const byProject = new Map(totals.map((row) => [row.projectId, row]));
   return rows.map((row) => {
@@ -83,6 +84,7 @@ export async function listTeamIssueCounts(): Promise<Record<string, number>> {
   const rows = await getDb()
     .select({ teamId: issues.teamId, total: count() })
     .from(issues)
+    .where(isNull(issues.trashedAt))
     .groupBy(issues.teamId);
   const counts: Record<string, number> = {};
   for (const row of rows) {

@@ -1,4 +1,5 @@
 import { searchResultKey, getRedis } from "@cline/cache";
+import { displayIssueKey } from "@cline/config/constants";
 import { sql } from "drizzle-orm";
 import { getDb } from "../client.js";
 import { effectiveDocRole } from "./access.js";
@@ -81,24 +82,31 @@ async function fallbackSearch(query: string, userId: string): Promise<SearchHit[
 
 function issueHit(row: Record<string, unknown>, score = 0): SearchHit {
   const teamKey = text(row, "team_key");
+  const number = Number(text(row, "number")) || 0;
+  const rawTeamNumber = text(row, "team_number");
+  const teamNumber = rawTeamNumber ? Number(rawTeamNumber) : null;
   return {
     id: text(row, "id"),
     title: text(row, "title"),
     snippet: "",
     kind: "issue",
     score,
-    key: `${teamKey || "CLN"}-${text(row, "number")}`,
+    key: displayIssueKey({ number, teamKey: teamKey || null, teamNumber: teamNumber && Number.isFinite(teamNumber) ? teamNumber : null }),
   };
 }
 
 async function searchIssuesLike(query: string): Promise<SearchHit[]> {
   const pattern = `%${escapeLike(query)}%`;
   const result = await getDb().execute(sql`
-    select i.id::text as id, i.title, i.number::text as number, t.key as team_key
+    select i.id::text as id, i.title, i.number::text as number, i.team_number::text as team_number, t.key as team_key
     from issues i
     left join teams t on t.id = i.team_id
-    where i.title ilike ${pattern}
-       or (coalesce(t.key, 'CLN') || '-' || i.number::text) ilike ${pattern}
+    where i.trashed_at is null
+      and (
+        i.title ilike ${pattern}
+        or (coalesce(t.key, 'CLN') || '-' || i.number::text) ilike ${pattern}
+        or (coalesce(t.key, 'CLN') || '-' || coalesce(i.team_number, i.number)::text) ilike ${pattern}
+      )
     order by i.number desc
     limit 15
   `);
@@ -108,10 +116,14 @@ async function searchIssuesLike(query: string): Promise<SearchHit[]> {
 async function searchIssuesByKey(query: string): Promise<SearchHit[]> {
   const pattern = `%${escapeLike(query)}%`;
   const result = await getDb().execute(sql`
-    select i.id::text as id, i.title, i.number::text as number, t.key as team_key
+    select i.id::text as id, i.title, i.number::text as number, i.team_number::text as team_number, t.key as team_key
     from issues i
     left join teams t on t.id = i.team_id
-    where (coalesce(t.key, 'CLN') || '-' || i.number::text) ilike ${pattern}
+    where i.trashed_at is null
+      and (
+        (coalesce(t.key, 'CLN') || '-' || i.number::text) ilike ${pattern}
+        or (coalesce(t.key, 'CLN') || '-' || coalesce(i.team_number, i.number)::text) ilike ${pattern}
+      )
     order by i.number desc
     limit 15
   `);
@@ -132,10 +144,10 @@ function mergeHits(primary: SearchHit[], extra: SearchHit[]): SearchHit[] {
 async function searchIssues(query: string): Promise<SearchHit[]> {
   try {
     const result = await getDb().execute(sql`
-      select i.id::text as id, i.title, i.number::text as number, t.key as team_key, pdb.score(i.id) as score
+      select i.id::text as id, i.title, i.number::text as number, i.team_number::text as team_number, t.key as team_key, pdb.score(i.id) as score
       from issues i
       left join teams t on t.id = i.team_id
-      where i.title ||| ${query}
+      where i.trashed_at is null and i.title ||| ${query}
       order by score desc, i.number desc
       limit 15
     `);

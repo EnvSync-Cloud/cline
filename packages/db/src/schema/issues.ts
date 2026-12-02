@@ -1,4 +1,5 @@
-import { integer, pgTable, primaryKey, serial, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { LabelScope } from "@cline/config/constants";
+import { type AnyPgColumn, date, integer, numeric, pgTable, primaryKey, serial, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./auth.js";
 import { docs } from "./docs.js";
 import { workflowStateEnum } from "./enums.js";
@@ -14,8 +15,13 @@ export const cycles = pgTable("cycles", {
 
 export const labels = pgTable("labels", {
   id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull().unique(),
+  name: text("name").notNull(),
   color: text("color").notNull().default("#5e6ad2"),
+  description: text("description").notNull().default(""),
+  parentId: uuid("parent_id").references((): AnyPgColumn => labels.id, { onDelete: "set null" }),
+  scope: text("scope").$type<LabelScope>().notNull().default("issue"),
+  teamId: uuid("team_id").references(() => teams.id, { onDelete: "set null" }),
+  archivedAt: timestamp("archived_at", { withTimezone: true, mode: "date" }),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 });
 
@@ -36,6 +42,13 @@ export const issues = pgTable("issues", {
   boardId: uuid("board_id").references(() => boards.id, { onDelete: "set null" }),
   teamId: uuid("team_id").references(() => teams.id, { onDelete: "set null" }),
   projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+  teamNumber: integer("team_number"),
+  parentId: uuid("parent_id").references((): AnyPgColumn => issues.id, { onDelete: "set null" }),
+  dueDate: date("due_date"),
+  estimate: numeric("estimate", { precision: 10, scale: 2 }),
+  completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }),
+  canceledAt: timestamp("canceled_at", { withTimezone: true, mode: "date" }),
+  trashedAt: timestamp("trashed_at", { withTimezone: true, mode: "date" }),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),

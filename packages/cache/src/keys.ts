@@ -14,6 +14,10 @@ export function docTextKey(docId: string): string {
   return `doc:text:${docId}`;
 }
 
+export function issueChannel(issueId: string): string {
+  return `issue:${issueId}`;
+}
+
 /** `scope` isolates permission-sensitive result sets (pass the user id). */
 export function searchResultKey(query: string, scope = "all"): string {
   const normalized = query.trim().toLowerCase().replace(/\s+/g, " ");

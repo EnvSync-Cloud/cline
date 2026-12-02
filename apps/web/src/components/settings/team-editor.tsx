@@ -32,6 +32,7 @@ export function TeamEditor({
   const [icon, setIcon] = useState(team.icon ?? "");
   const [color, setColor] = useState(team.color);
   const [visibility, setVisibility] = useState(team.visibility);
+  const [estimateScale, setEstimateScale] = useState(team.estimateScale);
   const [parent, setParent] = useState(team.parentTeamId ?? "");
   const [userId, setUserId] = useState("");
   const [confirmArchive, setConfirmArchive] = useState(false);
@@ -81,11 +82,18 @@ export function TeamEditor({
               <option value="restricted">Restricted — members and parent-team members</option>
               <option value="private">Private — members only</option>
             </select>
+            <select className="h-8 rounded-md border border-border bg-card px-2 text-xs" value={estimateScale} onChange={(event) => setEstimateScale(event.target.value as typeof estimateScale)} aria-label="Estimate scale">
+              <option value="none">Estimates off</option>
+              <option value="points">Points</option>
+              <option value="fibonacci">Fibonacci</option>
+              <option value="linear">Linear 1–5</option>
+              <option value="tshirt">T-shirt</option>
+            </select>
             <Button
               disabled={pending}
               onClick={() =>
                 void save(
-                  () => updateTeamAction({ id: team.id, name, key, description, icon: icon || null, color, visibility }),
+                  () => updateTeamAction({ id: team.id, name, key, description, icon: icon || null, color, visibility, estimateScale }),
                   "Team updated",
                 )
               }

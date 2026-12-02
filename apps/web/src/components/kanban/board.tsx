@@ -1,6 +1,6 @@
 "use client";
 
-import { WORKFLOW_STATES, issueKey, type WorkflowState } from "@cline/config/constants";
+import { WORKFLOW_STATES, displayIssueKey, type WorkflowState } from "@cline/config/constants";
 import { generateKeyBetween } from "@cline/helpers/fractional-index";
 import { BOARD_SHORTCUTS, registerShortcut } from "@cline/helpers/keyboard";
 import {
@@ -21,7 +21,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Drawer,
   Kanban,
   KanbanBoard as DiceBoard,
   KanbanColumn,
@@ -33,26 +32,13 @@ import {
   cn,
   type PaletteCommand,
 } from "@cline/ui";
-import type { BoardData, BoardIssue, BoardItem, BoardLabel, ProjectItem, SearchHit, TeamItem } from "@cline/db";
-import { ArrowRight, ChevronDown, Circle, CircleCheck, CircleDashed, CircleDot, FileText, FolderKanban, Hash, Minus, Plus, Repeat, Search, SignalHigh, SignalLow, SignalMedium, SquareKanban, Tag, TriangleAlert, UserRound, Users, type LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { BoardData, BoardIssue, SearchHit } from "@cline/db";
+import { ArrowRight, ChevronDown, Circle, CircleCheck, CircleDashed, CircleDot, FileText, Minus, Plus, Search, SignalHigh, SignalLow, SignalMedium, TriangleAlert, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { NewIssueDialog } from "@/components/issues/new-issue-dialog";
 import { useDisplayName } from "@/components/providers/preferences-provider";
-import {
-  createBoardAction,
-  createCycleAction,
-  createIssueAction,
-  createLabelAction,
-  createViewAction,
-  getIssueAction,
-  moveIssueAction,
-  publishBoardAction,
-  searchWorkspaceAction,
-  setIssueLabelsAction,
-  updateIssueAction,
-} from "@/lib/actions";
-import { IssueComments } from "./issue-comments";
-import { IssueDescription } from "./issue-description";
+import { createBoardAction, createIssueAction, createViewAction, getIssueAction, moveIssueAction, publishBoardAction, searchWorkspaceAction } from "@/lib/actions";
 
 const STATE_ICON: Record<WorkflowState, { icon: LucideIcon; className: string }> = {
   Backlog: { icon: CircleDashed, className: "text-zinc-400" },
@@ -91,7 +77,7 @@ function groupIssues(issues: BoardIssue[]): Record<WorkflowState, BoardIssue[]> 
 }
 
 function displayKey(issue: BoardIssue): string {
-  return issue.teamKey ? `${issue.teamKey}-${issue.number}` : issueKey(issue.number);
+  return displayIssueKey(issue);
 }
 
 export function KanbanBoard({ initial }: { initial: BoardData }) {
@@ -99,9 +85,8 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   const [issues, setIssues] = useState(initial.issues);
   const [cycles, setCycles] = useState(initial.cycles);
   const [labels, setLabels] = useState(initial.labels);
-  const [members] = useState(initial.members);
   const [selectedId, setSelectedId] = useState<string | null>(initial.issues[0]?.id ?? null);
-  const [open, setOpen] = useState(false);
+  const [composer, setComposer] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [cycleFilter, setCycleFilter] = useState("all");
   const [labelFilter, setLabelFilter] = useState("all");
@@ -109,7 +94,6 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   const [published, setPublished] = useState<string | null>(null);
   const [boardDialog, setBoardDialog] = useState(false);
   const [viewDialog, setViewDialog] = useState(false);
-  const [spotlightId, setSpotlightId] = useState<string | null>(null);
   const [paletteQuery, setPaletteQuery] = useState("");
   const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
   const [searching, setSearching] = useState(false);
@@ -137,24 +121,19 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   const visible = useMemo(
     () =>
       issues.filter((issue) => {
-        if (issue.id === spotlightId) return true;
         if (cycleFilter === "none" && issue.cycleId) return false;
         if (cycleFilter !== "all" && cycleFilter !== "none" && issue.cycleId !== cycleFilter) return false;
         if (labelFilter !== "all" && !issue.labels.some((label) => label.id === labelFilter)) return false;
         return true;
       }),
-    [issues, cycleFilter, labelFilter, spotlightId],
+    [issues, cycleFilter, labelFilter],
   );
   const columns = useMemo(() => groupIssues(visible), [visible]);
   const selected = issues.find((issue) => issue.id === selectedId) ?? null;
 
-  function revealIssue(id: string) {
-    setSpotlightId(id);
-    setSelectedId(id);
-    setOpen(true);
-    window.requestAnimationFrame(() => {
-      document.querySelector(`[data-issue-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
-    });
+  function openIssue(issue: BoardIssue) {
+    setSelectedId(issue.id);
+    router.push(`/issues/${displayKey(issue)}`);
   }
 
   async function persistMove(id: string, state: WorkflowState, beforeId: string | null, afterId: string | null, optimistic: BoardIssue[], previous: BoardIssue[]) {
@@ -205,7 +184,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
       });
       setIssues((current) => [...current, issue]);
       setSelectedId(issue.id);
-      setOpen(true);
+      router.push(`/issues/${displayKey(issue)}`);
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not create the issue");
@@ -227,31 +206,25 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
 
   useEffect(() => {
     if (!composeParam) return;
-    const state = issuesRef.current.find((issue) => issue.id === selectedId)?.state ?? "Backlog";
-    void createIn(state);
+    setComposer(true);
   }, [composeParam]);
 
   useEffect(() => {
     if (!issueParam) return;
     let cancelled = false;
-    const existing = issuesRef.current.find((issue) => issue.id === issueParam);
+    const existing = issuesRef.current.find((issue) => issue.id === issueParam || displayKey(issue) === issueParam);
     if (existing) {
-      setSpotlightId(issueParam);
-      setSelectedId(issueParam);
-      setOpen(true);
+      router.replace(`/issues/${displayKey(existing)}`);
       return;
     }
     void getIssueAction(issueParam).then((issue) => {
       if (cancelled || !issue) return;
-      setIssues((current) => (current.some((item) => item.id === issue.id) ? current : [issue, ...current]));
-      setSpotlightId(issue.id);
-      setSelectedId(issue.id);
-      setOpen(true);
+      router.replace(`/issues/${displayKey(issue)}`);
     });
     return () => {
       cancelled = true;
     };
-  }, [issueParam]);
+  }, [issueParam, router]);
 
   useEffect(() => {
     if (!paletteOpen) return;
@@ -283,17 +256,14 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
 
   useEffect(() => {
     const onPalette = () => setPaletteOpen(true);
-    const onCompose = () => {
-      const state = issuesRef.current.find((issue) => issue.id === selectedId)?.state ?? "Backlog";
-      void createIn(state);
-    };
+    const onCompose = () => setComposer(true);
     window.addEventListener("cline:open-palette", onPalette);
     window.addEventListener("cline:compose", onCompose);
     return () => {
       window.removeEventListener("cline:open-palette", onPalette);
       window.removeEventListener("cline:compose", onCompose);
     };
-  }, [selectedId]);
+  }, []);
 
   useEffect(() => {
     function blocked(ignoreSheet = false) {
@@ -339,8 +309,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
       registerShortcut(BOARD_SHORTCUTS.create, (event) => {
         if (blocked()) return;
         event.preventDefault();
-        const state = issuesRef.current.find((issue) => issue.id === selectedId)?.state ?? "Backlog";
-        void createIn(state);
+        setComposer(true);
       }),
       registerShortcut(BOARD_SHORTCUTS.down, (event) => {
         if (blocked()) return;
@@ -355,7 +324,8 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
       registerShortcut("enter", (event) => {
         if (blocked() || !selectedId) return;
         event.preventDefault();
-        setOpen(true);
+        const issue = issuesRef.current.find((item) => item.id === selectedId);
+        if (issue) router.push(`/issues/${displayKey(issue)}`);
       }),
       registerShortcut(BOARD_SHORTCUTS.status, (event) => {
         if (blocked(true) || !selectedId) return;
@@ -382,7 +352,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   });
 
   const actionCommands: PaletteCommand[] = [
-    { id: "new", label: "New issue", shortcut: "C", group: "Issues", icon: <Plus className="h-3.5 w-3.5" />, onSelect: () => void createIn("Backlog") },
+    { id: "new", label: "New issue", shortcut: "C", group: "Issues", icon: <Plus className="h-3.5 w-3.5" />, onSelect: () => setComposer(true) },
     { id: "docs", label: "Go to documents", group: "Navigate", icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => router.push("/docs") },
     { id: "search-page", label: "Open search", group: "Navigate", icon: <Search className="h-3.5 w-3.5" />, onSelect: () => router.push("/search") },
     ...WORKFLOW_STATES.map((state) => {
@@ -412,15 +382,18 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
         router.push(`/docs/${hit.id}`);
         return;
       }
+      if (hit.key) {
+        router.push(`/issues/${hit.key}`);
+        return;
+      }
       const existing = issuesRef.current.find((issue) => issue.id === hit.id);
       if (existing) {
-        revealIssue(existing.id);
+        openIssue(existing);
         return;
       }
       void getIssueAction(hit.id).then((issue) => {
         if (!issue) return;
-        setIssues((current) => (current.some((item) => item.id === issue.id) ? current : [issue, ...current]));
-        revealIssue(issue.id);
+        openIssue(issue);
       });
     },
   }));
@@ -469,7 +442,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
           <Button size="sm" variant="outline" onClick={() => setViewDialog(true)}>
             Save view
           </Button>
-          <Button size="sm" onClick={() => void createIn("Backlog")}>
+          <Button size="sm" onClick={() => setComposer(true)}>
             New issue
           </Button>
         </div>
@@ -528,8 +501,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
                           selected={selectedId === issue.id}
                           onOpen={() => {
                             if (dragged.current) return;
-                            setSelectedId(issue.id);
-                            setOpen(true);
+                            openIssue(issue);
                           }}
                           onAdvance={() => {
                             const index = WORKFLOW_STATES.indexOf(issue.state);
@@ -601,30 +573,15 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
           router.refresh();
         }}
       />
-      <Drawer open={open} onOpenChange={setOpen} title={selected ? displayKey(selected) : "Issue"} className="max-w-2xl">
-        {selected ? (
-          <IssueForm
-            issue={selected}
-            cycles={cycles}
-            labels={labels}
-            members={members}
-            boards={initial.boards}
-            teams={initial.teams}
-            projects={initial.projects}
-            onChange={(issue) => setIssues((current) => current.map((item) => (item.id === issue.id ? issue : item)))}
-            onCycle={async (name) => {
-              const cycle = await createCycleAction(name);
-              setCycles((current) => [cycle, ...current]);
-              return cycle.id;
-            }}
-            onLabel={async (name) => {
-              const label = await createLabelAction(name);
-              setLabels((current) => [...current, label].sort((a, b) => a.name.localeCompare(b.name)));
-              return label;
-            }}
-          />
-        ) : null}
-      </Drawer>
+      <NewIssueDialog
+        open={composer}
+        onOpenChange={setComposer}
+        teamId={initial.focus.teamId}
+        boardId={initial.focus.boardId}
+        projectId={initial.focus.projectId}
+        state="Backlog"
+        actorName="you"
+      />
     </section>
   );
 }
@@ -830,367 +787,5 @@ function TextDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function IssueForm({
-  issue,
-  cycles,
-  labels,
-  members,
-  boards,
-  teams,
-  projects,
-  onChange,
-  onCycle,
-  onLabel,
-}: {
-  issue: BoardIssue;
-  cycles: BoardData["cycles"];
-  labels: BoardLabel[];
-  members: BoardData["members"];
-  boards: BoardItem[];
-  teams: TeamItem[];
-  projects: ProjectItem[];
-  onChange: (issue: BoardIssue) => void;
-  onCycle: (name: string) => Promise<string>;
-  onLabel: (name: string) => Promise<BoardLabel>;
-}) {
-  const nameOf = useDisplayName();
-  const [title, setTitle] = useState(issue.title);
-  const [points, setPoints] = useState(issue.points?.toString() ?? "");
-  useEffect(() => {
-    setTitle(issue.title);
-    setPoints(issue.points?.toString() ?? "");
-  }, [issue.id, issue.title, issue.points]);
-
-  async function commit(patch: {
-    title?: string;
-    state?: WorkflowState;
-    cycleId?: string | null;
-    assigneeId?: string | null;
-    points?: number | null;
-    priority?: string | null;
-    boardId?: string | null;
-    teamId?: string | null;
-    projectId?: string | null;
-  }) {
-    const saved = await updateIssueAction({ id: issue.id, ...patch });
-    if (saved) onChange(saved);
-  }
-
-  const priority = PRIORITY_ICON[issue.priority] ?? PRIORITY_ICON.none!;
-  const PriorityIcon = priority.icon;
-  const status = STATE_ICON[issue.state];
-  const StatusIcon = status.icon;
-
-  return (
-    <div className="flex flex-col gap-4 px-5 py-4">
-      <input
-        autoFocus
-        value={title}
-        onChange={(event) => setTitle(event.target.value)}
-        onBlur={() => {
-          if (title.trim() && title !== issue.title) void commit({ title: title.trim() });
-        }}
-        className="w-full bg-transparent text-xl font-medium tracking-tight outline-none"
-      />
-      <div className="flex flex-col">
-        <PropertyMenu icon={<StatusIcon className={cn("h-3.5 w-3.5", status.className)} />} label="Status" value={issue.state}>
-          {(close) => (
-            <OptionList
-              placeholder="Set status"
-              options={WORKFLOW_STATES.map((state) => {
-                const item = STATE_ICON[state];
-                const Icon = item.icon;
-                return { id: state, label: state, icon: <Icon className={cn("h-3.5 w-3.5", item.className)} /> };
-              })}
-              onPick={(state) => {
-                close();
-                void commit({ state: state as WorkflowState });
-              }}
-            />
-          )}
-        </PropertyMenu>
-        <PropertyMenu
-          icon={<PriorityIcon className={cn("h-3.5 w-3.5", priority.className)} />}
-          label="Priority"
-          value={<span className="capitalize">{issue.priority === "none" ? "No priority" : issue.priority}</span>}
-        >
-          {(close) => (
-            <OptionList
-              placeholder="Set priority"
-              options={["urgent", "high", "medium", "low", "none"].map((value) => {
-                const item = PRIORITY_ICON[value] ?? PRIORITY_ICON.none!;
-                const Icon = item.icon;
-                return {
-                  id: value,
-                  label: value === "none" ? "No priority" : value[0]!.toUpperCase() + value.slice(1),
-                  icon: <Icon className={cn("h-3.5 w-3.5", item.className)} />,
-                };
-              })}
-              onPick={(value) => {
-                close();
-                void commit({ priority: value });
-              }}
-            />
-          )}
-        </PropertyMenu>
-        <PropertyMenu
-          icon={<UserRound className="h-3.5 w-3.5" />}
-          label="Assignee"
-          value={
-            issue.assigneeId ? (
-              <span className="inline-flex items-center gap-1.5">
-                <Avatar className="h-4 w-4">
-                  <AvatarFallback>{personInitials(issue.assigneeName, issue.assigneeEmail)}</AvatarFallback>
-                </Avatar>
-                {nameOf({ name: issue.assigneeName, email: issue.assigneeEmail })}
-              </span>
-            ) : (
-              <Muted>Unassigned</Muted>
-            )
-          }
-        >
-          {(close) => (
-            <OptionList
-              placeholder="Assign"
-              options={[
-                { id: "", label: "Unassigned" },
-                ...members.map((member) => ({
-                  id: member.id,
-                  label: nameOf(member),
-                  icon: (
-                    <Avatar className="h-4 w-4">
-                      <AvatarFallback>{personInitials(member.name, member.email)}</AvatarFallback>
-                    </Avatar>
-                  ),
-                })),
-              ]}
-              onPick={(id) => {
-                close();
-                void commit({ assigneeId: id || null });
-              }}
-            />
-          )}
-        </PropertyMenu>
-        <PropertyMenu icon={<Repeat className="h-3.5 w-3.5" />} label="Cycle" value={issue.cycleName ?? <Muted>No cycle</Muted>}>
-          {(close) => (
-            <CreateOptionList
-              placeholder="Set cycle"
-              createLabel="New cycle"
-              options={[{ id: "", label: "No cycle" }, ...cycles.map((cycle) => ({ id: cycle.id, label: cycle.name }))]}
-              onPick={(id) => {
-                close();
-                void commit({ cycleId: id || null });
-              }}
-              onCreate={async (name) => {
-                const id = await onCycle(name);
-                await commit({ cycleId: id });
-                close();
-              }}
-            />
-          )}
-        </PropertyMenu>
-        <PropertyMenu
-          icon={<Tag className="h-3.5 w-3.5" />}
-          label="Labels"
-          value={
-            issue.labels.length ? (
-              <span className="flex flex-wrap gap-1">
-                {issue.labels.map((label) => (
-                  <span key={label.id} className="inline-flex items-center gap-1 rounded-full bg-secondary px-1.5 py-0.5 text-[10px]">
-                    <span className="h-1.5 w-1.5 rounded-full" style={{ background: label.color }} />
-                    {label.name}
-                  </span>
-                ))}
-              </span>
-            ) : (
-              <Muted>No labels</Muted>
-            )
-          }
-        >
-          {() => (
-            <CreateOptionList
-              placeholder="Labels"
-              createLabel="New label"
-              options={labels.map((label) => ({
-                id: label.id,
-                label: label.name,
-                icon: <span className="h-2 w-2 rounded-full" style={{ background: label.color }} />,
-                active: issue.labels.some((item) => item.id === label.id),
-              }))}
-              onPick={(id) => {
-                const active = issue.labels.some((item) => item.id === id);
-                const next = active ? issue.labels.filter((item) => item.id !== id) : [...issue.labels, ...labels.filter((item) => item.id === id)];
-                void setIssueLabelsAction(
-                  issue.id,
-                  next.map((item) => item.id),
-                ).then((saved) => saved && onChange(saved));
-              }}
-              onCreate={async (name) => {
-                const label = await onLabel(name);
-                const saved = await setIssueLabelsAction(issue.id, [...issue.labels.map((item) => item.id), label.id]);
-                if (saved) onChange(saved);
-              }}
-            />
-          )}
-        </PropertyMenu>
-        <PropertyMenu icon={<FolderKanban className="h-3.5 w-3.5" />} label="Project" value={issue.projectName ?? <Muted>No project</Muted>}>
-          {(close) => (
-            <OptionList
-              placeholder="Set project"
-              options={[{ id: "", label: "No project" }, ...projects.map((project) => ({ id: project.id, label: project.name }))]}
-              onPick={(id) => {
-                close();
-                void commit({ projectId: id || null });
-              }}
-            />
-          )}
-        </PropertyMenu>
-        <PropertyMenu icon={<Users className="h-3.5 w-3.5" />} label="Team" value={issue.teamName ?? <Muted>No team</Muted>}>
-          {(close) => (
-            <OptionList
-              placeholder="Set team"
-              options={[{ id: "", label: "No team" }, ...teams.map((team) => ({ id: team.id, label: team.name }))]}
-              onPick={(id) => {
-                close();
-                void commit({ teamId: id || null });
-              }}
-            />
-          )}
-        </PropertyMenu>
-        <PropertyMenu icon={<SquareKanban className="h-3.5 w-3.5" />} label="Board" value={boards.find((board) => board.id === issue.boardId)?.name ?? <Muted>No board</Muted>}>
-          {(close) => (
-            <OptionList
-              placeholder="Set board"
-              options={[{ id: "", label: "No board" }, ...boards.map((board) => ({ id: board.id, label: board.name }))]}
-              onPick={(id) => {
-                close();
-                const board = boards.find((item) => item.id === id);
-                void commit({ boardId: id || null, teamId: board?.teamId ?? issue.teamId });
-              }}
-            />
-          )}
-        </PropertyMenu>
-        <div className="flex items-center gap-2 py-0.5">
-          <div className="flex w-28 shrink-0 items-center gap-2 text-xs text-muted-foreground">
-            <Hash className="h-3.5 w-3.5" />
-            Points
-          </div>
-          <input
-            value={points}
-            inputMode="numeric"
-            onChange={(event) => setPoints(event.target.value)}
-            onBlur={() => {
-              const parsed = points.trim() === "" ? null : Number(points);
-              if (parsed !== null && Number.isNaN(parsed)) return;
-              if (parsed === issue.points) return;
-              void commit({ points: parsed });
-            }}
-            placeholder="Empty"
-            className="h-7 w-24 rounded-md bg-transparent px-2 text-xs outline-none hover:bg-accent focus:bg-accent"
-          />
-        </div>
-      </div>
-      <IssueDescription issue={issue} onChange={onChange} />
-      <IssueComments issueId={issue.id} />
-    </div>
-  );
-}
-
-function Muted({ children }: { children: ReactNode }) {
-  return <span className="text-muted-foreground">{children}</span>;
-}
-
-function PropertyMenu({ icon, label, value, children }: { icon: ReactNode; label: string; value: ReactNode; children: (close: () => void) => ReactNode }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="flex items-start gap-2 py-0.5">
-      <div className="flex h-7 w-28 shrink-0 items-center gap-2 text-xs text-muted-foreground">
-        {icon}
-        {label}
-      </div>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <button type="button" className="inline-flex min-h-7 max-w-full items-center rounded-md px-2 py-1 text-left text-xs hover:bg-accent">
-            {value}
-          </button>
-        </PopoverTrigger>
-        <PopoverContent className="w-64 p-0">{children(() => setOpen(false))}</PopoverContent>
-      </Popover>
-    </div>
-  );
-}
-
-function OptionList({
-  options,
-  onPick,
-  placeholder,
-}: {
-  options: { id: string; label: string; icon?: ReactNode; active?: boolean }[];
-  onPick: (id: string) => void;
-  placeholder: string;
-}) {
-  return (
-    <Command>
-      <CommandInput placeholder={placeholder} />
-      <CommandList>
-        <CommandEmpty>No matches</CommandEmpty>
-        <CommandGroup>
-          {options.map((option) => (
-            <CommandRow key={option.id || "none"} value={`${option.label} ${option.id}`} onSelect={() => onPick(option.id)}>
-              {option.icon}
-              <span className="truncate">{option.label}</span>
-              {option.active ? <span className="ml-auto text-[10px] text-muted-foreground">On</span> : null}
-            </CommandRow>
-          ))}
-        </CommandGroup>
-      </CommandList>
-    </Command>
-  );
-}
-
-function CreateOptionList({
-  options,
-  onPick,
-  onCreate,
-  placeholder,
-  createLabel,
-}: {
-  options: { id: string; label: string; icon?: ReactNode; active?: boolean }[];
-  onPick: (id: string) => void;
-  onCreate: (name: string) => Promise<void>;
-  placeholder: string;
-  createLabel: string;
-}) {
-  const [name, setName] = useState("");
-  const [pending, setPending] = useState(false);
-  return (
-    <div>
-      <OptionList options={options} onPick={onPick} placeholder={placeholder} />
-      <form
-        className="flex items-center gap-1 border-t border-border p-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const next = name.trim();
-          if (!next || pending) return;
-          setPending(true);
-          void onCreate(next)
-            .then(() => setName(""))
-            .finally(() => setPending(false));
-        }}
-      >
-        <input
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder={createLabel}
-          className="h-7 min-w-0 flex-1 rounded-md border border-border bg-card px-2 text-xs outline-none focus:ring-1 focus:ring-ring"
-        />
-        <Button type="submit" size="sm" disabled={pending || !name.trim()}>
-          Add
-        </Button>
-      </form>
-    </div>
   );
 }

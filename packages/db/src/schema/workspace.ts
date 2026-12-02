@@ -1,6 +1,7 @@
 import type { TeamInherit, TeamMemberRole } from "@cline/config";
 import { DEFAULT_TEAM_INHERIT } from "@cline/config";
-import { type AnyPgColumn, date, jsonb, pgTable, primaryKey, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { EstimateScale } from "@cline/config/constants";
+import { type AnyPgColumn, date, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./auth.js";
 import { teamVisibilityEnum, workflowStateEnum } from "./enums.js";
 
@@ -15,6 +16,8 @@ export const teams = pgTable("teams", {
   parentTeamId: uuid("parent_team_id").references((): AnyPgColumn => teams.id, { onDelete: "set null" }),
   depth: smallint("depth").notNull().default(1),
   inherit: jsonb("inherit").$type<TeamInherit>().notNull().default(DEFAULT_TEAM_INHERIT),
+  estimateScale: text("estimate_scale").$type<EstimateScale>().notNull().default("points"),
+  issueSeq: integer("issue_seq").notNull().default(0),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   archivedAt: timestamp("archived_at", { withTimezone: true, mode: "date" }),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),

@@ -38,6 +38,26 @@
       "types": "./dist/channels.d.ts",
       "import": "./dist/channels.js",
       "default": "./dist/channels.js"
+    },
+    "./estimates": {
+      "types": "./dist/estimates.d.ts",
+      "import": "./dist/estimates.js",
+      "default": "./dist/estimates.js"
+    },
+    "./template": {
+      "types": "./dist/template.d.ts",
+      "import": "./dist/template.js",
+      "default": "./dist/template.js"
+    },
+    "./time": {
+      "types": "./dist/time.d.ts",
+      "import": "./dist/time.js",
+      "default": "./dist/time.js"
+    },
+    "./relations": {
+      "types": "./dist/relations.d.ts",
+      "import": "./dist/relations.js",
+      "default": "./dist/relations.js"
     }
   },
   "types": "./dist/index.d.ts",

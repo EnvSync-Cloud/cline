@@ -2,6 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { getDb } from "../client.js";
 import { issueComments, users } from "../schema/index.js";
 import type { IssueCommentRecord } from "../view.js";
+import { notifyIssue, recordIssueActivity } from "./issue-activity.js";
 
 const columns = {
   id: issueComments.id,
@@ -50,11 +51,21 @@ export async function getIssueComment(id: string): Promise<IssueCommentRecord | 
 export async function createIssueComment(input: { issueId: string; authorId: string; body: string }): Promise<IssueCommentRecord> {
   const body = input.body.trim();
   if (!body) throw new Error("Comment cannot be empty");
-  const [row] = await getDb()
-    .insert(issueComments)
-    .values({ issueId: input.issueId, authorId: input.authorId, body })
-    .returning({ id: issueComments.id });
-  if (!row) throw new Error("Failed to create the comment");
+  const row = await getDb().transaction(async (tx) => {
+    const [inserted] = await tx
+      .insert(issueComments)
+      .values({ issueId: input.issueId, authorId: input.authorId, body })
+      .returning({ id: issueComments.id });
+    if (!inserted) throw new Error("Failed to create the comment");
+    await recordIssueActivity(tx, {
+      issueId: input.issueId,
+      actorId: input.authorId,
+      type: "comment",
+      toValue: { commentId: inserted.id, excerpt: body.slice(0, 140) },
+    });
+    return inserted;
+  });
+  await notifyIssue(input.issueId);
   const created = await getIssueComment(row.id);
   if (!created) throw new Error("Failed to load the new comment");
   return created;

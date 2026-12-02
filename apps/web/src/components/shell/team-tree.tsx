@@ -45,6 +45,7 @@ export function TeamTree({
                 <NavItem href={`/teams/${team.key}/home`} label="Home" nested active={pathname === `/teams/${team.key}/home`} />
                 <NavItem href={`/teams/${team.key}/issues`} label="Issues" nested active={pathname === `/teams/${team.key}/issues`} />
                 <NavItem href={`/teams/${team.key}/projects`} label="Projects" nested active={pathname === `/teams/${team.key}/projects`} />
+                <NavItem href={`/teams/${team.key}/docs`} label="Documents" nested active={pathname === `/teams/${team.key}/docs`} />
                 <NavItem href={`/teams/${team.key}/views`} label="Views" nested active={pathname === `/teams/${team.key}/views`} />
                 {team.children.length > 0 ? <TeamTree nodes={team.children} open={open} onToggle={onToggle} isAdmin={isAdmin} depth={depth + 1} /> : null}
               </div>

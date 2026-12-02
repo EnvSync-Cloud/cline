@@ -27,6 +27,13 @@ export type BoardIssue = {
   teamName: string | null;
   projectId: string | null;
   projectName: string | null;
+  teamNumber: number | null;
+  estimate: number | null;
+  dueDate: string | null;
+  parentId: string | null;
+  completedAt: string | null;
+  canceledAt: string | null;
+  trashedAt: string | null;
   labels: BoardLabel[];
   createdAt: string;
   updatedAt: string;
@@ -134,6 +141,9 @@ export type DocRecord = DocListItem & {
   restricted: boolean;
   plainText: string;
   icon: string | null;
+  teamId: string | null;
+  projectId: string | null;
+  ownerId: string | null;
 };
 
 export type FolderRecord = {

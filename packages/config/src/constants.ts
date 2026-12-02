@@ -116,6 +116,78 @@ export type PublishTarget = (typeof PUBLISH_TARGETS)[number];
 
 export const ISSUE_KEY_PREFIX = "CLN";
 
+export const RELATION_TYPES = ["related", "blocks"] as const;
+export type RelationType = (typeof RELATION_TYPES)[number];
+
+export const RELATION_VIEWS = ["related", "blocks", "blocked_by"] as const;
+export type RelationView = (typeof RELATION_VIEWS)[number];
+
+export const ESTIMATE_SCALES = ["none", "points", "fibonacci", "tshirt", "linear"] as const;
+export type EstimateScale = (typeof ESTIMATE_SCALES)[number];
+
+export const ESTIMATE_CHOICES: Record<EstimateScale, { value: number; label: string }[]> = {
+  none: [],
+  points: [1, 2, 3, 5, 8, 13].map((value) => ({ value, label: String(value) })),
+  fibonacci: [1, 2, 3, 5, 8, 13, 21].map((value) => ({ value, label: String(value) })),
+  tshirt: [
+    { value: 1, label: "XS" },
+    { value: 2, label: "S" },
+    { value: 3, label: "M" },
+    { value: 5, label: "L" },
+    { value: 8, label: "XL" },
+    { value: 13, label: "XXL" },
+  ],
+  linear: [1, 2, 3, 4, 5].map((value) => ({ value, label: String(value) })),
+};
+
+export const ACTIVITY_TYPES = [
+  "created",
+  "title",
+  "description",
+  "state",
+  "priority",
+  "assignee",
+  "estimate",
+  "due_date",
+  "label_added",
+  "label_removed",
+  "project_added",
+  "project_removed",
+  "relation_added",
+  "relation_removed",
+  "parent",
+  "cycle",
+  "team",
+  "sprint",
+  "release",
+  "comment",
+  "link_added",
+  "branch_linked",
+  "pr_linked",
+  "delegate",
+] as const;
+export type ActivityType = (typeof ACTIVITY_TYPES)[number];
+
+export const LABEL_SCOPES = ["issue", "project"] as const;
+export type LabelScope = (typeof LABEL_SCOPES)[number];
+
+export const RESOURCE_KINDS = ["link", "attachment", "pr", "branch"] as const;
+export type ResourceKind = (typeof RESOURCE_KINDS)[number];
+
+export function estimateLabel(scale: EstimateScale, value: number | null | undefined): string {
+  if (value == null || Number.isNaN(value)) return "No estimate";
+  const match = ESTIMATE_CHOICES[scale].find((choice) => choice.value === value);
+  return match?.label ?? String(value);
+}
+
+export function estimateAllowed(scale: EstimateScale, value: number | null): boolean {
+  if (value == null) return true;
+  if (!Number.isFinite(value) || value < 0) return false;
+  if (scale === "none") return false;
+  if (scale === "points") return true;
+  return ESTIMATE_CHOICES[scale].some((choice) => choice.value === value);
+}
+
 export const SESSION_COOKIE = "cline_session";
 export const INVITE_COOKIE = "cline_invite";
 export const OIDC_STATE_COOKIE = "cline_oidc_state";
@@ -132,13 +204,37 @@ export const RBAC_RANK: Record<RbacRole, number> = {
   owner: 4,
 };
 
-export function issueKey(number: number): string {
-  return `${ISSUE_KEY_PREFIX}-${number}`;
+export function issueKey(number: number): string;
+export function issueKey(teamKey: string, teamNumber: number): string;
+export function issueKey(teamOrNumber: string | number, teamNumber?: number): string {
+  if (typeof teamOrNumber === "number" || teamNumber === undefined) return `${ISSUE_KEY_PREFIX}-${teamOrNumber}`;
+  return `${teamOrNumber.toUpperCase()}-${teamNumber}`;
 }
 
-export function parseIssueKey(value: string): number | null {
-  const match = value.trim().match(/^(?:CLN-)?(\d+)$/i);
-  if (!match?.[1]) return null;
-  const number = Number(match[1]);
-  return Number.isInteger(number) && number > 0 ? number : null;
+export function displayIssueKey(issue: { number: number; teamKey?: string | null; teamNumber?: number | null }): string {
+  if (issue.teamKey && issue.teamNumber) return issueKey(issue.teamKey, issue.teamNumber);
+  return issueKey(issue.number);
+}
+
+export type ParsedIssueKey = {
+  teamKey: string;
+  number: number;
+  /** Bare numbers and the `CLN-` prefix stay resolvable as the global issue number. */
+  legacy: boolean;
+};
+
+export function parseIssueKey(value: string): ParsedIssueKey | null {
+  const trimmed = value.trim();
+  const bare = trimmed.match(/^(\d+)$/);
+  if (bare?.[1]) {
+    const number = Number(bare[1]);
+    if (!Number.isInteger(number) || number <= 0) return null;
+    return { teamKey: ISSUE_KEY_PREFIX, number, legacy: true };
+  }
+  const match = trimmed.match(/^([A-Za-z][A-Za-z0-9]{1,5})-(\d+)$/);
+  if (!match?.[1] || !match[2]) return null;
+  const teamKey = match[1].toUpperCase();
+  const number = Number(match[2]);
+  if (!TEAM_KEY_REGEX.test(teamKey) || !Number.isInteger(number) || number <= 0) return null;
+  return { teamKey, number, legacy: teamKey === ISSUE_KEY_PREFIX };
 }

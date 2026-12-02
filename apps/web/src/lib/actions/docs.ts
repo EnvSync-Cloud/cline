@@ -35,9 +35,22 @@ async function requireDocRole(docId: string, minimum: RbacRole) {
   return { userId, role };
 }
 
-export async function createDocAction(title: string, folderId?: string | null, parentId?: string | null): Promise<DocRecord> {
+export async function createDocAction(
+  title: string,
+  folderId?: string | null,
+  parentId?: string | null,
+  scope?: { teamId?: string | null; projectId?: string | null; icon?: string | null },
+): Promise<DocRecord> {
   const createdBy = await actorId();
-  const doc = await createPage({ title: title.trim() || "Untitled", createdBy, folderId: folderId ?? null, parentId: parentId ?? null });
+  const doc = await createPage({
+    title: title.trim() || "Untitled",
+    createdBy,
+    folderId: folderId ?? null,
+    parentId: parentId ?? null,
+    teamId: scope?.teamId ?? null,
+    projectId: scope?.projectId ?? null,
+    icon: scope?.icon ?? null,
+  });
   await audit("doc.created", "doc", doc.id, { title: doc.title });
   revalidatePath("/docs");
   return doc;

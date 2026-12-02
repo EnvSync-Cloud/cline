@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDisplayName } from "@/components/providers/preferences-provider";
-import { publishDocAction, setDocPermissionAction, setDocRestrictedAction, unpublishDocAction } from "@/lib/actions";
+import { publishDocAction, saveDocAsTemplateAction, setDocPermissionAction, setDocRestrictedAction, unpublishDocAction } from "@/lib/actions";
 import type { EditorMention } from "@/components/editor/blocksuite-editor";
 import { DocCanvas } from "./doc-canvas";
 import { BLOCK_SELECTION_EVENT, type BlockSelectionDetail } from "./doc-events";
@@ -79,6 +79,7 @@ export function DocChrome({
         </nav>
         <div className="flex shrink-0 items-center gap-1">
           {canOwn ? <ShareMenu docId={docId} restricted={restricted} permissions={permissions} members={members} /> : null}
+          {canEdit ? <SaveTemplate docId={docId} /> : null}
           {canEdit ? <PublishControl docId={docId} visibility={visibility} /> : null}
           {canComment ? (
             <Button size="sm" variant="outline" onClick={() => setCommentsOpen(true)}>
@@ -96,6 +97,41 @@ export function DocChrome({
       </div>
       <DocReview docId={docId} comments={comments} canComment={canComment} open={commentsOpen} onOpenChange={setCommentsOpen} />
     </section>
+  );
+}
+
+function SaveTemplate({ docId }: { docId: string }) {
+  const [name, setName] = useState("");
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button size="sm" variant="outline">
+          Save as template
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-64 p-2">
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveDocAsTemplateAction({ docId, name })
+              .then(() => {
+                setName("");
+                setOpen(false);
+              })
+              .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Could not save the template"));
+          }}
+        >
+          <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Template name" className="h-8 rounded-md border border-border bg-card px-2 text-xs" required />
+          <Button type="submit" size="sm">
+            Save
+          </Button>
+          {error ? <p className="text-xs text-destructive">{error}</p> : null}
+        </form>
+      </PopoverContent>
+    </Popover>
   );
 }
 

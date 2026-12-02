@@ -3,6 +3,8 @@ export * from "./auth.js";
 export * from "./docs.js";
 export * from "./workspace.js";
 export * from "./issues.js";
+export * from "./issue-core.js";
+export * from "./templates.js";
 export * from "./media.js";
 export * from "./audit.js";
 export * from "./settings.js";

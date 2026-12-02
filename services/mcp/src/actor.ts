@@ -27,6 +27,10 @@ export function currentActor(): McpActor {
   return actor;
 }
 
+export function requireUser(): McpActor {
+  return currentActor();
+}
+
 export function requireAdmin(): McpActor {
   const actor = currentActor();
   if (actor.role !== "admin") throw new Error("Only an admin can do that.");

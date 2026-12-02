@@ -1,8 +1,10 @@
 import {
   DEFAULT_TEAM_INHERIT,
+  ESTIMATE_SCALES,
   MAX_TEAM_DEPTH,
   TEAM_KEY_REGEX,
   TEAM_VISIBILITY,
+  type EstimateScale,
   type MemberRole,
   type TeamInherit,
   type TeamMemberRole,
@@ -25,6 +27,7 @@ export type TeamRecord = TeamItem & {
   inherit: TeamInherit;
   archivedAt: string | null;
   createdAt: string;
+  estimateScale: EstimateScale;
   memberCount: number;
   issueCount: number;
 };
@@ -67,6 +70,7 @@ async function counts(): Promise<{ members: Map<string, number>; issues: Map<str
   const issueRows = await db
     .select({ teamId: issues.teamId, total: sql<number>`count(*)` })
     .from(issues)
+    .where(isNull(issues.trashedAt))
     .groupBy(issues.teamId);
   return {
     members: new Map(memberRows.map((row) => [row.teamId, Number(row.total)])),
@@ -88,6 +92,7 @@ function toRecord(row: typeof teams.$inferSelect, memberCount: number, issueCoun
     inherit: inheritOf(row.inherit),
     archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
+    estimateScale: row.estimateScale,
     memberCount,
     issueCount,
   };
@@ -215,6 +220,7 @@ export async function updateTeam(input: {
   icon?: string | null;
   visibility?: TeamVisibility;
   inherit?: Partial<TeamInherit>;
+  estimateScale?: EstimateScale;
 }): Promise<void> {
   const [current] = await getDb().select().from(teams).where(eq(teams.id, input.id)).limit(1);
   if (!current) throw new Error("Team not found.");
@@ -224,6 +230,8 @@ export async function updateTeam(input: {
   const visibility = input.visibility ?? current.visibility;
   if (!TEAM_VISIBILITY.includes(visibility)) throw new Error("Unknown visibility.");
   const inherit = { ...inheritOf(current.inherit), ...input.inherit };
+  const estimateScale = input.estimateScale ?? current.estimateScale;
+  if (!ESTIMATE_SCALES.includes(estimateScale)) throw new Error("Unknown estimate scale.");
   try {
     await getDb()
       .update(teams)
@@ -235,6 +243,7 @@ export async function updateTeam(input: {
         icon: input.icon !== undefined ? input.icon : current.icon,
         visibility,
         inherit,
+        estimateScale,
       })
       .where(eq(teams.id, input.id));
   } catch (error) {

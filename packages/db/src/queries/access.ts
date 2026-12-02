@@ -17,6 +17,9 @@ function toDoc(row: typeof docs.$inferSelect): DocRecord {
     restricted: row.restricted,
     plainText: row.plainText,
     icon: row.icon,
+    teamId: row.teamId,
+    projectId: row.projectId,
+    ownerId: row.ownerId,
   };
 }
 

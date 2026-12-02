@@ -2,22 +2,23 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { getEnv, parseIssueKey, WORKFLOW_STATES, type WorkflowState } from "@cline/config";
+import { displayIssueKey, getEnv, WORKFLOW_STATES, type WorkflowState } from "@cline/config";
 import {
   createIssue,
   createPage,
   getBoardData,
   getDocById,
-  getIssueById,
-  getIssueByNumber,
+  getIssueDetail,
   listDocsForMcp,
   listTeamTree,
   migrate,
   updateDoc,
   updateIssue,
 } from "@cline/db";
+import { recordAudit } from "@cline/integrations";
 import { z } from "zod";
-import { bindActor, resolveActor, runWithActor } from "./actor.js";
+import { bindActor, currentActor, resolveActor, runWithActor } from "./actor.js";
+import { registerIssueTools } from "./issue-tools.js";
 import { registerPreferenceTools } from "./preferences-tools.js";
 
 const stateSchema = z.enum(WORKFLOW_STATES);
@@ -31,6 +32,14 @@ function failure(error: unknown) {
     isError: true as const,
     content: [{ type: "text" as const, text: error instanceof Error ? error.message : "Tool failed" }],
   };
+}
+
+function optionalActorId(): string | undefined {
+  try {
+    return currentActor().id;
+  } catch {
+    return undefined;
+  }
 }
 
 function createMcpServer() {
@@ -47,7 +56,8 @@ function createMcpServer() {
         const issues = board.issues.filter((issue) => {
           if (state && issue.state !== state) return false;
           if (!needle) return true;
-          return issue.title.toLowerCase().includes(needle) || `cln-${issue.number}`.includes(needle);
+          const key = displayIssueKey(issue).toLowerCase();
+          return issue.title.toLowerCase().includes(needle) || key.includes(needle) || `cln-${issue.number}`.includes(needle);
         });
         return jsonText(issues);
       } catch (error) {
@@ -58,13 +68,15 @@ function createMcpServer() {
 
   server.tool(
     "get_issue",
-    "Get one issue by id or CLN-123 key.",
+    "Get one issue by id or key, including relations, projects, sub-issues, resources, and time.",
     { id: z.string().optional(), key: z.string().optional() },
     async ({ id, key }) => {
       try {
-        const issue = id ? await getIssueById(id) : key && parseIssueKey(key) ? await getIssueByNumber(parseIssueKey(key) as number) : null;
-        if (!issue) return failure(new Error("Issue not found"));
-        return jsonText(issue);
+        const ref = id || key;
+        if (!ref) return failure(new Error("Pass an issue id or key."));
+        const detail = await getIssueDetail(ref);
+        if (!detail) return failure(new Error("Issue not found"));
+        return jsonText(detail);
       } catch (error) {
         return failure(error);
       }
@@ -78,10 +90,38 @@ function createMcpServer() {
       title: z.string().min(1),
       state: stateSchema.optional(),
       points: z.number().int().nullable().optional(),
+      estimate: z.number().nullable().optional(),
+      priority: z.string().optional(),
+      description: z.string().optional(),
+      assigneeId: z.string().uuid().nullable().optional(),
+      teamId: z.string().uuid().nullable().optional(),
+      boardId: z.string().uuid().nullable().optional(),
+      projectId: z.string().uuid().nullable().optional(),
+      dueDate: z.string().nullable().optional(),
+      parentId: z.string().uuid().nullable().optional(),
+      labelIds: z.array(z.string().uuid()).optional(),
     },
-    async ({ title, state, points }) => {
+    async ({ title, state, points, estimate, priority, description, assigneeId, teamId, boardId, projectId, dueDate, parentId, labelIds }) => {
       try {
-        const issue = await createIssue({ title, state, points: points ?? null });
+        const actorId = optionalActorId();
+        const issue = await createIssue({
+          title,
+          state,
+          points: points ?? null,
+          estimate,
+          priority,
+          description,
+          assigneeId,
+          teamId,
+          boardId,
+          projectId,
+          dueDate,
+          parentId,
+          labelIds,
+          createdBy: actorId ?? null,
+          actorId,
+        });
+        if (actorId) await recordAudit({ actorId, action: "issue.created", entityType: "issue", entityId: issue.id, metadata: { number: issue.number } });
         return jsonText(issue);
       } catch (error) {
         return failure(error);
@@ -91,17 +131,53 @@ function createMcpServer() {
 
   server.tool(
     "update_issue",
-    "Update an issue title, state, points, or rank.",
+    "Update an issue title, state, points, estimate, or other properties.",
     {
       id: z.string().uuid(),
       title: z.string().min(1).optional(),
       state: stateSchema.optional(),
       points: z.number().int().nullable().optional(),
+      estimate: z.number().nullable().optional(),
+      priority: z.string().nullable().optional(),
+      description: z.string().optional(),
+      assigneeId: z.string().uuid().nullable().optional(),
+      cycleId: z.string().uuid().nullable().optional(),
+      teamId: z.string().uuid().nullable().optional(),
+      boardId: z.string().uuid().nullable().optional(),
+      projectId: z.string().uuid().nullable().optional(),
+      dueDate: z.string().nullable().optional(),
+      parentId: z.string().uuid().nullable().optional(),
     },
-    async ({ id, title, state, points }) => {
+    async ({ id, title, state, points, estimate, priority, description, assigneeId, cycleId, teamId, boardId, projectId, dueDate, parentId }) => {
       try {
-        const issue = await updateIssue({ id, title, state: state as WorkflowState | undefined, points });
+        const actorId = optionalActorId();
+        const issue = await updateIssue({
+          id,
+          title,
+          state: state as WorkflowState | undefined,
+          points,
+          estimate,
+          priority,
+          description,
+          assigneeId,
+          cycleId,
+          teamId,
+          boardId,
+          projectId,
+          dueDate,
+          parentId,
+          actorId,
+        });
         if (!issue) return failure(new Error("Issue not found"));
+        if (actorId) {
+          await recordAudit({
+            actorId,
+            action: state ? "issue.state_changed" : "issue.updated",
+            entityType: "issue",
+            entityId: issue.id,
+            metadata: { fields: Object.keys({ title, state, points, estimate, priority, description, assigneeId, cycleId, teamId, boardId, projectId, dueDate, parentId }).filter((key) => ({ title, state, points, estimate, priority, description, assigneeId, cycleId, teamId, boardId, projectId, dueDate, parentId } as Record<string, unknown>)[key] !== undefined) },
+          });
+        }
         return jsonText(issue);
       } catch (error) {
         return failure(error);
@@ -159,6 +235,7 @@ function createMcpServer() {
     },
   );
 
+  registerIssueTools(server);
   registerPreferenceTools(server);
   return server;
 }

@@ -7,9 +7,9 @@ export const dynamic = "force-dynamic";
 export default async function SettingsLayout({ children }: { children: ReactNode }) {
   const session = await getSession();
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="flex h-screen min-h-0 overflow-hidden bg-[#0f1012]">
       <SettingsNav isAdmin={session?.user.role === "admin"} />
-      <div className="min-w-0 flex-1 overflow-y-auto">{children}</div>
+      <main className="m-2 ml-0 min-w-0 flex-1 overflow-y-auto rounded-lg border border-white/[0.06] bg-[#141518] shadow-[0_1px_2px_rgba(0,0,0,0.3)]">{children}</main>
     </div>
   );
 }

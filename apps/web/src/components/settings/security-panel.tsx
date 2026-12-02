@@ -15,6 +15,7 @@ import { cn, toast } from "@cline/ui";
 import { Copy, Fingerprint, KeyRound, Laptop, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import { sessionDeviceTitle } from "@/lib/session-device";
 import { AuthorizedApps } from "./authorized-apps";
 import { SettingsPage, settingsButtonClass, settingsInputClass, settingsPrimaryButtonClass } from "./settings-card";
 import { PropertyPill, RowMenu, SettingsList, relativeDate, settingsGhostButtonClass } from "./settings-kit";
@@ -53,13 +54,6 @@ function ago(value: string | null): string {
 
 function Empty({ text }: { text: string }) {
   return <p className="px-4 py-[18px] text-center text-[13px] text-[#6b6c72]">{text}</p>;
-}
-
-function browserOf(agent: string | null): string {
-  if (!agent) return "Unknown browser";
-  const browser = /Edg\//.test(agent) ? "Edge" : /Chrome\//.test(agent) ? "Chrome" : /Firefox\//.test(agent) ? "Firefox" : /Safari\//.test(agent) ? "Safari" : "Browser";
-  const os = /Mac OS X/.test(agent) ? "macOS" : /Windows/.test(agent) ? "Windows" : /Android/.test(agent) ? "Android" : /iPhone|iPad/.test(agent) ? "iOS" : /Linux/.test(agent) ? "Linux" : "";
-  return os ? `${browser} on ${os}` : browser;
 }
 
 type SecurityState = Awaited<ReturnType<typeof loadSecurityAction>>;
@@ -130,7 +124,7 @@ export function SecurityPanel() {
         {current ? (
           <Row
             icon={<Laptop />}
-            title={current.deviceLabel || browserOf(current.userAgent)}
+            title={sessionDeviceTitle(current)}
             subtitle={
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#4cb782]" /> Current session{current.ip ? ` · ${current.ip}` : ""}
@@ -152,7 +146,7 @@ export function SecurityPanel() {
             </button>
           </div>
           {others.map((device) => (
-            <Row key={device.id} icon={<Laptop />} title={device.deviceLabel || browserOf(device.userAgent)} subtitle={`${device.ip || "Unknown location"} · Last active ${ago(device.lastActiveAt)}`}>
+            <Row key={device.id} icon={<Laptop />} title={sessionDeviceTitle(device)} subtitle={`${device.ip || "Unknown location"} · Last active ${ago(device.lastActiveAt)}`}>
               <RowMenu label="Session actions" actions={[{ label: "Revoke session", icon: <Trash2 />, danger: true, onSelect: () => run(() => revokeSessionAction(device.id)) }]} />
             </Row>
           ))}

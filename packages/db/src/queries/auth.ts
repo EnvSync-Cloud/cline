@@ -25,7 +25,13 @@ export async function findUserBySessionToken(token: string) {
       /* last-active is best effort */
     }
   }
-  return { user: row.user, sessionId: row.session.id };
+  return {
+    user: row.user,
+    sessionId: row.session.id,
+    userAgent: row.session.userAgent ?? null,
+    ip: row.session.ip ?? null,
+    deviceLabel: row.session.deviceLabel ?? null,
+  };
 }
 
 export type SessionDevice = {
@@ -45,6 +51,34 @@ export async function createSession(userId: string, rawToken: string, expiresAt:
     deviceLabel: device?.deviceLabel ?? null,
     lastActiveAt: new Date(),
   });
+}
+
+/** Fill null user-agent / IP / device-label on an existing session without overwriting set values. */
+export async function backfillSessionDevice(sessionId: string, device: SessionDevice): Promise<boolean> {
+  const userAgent = device.userAgent?.trim() || null;
+  const ip = device.ip?.trim() || null;
+  const deviceLabel = device.deviceLabel?.trim() || null;
+  if (!userAgent && !ip && !deviceLabel) return false;
+  const db = getDb();
+  const rows = await db
+    .update(sessions)
+    .set({
+      userAgent: sql`coalesce(${sessions.userAgent}, ${userAgent})`,
+      ip: sql`coalesce(${sessions.ip}, ${ip})`,
+      deviceLabel: sql`coalesce(${sessions.deviceLabel}, ${deviceLabel})`,
+    })
+    .where(
+      and(
+        eq(sessions.id, sessionId),
+        or(
+          userAgent ? isNull(sessions.userAgent) : sql`false`,
+          ip ? isNull(sessions.ip) : sql`false`,
+          deviceLabel ? isNull(sessions.deviceLabel) : sql`false`,
+        ),
+      ),
+    )
+    .returning({ id: sessions.id });
+  return rows.length > 0;
 }
 
 export async function deleteSessionByToken(token: string) {

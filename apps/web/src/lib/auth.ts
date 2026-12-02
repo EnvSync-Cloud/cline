@@ -1,6 +1,6 @@
 import { authSecret, devAuthEnabled, getEnv, SESSION_COOKIE, SESSION_TTL_SECONDS, WS_TOKEN_TTL_SECONDS } from "@cline/config";
 import type { UserStatus } from "@cline/config";
-import { createSession, deleteSessionByToken, effectiveSessionTtlSeconds, ensureDevUser, findUserBySessionToken, touchLastSeen } from "@cline/db";
+import { backfillSessionDevice, createSession, deleteSessionByToken, effectiveSessionTtlSeconds, ensureDevUser, findUserBySessionToken, touchLastSeen } from "@cline/db";
 import { generateSessionToken, signWsToken } from "@cline/helpers";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -33,6 +33,14 @@ export async function getAccountSession(): Promise<{ user: SessionUser; sessionI
   const found = await findUserBySessionToken(token);
   if (!found) return null;
   if (found.user.status === "active") void touchLastSeen(found.user.id).catch(() => undefined);
+  if (!found.userAgent || !found.ip || !found.deviceLabel) {
+    try {
+      const device = sessionDeviceFrom(await headers());
+      if (device.userAgent || device.ip) await backfillSessionDevice(found.sessionId, device);
+    } catch (error) {
+      console.error("[auth] session device backfill failed", error instanceof Error ? error.message : error);
+    }
+  }
   return { user: toSessionUser(found.user), sessionId: found.sessionId };
 }
 

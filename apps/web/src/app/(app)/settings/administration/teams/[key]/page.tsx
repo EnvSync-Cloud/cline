@@ -1,30 +1,51 @@
-import { TeamEditor } from "@/components/settings/team-editor";
-import { getSession } from "@/lib/auth";
-import { getTeamByKey, getTeamCycleSettings, listMembers, listTeamMembers, listTeamsForUser } from "@cline/db";
-import { EmptyState } from "@cline/ui";
+import { TeamNotFound } from "@/components/settings/team-not-found";
+import { TeamOverview } from "@/components/settings/team-overview";
+import { estimateSummary } from "@/lib/estimate-labels";
+import { loadTeamContext, pickTeamWorkflow } from "@/lib/team-settings-data";
+import { getTeamCycleSettings, getWorkspaceSettings, listIssueTemplates, listLabels, listTeamMembers, listWorkflows, listTeamsForUser } from "@cline/db";
 
 export const dynamic = "force-dynamic";
 
-export default async function TeamDetailPage({ params }: { params: Promise<{ key: string }> }) {
+const SUBTITLES = {
+  public: "Accessible to all workspace members",
+  restricted: "Accessible to team members and members of the parent team",
+  private: "Accessible to team members only",
+} as const;
+
+export default async function TeamOverviewPage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
-  const session = await getSession();
-  const team = await getTeamByKey(key);
-  if (!team || team.archivedAt || !session) return <EmptyState title="Team not found" description="This shortcode is not an active team." />;
-  const [members, people, visible, cycleSettings] = await Promise.all([
+  const ctx = await loadTeamContext(key);
+  if (!ctx) return <TeamNotFound />;
+  const { team, lite } = ctx;
+  const [members, labels, workflows, templates, cycles, settings, teams] = await Promise.all([
     listTeamMembers(team.id),
-    listMembers(),
-    listTeamsForUser({ id: session.user.id, role: session.user.role }),
+    listLabels({ scope: "issue", teamId: team.id }),
+    listWorkflows(),
+    listIssueTemplates({ teamId: team.id }),
     getTeamCycleSettings(team.id),
+    getWorkspaceSettings(),
+    listTeamsForUser({ id: ctx.viewerId, role: ctx.isAdmin ? "admin" : "member" }),
   ]);
-  const active = visible.filter((item) => !item.archivedAt);
+  const { workflow } = pickTeamWorkflow(workflows, team.id);
+  const parent = team.parentTeamId ? teams.find((item) => item.id === team.parentTeamId) : null;
+  const subTeams = teams.filter((item) => item.parentTeamId === team.id).length;
+  const hierarchy = parent ? `Under ${parent.name}` : subTeams > 0 ? `${subTeams} sub-${subTeams === 1 ? "team" : "teams"}` : "None";
   return (
-    <TeamEditor
-      team={team}
-      members={members}
-      people={people.map((person) => ({ id: person.id, email: person.email, name: person.name, status: person.status }))}
-      teams={active.map((item) => ({ id: item.id, name: item.name, key: item.key, depth: item.depth }))}
-      children={active.filter((item) => item.parentTeamId === team.id).map((item) => ({ id: item.id, name: item.name, key: item.key, depth: item.depth }))}
-      cycleSettings={cycleSettings}
+    <TeamOverview
+      team={lite}
+      data={{
+        subtitle: SUBTITLES[team.visibility],
+        memberCount: members.length,
+        hierarchy,
+        labelCount: labels.filter((label) => label.teamId === team.id).length,
+        statusCount: workflow?.states.length ?? 0,
+        estimates: estimateSummary(team.estimateScale).split(" (")[0] ?? "Not used",
+        rulesOn: Number(settings.branchAutoLink) + Number(settings.repoSyncEnabled),
+        templateCount: templates.filter((template) => template.teamId === team.id).length,
+        cyclesOn: cycles.enabled,
+        isMember: members.some((member) => member.userId === ctx.viewerId),
+        isAdmin: ctx.isAdmin,
+      }}
     />
   );
 }

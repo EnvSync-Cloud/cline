@@ -31,6 +31,7 @@ export function IssueTemplateManager({
   members,
   projects,
   actorName,
+  defaultTeamId = "",
 }: {
   templates: IssueTemplateRecord[];
   labels: BoardLabel[];
@@ -38,9 +39,10 @@ export function IssueTemplateManager({
   members: MemberItem[];
   projects: ProjectItem[];
   actorName: string;
+  defaultTeamId?: string;
 }) {
   const router = useRouter();
-  const [form, setForm] = useState(empty);
+  const [form, setForm] = useState({ ...empty, teamId: defaultTeamId });
   const [error, setError] = useState<string | null>(null);
   const preview = useMemo(
     () => applyIssueTemplate({ titleTemplate: form.titleTemplate, bodyMd: form.bodyMd, defaults: { dueOffsetDays: form.dueOffsetDays === "" ? null : Number(form.dueOffsetDays) } }, { userName: actorName }),
@@ -68,7 +70,7 @@ export function IssueTemplateManager({
   return (
     <div className="grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
       <div>
-        <button type="button" className="mb-2 text-xs text-muted-foreground hover:text-foreground" onClick={() => setForm(empty)}>
+        <button type="button" className="mb-2 text-xs text-muted-foreground hover:text-foreground" onClick={() => setForm({ ...empty, teamId: defaultTeamId })}>
           + New template
         </button>
         <ul className="flex flex-col">

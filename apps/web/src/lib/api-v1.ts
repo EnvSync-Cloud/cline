@@ -85,26 +85,15 @@ async function redisStore(): Promise<RateLimitStore | null> {
   }
 }
 
-async function noteApiCall(store: RateLimitStore | null, userId: string) {
-  // Usage is best-effort. A stale @cline/db require-cache (e.g. after rebuilding
-  // the package while next dev is running) can leave noteUsage undefined and
-  // must not 500 public endpoints like /api/v1/openapi.json.
+function noteApiCall(userId: string) {
+  // Fire-and-forget. bumpUsage writes usage_daily and buffers in Redis only when that write fails.
+  // A stale @cline/db require-cache must not 500 public endpoints like /api/v1/openapi.json.
   try {
     if (typeof noteUsageMetric === "function") {
       void noteUsageMetric("api_calls", userId === "public" ? null : userId).catch(() => undefined);
     }
   } catch {
     // ignore
-  }
-  if (!store?.available) return;
-  const day = new Date().toISOString().slice(0, 10);
-  for (const key of [`usage:api_calls:${day}`, `usage:api_calls:${day}:${userId}`]) {
-    try {
-      const next = Number((await store.get(key)) ?? "0") + 1;
-      await store.set(key, String(Number.isFinite(next) ? next : 1), 45 * 24 * 60 * 60);
-    } catch {
-      // Phase 8 owns the durable usage table. This counter is best-effort.
-    }
   }
 }
 
@@ -517,7 +506,7 @@ export async function handleV1(request: Request, path: string[]): Promise<Respon
     if (!limit.allowed) {
       return fail(429, "rate_limited", "Too many requests.", { "retry-after": String(limit.retryAfter), "x-ratelimit-limit": String(limit.limit), "x-ratelimit-remaining": "0" });
     }
-    await noteApiCall(store, "public");
+    noteApiCall("public");
     return withRate(json(openapiDocument), limit);
   }
   const auth = await authenticateRequest(request);
@@ -527,7 +516,7 @@ export async function handleV1(request: Request, path: string[]): Promise<Respon
   if (!limit.allowed) {
     return fail(429, "rate_limited", "Too many requests.", { "retry-after": String(limit.retryAfter), "x-ratelimit-limit": String(limit.limit), "x-ratelimit-remaining": "0" });
   }
-  await noteApiCall(store, auth.user.id);
+  noteApiCall(auth.user.id);
   try {
     return withRate(await dispatch(request, auth, path), limit);
   } catch (error) {

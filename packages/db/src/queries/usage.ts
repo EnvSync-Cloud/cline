@@ -292,7 +292,10 @@ export async function getUsageSeries(input: { from?: string; to?: string; metric
     SELECT p.id, p.name AS label, COALESCE(SUM(e.duration_seconds), 0)::bigint AS seconds
     FROM issue_time_entries e
     JOIN issues i ON i.id = e.issue_id
-    JOIN projects p ON p.id = i.project_id
+    JOIN projects p ON p.id = COALESCE(
+      (SELECT ip.project_id FROM issue_projects ip WHERE ip.issue_id = i.id AND ip.is_primary ORDER BY ip.project_id LIMIT 1),
+      i.project_id
+    )
     WHERE e.logged_on >= ${range.from}::date AND e.logged_on <= ${range.to}::date
     GROUP BY p.id, p.name
     ORDER BY seconds DESC

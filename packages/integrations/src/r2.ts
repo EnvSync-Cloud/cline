@@ -1,7 +1,7 @@
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getEnv, WORKSPACE_MEDIA_OWNER_ID, type MediaOwnerType } from "@cline/config";
-import { getDb, mediaObjects } from "@cline/db";
+import { getDb, mediaObjects, snapshotStorage } from "@cline/db";
 import { validateWorkspaceImage } from "@cline/helpers";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -142,6 +142,7 @@ export async function createPresignedUploadUrl(input: {
     [media] = await getDb().insert(mediaObjects).values(values).returning();
   }
   if (!media) throw new Error("Failed to record the upload");
+  if (typeof snapshotStorage === "function") void snapshotStorage().catch(() => undefined);
   const exists = input.blobId ? await storedObjectExists(key) : false;
   return {
     id: media.id,

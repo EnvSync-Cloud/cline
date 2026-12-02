@@ -36,12 +36,43 @@ export default async function UsageSettingsPage({ searchParams }: { searchParams
   const user = one(params.user);
   const metric = isUsageMetric(metricParam) ? metricParam : "api_calls";
   const sort = isUsageMetric(sortParam) ? sortParam : metric;
+  const timeUserSort = one(params.tu) === "label" ? "label" : "seconds";
+  const timeUserDir = one(params.tud) === "asc" ? "asc" : "desc";
+  const timeProjectSort = one(params.tp) === "label" ? "label" : "seconds";
+  const timeProjectDir = one(params.tpd) === "asc" ? "asc" : "desc";
   const data = await loadUsageDashboard({ from: from || undefined, to: to || undefined, metric, userId: user || null });
   const rows = [...data.users].sort((left, right) => (right.values[sort] ?? 0) - (left.values[sort] ?? 0));
   const focus = rows.find((row) => row.userId === data.userId);
   const query = (extra: Record<string, string>) => {
-    const next = new URLSearchParams({ from: data.from, to: data.to, metric, sort, ...extra });
+    const next = new URLSearchParams({
+      from: data.from,
+      to: data.to,
+      metric,
+      sort,
+      tu: timeUserSort,
+      tud: timeUserDir,
+      tp: timeProjectSort,
+      tpd: timeProjectDir,
+      ...extra,
+    });
     return `/settings/administration/usage?${next.toString()}`;
+  };
+  const sortTime = (rows: { id: string; label: string; seconds: number }[], column: "label" | "seconds", dir: "asc" | "desc") =>
+    [...rows].sort((left, right) => {
+      const factor = dir === "asc" ? 1 : -1;
+      if (column === "label") return left.label.localeCompare(right.label) * factor;
+      return (left.seconds - right.seconds) * factor;
+    });
+  const timeUsers = sortTime(data.timeByUser, timeUserSort, timeUserDir);
+  const timeProjects = sortTime(data.timeByProject, timeProjectSort, timeProjectDir);
+  const timeLink = (kind: "user" | "project", column: "label" | "seconds") => {
+    const current = kind === "user" ? timeUserSort : timeProjectSort;
+    const dir = kind === "user" ? timeUserDir : timeProjectDir;
+    const nextDir = current === column && dir === "desc" ? "asc" : "desc";
+    const mark = current === column ? (dir === "desc" ? "↓ " : "↑ ") : "";
+    const key = kind === "user" ? "tu" : "tp";
+    const dirKey = kind === "user" ? "tud" : "tpd";
+    return { href: query({ [key]: column, [dirKey]: nextDir }), label: `${mark}${column === "label" ? "Name" : "Hours"}` };
   };
   const cards = [
     ["storage_bytes", "Storage"],
@@ -129,20 +160,48 @@ export default async function UsageSettingsPage({ searchParams }: { searchParams
           </table>
         </div>
       </SettingsSection>
-      <SettingsSection title="Logged time" description="From issue time entries in this date range.">
-        <div className="grid gap-4 px-4 py-3 md:grid-cols-2">
-          <div>
-            <h3 className="mb-2 text-[12px] text-muted-foreground">By user</h3>
-            {data.timeByUser.length === 0 ? <p className="text-[13px] text-muted-foreground">No time logged.</p> : data.timeByUser.map((row) => (
-              <p key={row.id} className="flex justify-between text-[13px]"><span>{row.label}</span><span>{hours(row.seconds)}</span></p>
-            ))}
-          </div>
-          <div>
-            <h3 className="mb-2 text-[12px] text-muted-foreground">By project</h3>
-            {data.timeByProject.length === 0 ? <p className="text-[13px] text-muted-foreground">No project time.</p> : data.timeByProject.map((row) => (
-              <p key={row.id} className="flex justify-between text-[13px]"><span>{row.label}</span><span>{hours(row.seconds)}</span></p>
-            ))}
-          </div>
+      <SettingsSection title="Logged time by user" description="Issue time entries in this date range. Sort by name or hours.">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[13px]">
+            <thead className="text-[12px] text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2 font-medium"><Link href={timeLink("user", "label").href}>{timeLink("user", "label").label}</Link></th>
+                <th className="px-4 py-2 text-right font-medium"><Link href={timeLink("user", "seconds").href}>{timeLink("user", "seconds").label}</Link></th>
+              </tr>
+            </thead>
+            <tbody>
+              {timeUsers.length === 0 ? (
+                <tr><td className="px-4 py-3 text-muted-foreground" colSpan={2}>No time logged in this range.</td></tr>
+              ) : timeUsers.map((row) => (
+                <tr key={row.id} className="border-t border-[#24252a]">
+                  <td className="px-4 py-2">{row.label}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{hours(row.seconds)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </SettingsSection>
+      <SettingsSection title="Logged time by project" description="Primary project for each timed issue, in this date range.">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[13px]">
+            <thead className="text-[12px] text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2 font-medium"><Link href={timeLink("project", "label").href}>{timeLink("project", "label").label}</Link></th>
+                <th className="px-4 py-2 text-right font-medium"><Link href={timeLink("project", "seconds").href}>{timeLink("project", "seconds").label}</Link></th>
+              </tr>
+            </thead>
+            <tbody>
+              {timeProjects.length === 0 ? (
+                <tr><td className="px-4 py-3 text-muted-foreground" colSpan={2}>No project time in this range.</td></tr>
+              ) : timeProjects.map((row) => (
+                <tr key={row.id} className="border-t border-[#24252a]">
+                  <td className="px-4 py-2">{row.label}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{hours(row.seconds)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </SettingsSection>
       <SettingsSection title="Limits" description="Empty leaves a limit unset. Hard cannot be below soft.">

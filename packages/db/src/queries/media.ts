@@ -2,6 +2,7 @@ import { WORKSPACE_MEDIA_OWNER_ID } from "@cline/config";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "../client.js";
 import { mediaLinks, mediaObjects, users } from "../schema/index.js";
+import { snapshotStorage } from "./usage.js";
 
 export type MediaLinkView = { entityType: string; entityId: string };
 export type MediaView = {
@@ -113,6 +114,7 @@ export async function markMediaDeleted(id: string) {
     .set({ deletedAt: new Date() })
     .where(and(eq(mediaObjects.id, id), isNull(mediaObjects.deletedAt)))
     .returning();
+  if (row) void snapshotStorage().catch(() => undefined);
   return row ?? null;
 }
 

@@ -1,7 +1,8 @@
 "use client";
 
 import type { IssueProjectLink, ProjectItem } from "@cline/db";
-import { Button, Chip, Popover, PopoverContent, PopoverTrigger } from "@cline/ui";
+import { Popover, PopoverContent, PopoverTrigger } from "@cline/ui";
+import { Box } from "lucide-react";
 import { useState } from "react";
 
 export function ProjectMultiSelect({
@@ -32,18 +33,24 @@ export function ProjectMultiSelect({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="sm" className="h-auto min-h-7 justify-start px-1.5 py-1">
-          {links.length === 0 ? <span className="text-muted-foreground">No project</span> : (
-            <span className="flex flex-wrap gap-1">
-              {links.map((link) => (
-                <Chip key={link.projectId}>{link.isPrimary ? `★ ${link.name}` : link.name}</Chip>
-              ))}
+        <button type="button" title="Project" className="flex min-h-7 w-full flex-col items-start justify-center gap-0.5 rounded-md px-1.5 py-1 text-left text-[13px] hover:bg-white/[0.04]">
+          {links.length === 0 ? (
+            <span className="flex items-center gap-2 text-muted-foreground">
+              <Box className="h-3.5 w-3.5" />
+              Add to project
             </span>
+          ) : (
+            links.map((link) => (
+              <span key={link.projectId} className="flex min-w-0 max-w-full items-center gap-2">
+                <Box className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <span className="truncate">{link.name}</span>
+              </span>
+            ))
           )}
-        </Button>
+        </button>
       </PopoverTrigger>
       <PopoverContent className="w-64 p-1">
-        <p className="px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground">Star sets the primary project</p>
+        <p className="px-2 py-1 text-[11px] text-muted-foreground">Star sets the primary project</p>
         {projects.length === 0 ? <p className="px-2 py-2 text-xs text-muted-foreground">No projects yet.</p> : null}
         {projects.map((project) => {
           const link = links.find((item) => item.projectId === project.id);

@@ -1,93 +1,103 @@
 "use client";
 
 import { linkIssuesAction, searchIssueOptionsAction, unlinkIssuesAction } from "@/lib/actions";
-import type { RelationType } from "@cline/config/constants";
 import type { IssueRelationRecord } from "@cline/db";
-import { Button } from "@cline/ui";
+import { Popover, PopoverContent, PopoverTrigger, cn } from "@cline/ui";
+import { Plus, X } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { StatusIcon } from "./status-icon";
 
-const GROUPS: { type: IssueRelationRecord["type"]; label: string; create?: RelationType }[] = [
-  { type: "blocked_by", label: "Blocked by" },
-  { type: "blocks", label: "Blocks", create: "blocks" },
-  { type: "related", label: "Related", create: "related" },
+type Kind = "related" | "blocks" | "blocked_by";
+
+const KINDS: { value: Kind; label: string }[] = [
+  { value: "blocked_by", label: "Blocked by" },
+  { value: "blocks", label: "Blocks" },
+  { value: "related", label: "Related" },
 ];
 
 export function Relations({ issueId, relations, onRefresh }: { issueId: string; relations: IssueRelationRecord[]; onRefresh: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<Kind>("related");
   const [query, setQuery] = useState("");
-  const [kind, setKind] = useState<RelationType>("related");
   const [hits, setHits] = useState<{ id: string; key: string; title: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!open) return;
+    const handle = window.setTimeout(() => {
+      void searchIssueOptionsAction(query, issueId)
+        .then(setHits)
+        .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Search failed"));
+    }, 180);
+    return () => window.clearTimeout(handle);
+  }, [open, query, issueId]);
+
+  function link(otherId: string) {
+    const input = kind === "blocked_by" ? { issueId: otherId, relatedIssueId: issueId, type: "blocks" as const } : { issueId, relatedIssueId: otherId, type: kind };
+    void linkIssuesAction(input)
+      .then(() => {
+        setOpen(false);
+        setQuery("");
+        onRefresh();
+      })
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Could not link the issue"));
+  }
+
   return (
-    <section className="mt-8">
-      <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Relations</h2>
-      {GROUPS.map((group) => {
-        const rows = relations.filter((relation) => relation.type === group.type);
-        return (
-          <div key={group.type} className="mt-3">
-            <p className="text-xs text-muted-foreground">{group.label}</p>
-            {rows.length === 0 ? <p className="mt-1 text-xs text-muted-foreground">None</p> : null}
-            {rows.map((relation) => (
-              <div key={relation.id} className="mt-1 flex items-center justify-between gap-2 text-xs">
-                <Link href={`/issues/${relation.otherKey}`} className="truncate hover:underline">
-                  <span className="mr-2 font-mono text-muted-foreground">{relation.otherKey}</span>
-                  {relation.otherTitle}
-                  <span className="ml-2 text-muted-foreground">{relation.otherState}</span>
-                </Link>
-                <button
-                  type="button"
-                  className="text-muted-foreground hover:text-foreground"
-                  onClick={() =>
-                    void unlinkIssuesAction(issueId, relation.id)
-                      .then(() => onRefresh())
-                      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Could not unlink"))
-                  }
-                >
-                  Unlink
+    <section>
+      <div className="mb-1 flex items-center justify-between">
+        <h2 className="text-[11px] font-medium text-muted-foreground">Related</h2>
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <button type="button" aria-label="Link an issue" className="rounded p-0.5 text-muted-foreground hover:bg-white/[0.06] hover:text-foreground">
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-72 p-1">
+            <div className="flex gap-1 px-1 pb-1 pt-0.5 text-[12px]">
+              {KINDS.map((item) => (
+                <button key={item.value} type="button" onClick={() => setKind(item.value)} className={cn("rounded-md px-2 py-0.5", kind === item.value ? "bg-white/[0.08] text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                  {item.label}
                 </button>
-              </div>
-            ))}
-          </div>
-        );
-      })}
-      <form
-        className="mt-3 flex flex-wrap gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void searchIssueOptionsAction(query, issueId)
-            .then(setHits)
-            .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Search failed"));
-        }}
-      >
-        <select value={kind} onChange={(event) => setKind(event.target.value as RelationType)} className="h-8 rounded-md border border-border bg-card px-2 text-xs" aria-label="Relation type">
-          <option value="related">Related</option>
-          <option value="blocks">Blocks</option>
-        </select>
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find an issue" className="h-8 min-w-0 flex-1 rounded-md border border-border bg-card px-2 text-xs" />
-        <Button type="submit" size="sm" variant="outline">
-          Search
-        </Button>
-      </form>
-      {hits.map((hit) => (
-        <button
-          key={hit.id}
-          type="button"
-          className="mt-1 block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent"
-          onClick={() =>
-            void linkIssuesAction({ issueId, relatedIssueId: hit.id, type: kind })
-              .then(() => {
-                setHits([]);
-                onRefresh();
-              })
-              .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Could not link the issue"))
-          }
-        >
-          <span className="mr-2 font-mono text-muted-foreground">{hit.key}</span>
-          {hit.title}
-        </button>
-      ))}
-      {error ? <p className="mt-2 text-xs text-destructive">{error}</p> : null}
+              ))}
+            </div>
+            <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search issues" className="h-8 w-full bg-transparent px-2 text-[13px] outline-none placeholder:text-muted-foreground/60" />
+            <div className="max-h-56 overflow-y-auto">
+              {hits.map((hit) => (
+                <button key={hit.id} type="button" className="flex w-full items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-white/[0.05]" onClick={() => link(hit.id)}>
+                  <span className="shrink-0 text-[12px] text-muted-foreground">{hit.key}</span>
+                  <span className="truncate">{hit.title}</span>
+                </button>
+              ))}
+            </div>
+            {error ? <p className="px-2 py-1 text-xs text-destructive">{error}</p> : null}
+          </PopoverContent>
+        </Popover>
+      </div>
+      <ul className="-mx-1.5 flex flex-col">
+        {relations.map((relation) => (
+          <li key={relation.id} className="group flex items-center gap-2 rounded-md px-1.5 py-1 text-[13px] hover:bg-white/[0.04]">
+            <StatusIcon name={relation.otherState} />
+            <Link href={`/issues/${relation.otherKey}`} title={`${relation.type === "blocked_by" ? "Blocked by" : relation.type === "blocks" ? "Blocks" : "Related to"} ${relation.otherKey}`} className="min-w-0 flex-1 truncate">
+              {relation.otherTitle}
+            </Link>
+            <button
+              type="button"
+              aria-label="Unlink"
+              className="rounded p-0.5 text-muted-foreground opacity-0 hover:text-foreground group-hover:opacity-100"
+              onClick={() =>
+                void unlinkIssuesAction(issueId, relation.id)
+                  .then(() => onRefresh())
+                  .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Could not unlink"))
+              }
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && !open ? <p className="mt-1 text-xs text-destructive">{error}</p> : null}
     </section>
   );
 }

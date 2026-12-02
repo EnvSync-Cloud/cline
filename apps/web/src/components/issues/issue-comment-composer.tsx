@@ -3,15 +3,24 @@
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Markdown } from "@/components/kanban/markdown";
 import { matchSendKey, sendKeyHint } from "@cline/helpers/keyboard";
-import { Button } from "@cline/ui";
-import { useState } from "react";
+import { cn } from "@cline/ui";
+import { ArrowUp, Paperclip } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
-export function IssueCommentComposer({ issueId, onPosted }: { issueId: string; onPosted: () => void }) {
+export function IssueCommentComposer({ issueId, onPosted, onAttach }: { issueId: string; onPosted: () => void; onAttach: () => void }) {
   const { preferences } = usePreferences();
   const [draft, setDraft] = useState("");
   const [tab, setTab] = useState<"write" | "preview">("write");
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    el.style.height = "0px";
+    el.style.height = `${Math.max(el.scrollHeight, 24)}px`;
+  }, [draft, tab]);
 
   async function submit() {
     const body = draft.trim();
@@ -37,17 +46,12 @@ export function IssueCommentComposer({ issueId, onPosted }: { issueId: string; o
   }
 
   return (
-    <section className="mt-4 rounded-md border border-border">
-      <div className="flex gap-1 border-b border-border px-2 py-1">
-        {(["write", "preview"] as const).map((item) => (
-          <button key={item} type="button" className={`rounded px-2 py-0.5 text-xs capitalize ${tab === item ? "bg-accent" : "text-muted-foreground"}`} onClick={() => setTab(item)}>
-            {item}
-          </button>
-        ))}
-      </div>
+    <section className="mt-3 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3.5 py-3">
       {tab === "write" ? (
         <textarea
+          ref={areaRef}
           value={draft}
+          rows={1}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
             if (matchSendKey(event, preferences.commentSendKey)) {
@@ -55,20 +59,33 @@ export function IssueCommentComposer({ issueId, onPosted }: { issueId: string; o
               void submit();
             }
           }}
-          placeholder="Leave a comment…"
-          rows={3}
-          className="block w-full resize-y bg-transparent p-2.5 text-sm outline-none"
+          placeholder="Leave a comment..."
+          className="block w-full resize-none border-0 bg-transparent p-0 text-[13px] leading-6 outline-none placeholder:text-muted-foreground/60"
         />
       ) : (
-        <div className="min-h-[4.5rem] p-2.5">{draft.trim() ? <Markdown>{draft}</Markdown> : <p className="text-xs text-muted-foreground">Nothing to preview.</p>}</div>
+        <div className="min-h-6">{draft.trim() ? <Markdown className="text-[13px]">{draft}</Markdown> : <p className="text-[13px] text-muted-foreground">Nothing to preview.</p>}</div>
       )}
-      <div className="flex items-center justify-between px-2 pb-2">
-        <span className="text-[11px] text-muted-foreground">{sendKeyHint(preferences.commentSendKey)}</span>
-        <Button type="button" size="sm" disabled={!draft.trim() || posting} onClick={() => void submit()}>
-          {posting ? "Posting…" : "Comment"}
-        </Button>
+      <div className="mt-2 flex items-center justify-end gap-1">
+        {draft.trim() ? (
+          <button type="button" onClick={() => setTab(tab === "write" ? "preview" : "write")} className="mr-1 rounded-md px-2 py-0.5 text-[12px] text-muted-foreground hover:bg-white/[0.05] hover:text-foreground">
+            {tab === "write" ? "Preview" : "Edit"}
+          </button>
+        ) : null}
+        <button type="button" aria-label="Attach a link" title="Attach a link" onClick={onAttach} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-white/[0.06] hover:text-foreground">
+          <Paperclip className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          aria-label="Submit comment"
+          title={`Comment (${sendKeyHint(preferences.commentSendKey)})`}
+          disabled={!draft.trim() || posting}
+          onClick={() => void submit()}
+          className={cn("inline-flex h-6 w-6 items-center justify-center rounded-full transition-colors", draft.trim() ? "bg-indigo-500 text-white hover:bg-indigo-400" : "bg-white/[0.08] text-muted-foreground")}
+        >
+          <ArrowUp className="h-3.5 w-3.5" />
+        </button>
       </div>
-      {error ? <p className="px-2 pb-2 text-xs text-destructive">{error}</p> : null}
+      {error ? <p className="mt-2 text-xs text-destructive">{error}</p> : null}
     </section>
   );
 }

@@ -5,14 +5,16 @@ import { displayIssueKey } from "@cline/config/constants";
 import type { BoardIssue, BoardLabel, CycleItem, IssueDetail, IssueFeedItem, IssueProjectLink, IssueRelationRecord, IssueResourceRecord, IssueTimeEntryRecord, MemberItem, ProjectItem, TeamItem } from "@cline/db";
 import type { EstimateScale } from "@cline/config/constants";
 import { useParams, useRouter } from "next/navigation";
+import { Paperclip, Timer } from "lucide-react";
 import { useEffect, useState } from "react";
+import { usePreferences } from "@/components/providers/preferences-provider";
 import { IssueActivity } from "./issue-activity";
 import { IssueCommentComposer } from "./issue-comment-composer";
 import { IssueDescription } from "./issue-description";
 import { IssueHeader } from "./issue-header";
 import { IssueProperties } from "./issue-properties";
+import { IssueTitle } from "./issue-title";
 import { IssueTime } from "./issue-time";
-import { Relations } from "./relations";
 import { Resources } from "./resources";
 import { SubIssues } from "./sub-issues";
 
@@ -45,6 +47,7 @@ export function IssueView({
   const [time, setTime] = useState<IssueTimeEntryRecord[]>(detail.time);
   const [rollup, setRollup] = useState(detail.rollupSeconds);
   const [feed, setFeed] = useState<IssueFeedItem[]>(detail.feed);
+  const [composer, setComposer] = useState<"subissues" | "resources" | "time" | null>(null);
 
   function apply(next: IssueDetail) {
     setIssue(next.issue);
@@ -96,18 +99,40 @@ export function IssueView({
     void loadIssueFeedAction(next.id).then(setFeed).catch(() => undefined);
   }
 
+  const { preferences } = usePreferences();
+  const viewer = members.find((member) => member.id === preferences.userId);
+  const viewerName = viewer?.name || viewer?.email || "You";
+
+  function openComposer(next: "subissues" | "resources" | "time") {
+    setComposer(next);
+    window.setTimeout(() => document.getElementById(`issue-composer-${next}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
+  }
+
   return (
-    <div className={embedded ? "" : "min-h-screen"}>
+    <div className={embedded ? "" : "flex min-h-screen flex-col lg:h-screen lg:overflow-hidden"}>
       <IssueHeader issue={issue} embedded={embedded} onChange={onIssue} />
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="px-6 py-6">
-          <IssueDescription issue={issue} onChange={onIssue} />
-          <SubIssues issue={issue} parent={parent} subIssues={subIssues} onRefresh={refresh} />
-          <Relations issueId={issue.id} relations={relations} onRefresh={refresh} />
-          <Resources issueId={issue.id} resources={resources} onRefresh={refresh} />
-          <IssueTime issueId={issue.id} entries={time} rollupSeconds={rollup} onRefresh={refresh} />
-          <IssueActivity items={feed} />
-          <IssueCommentComposer issueId={issue.id} onPosted={refresh} />
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <div className="min-w-0 flex-1 lg:overflow-y-auto">
+          <div className="mx-auto max-w-[740px] px-10 py-10">
+            <IssueTitle issue={issue} onChange={onIssue} />
+            <div className="mt-3">
+              <IssueDescription issue={issue} onChange={onIssue} />
+            </div>
+            <div className="mt-4 flex items-center gap-0.5">
+              <button type="button" aria-label="Add link or resource" title="Add link or resource" onClick={() => openComposer("resources")} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground">
+                <Paperclip className="h-3.5 w-3.5" />
+              </button>
+              <button type="button" aria-label="Log time" title="Log time" onClick={() => openComposer("time")} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground">
+                <Timer className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <SubIssues issue={issue} parent={parent} subIssues={subIssues} open={composer === "subissues"} onOpenChange={(value) => (value ? openComposer("subissues") : setComposer(null))} onRefresh={refresh} />
+            <Resources issueId={issue.id} resources={resources} open={composer === "resources"} onOpenChange={(value) => (value ? openComposer("resources") : setComposer(null))} onRefresh={refresh} />
+            <IssueTime issueId={issue.id} entries={time} rollupSeconds={rollup} open={composer === "time"} onOpenChange={(value) => (value ? openComposer("time") : setComposer(null))} onRefresh={refresh} />
+            <hr className="my-8 border-0 border-t border-white/[0.06]" />
+            <IssueActivity items={feed} viewerName={viewerName} />
+            <IssueCommentComposer issueId={issue.id} onPosted={refresh} onAttach={() => openComposer("resources")} />
+          </div>
         </div>
         <IssueProperties
           issue={issue}
@@ -118,6 +143,12 @@ export function IssueView({
           projects={projects}
           projectLinks={projectLinks}
           cycles={cycles}
+          relations={relations}
+          resources={resources}
+          time={time}
+          rollupSeconds={rollup}
+          onLogTime={() => openComposer("time")}
+          onAddResource={() => openComposer("resources")}
           onIssue={onIssue}
           onRefresh={refresh}
         />

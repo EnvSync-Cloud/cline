@@ -1,19 +1,21 @@
 "use client";
 
-import { ESTIMATE_CHOICES, type EstimateScale } from "@cline/config/constants";
-import { Button, EstimateBadge, Popover, PopoverContent, PopoverTrigger } from "@cline/ui";
+import { ESTIMATE_CHOICES, estimateLabel, type EstimateScale } from "@cline/config/constants";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@cline/ui";
+import { Triangle } from "lucide-react";
 import { useState } from "react";
 
 export function EstimatePicker({ scale, value, onChange }: { scale: EstimateScale; value: number | null; onChange: (value: number | null) => void }) {
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState(value?.toString() ?? "");
   const choices = ESTIMATE_CHOICES[scale];
-  if (scale === "none") return <span className="text-xs text-muted-foreground">Estimates off for this team</span>;
+  if (scale === "none") return <span className="text-[13px] text-muted-foreground">Estimates off for this team</span>;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="sm" className="h-7 px-1.5">
-          <EstimateBadge scale={scale} value={value} />
+        <Button type="button" variant="ghost" size="sm" title="Estimate" className="h-7 w-full justify-start gap-2 px-1.5 text-[13px] font-normal hover:bg-white/[0.04]">
+          <Triangle className="h-3.5 w-3.5 text-muted-foreground" />
+          <span className={value == null ? "text-muted-foreground" : ""}>{value == null ? "Estimate" : estimateLabel(scale, value)}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-44 p-1">

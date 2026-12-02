@@ -3,6 +3,9 @@
 import { useDisplayName } from "@/components/providers/preferences-provider";
 import type { IssueFeedItem } from "@cline/db";
 import { Markdown } from "@/components/kanban/markdown";
+import { Bell, BellOff } from "lucide-react";
+import { useState } from "react";
+import { UserDot } from "./status-icon";
 
 function textValue(value: unknown): string {
   if (value == null || value === "") return "none";
@@ -67,29 +70,68 @@ function sentence(item: IssueFeedItem): string {
   }
 }
 
-export function IssueActivity({ items }: { items: IssueFeedItem[] }) {
+function relative(iso: string): string {
+  const seconds = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  if (seconds < 60) return "just now";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+export function IssueActivity({ items, viewerName }: { items: IssueFeedItem[]; viewerName: string }) {
   const nameOf = useDisplayName();
+  const [subscribed, setSubscribed] = useState(true);
   return (
-    <section className="mt-8">
-      <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Activity</h2>
-      {items.length === 0 ? <p className="mt-2 text-xs text-muted-foreground">No activity yet.</p> : null}
-      <ol className="mt-3 flex flex-col gap-3">
+    <section>
+      <div className="flex items-center justify-between">
+        <h2 className="text-[13px] font-medium text-foreground">Activity</h2>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={subscribed}
+            onClick={() => setSubscribed((value) => !value)}
+            className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[12px] text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground"
+          >
+            {subscribed ? <BellOff className="h-3.5 w-3.5" /> : <Bell className="h-3.5 w-3.5" />}
+            {subscribed ? "Unsubscribe" : "Subscribe"}
+          </button>
+          <UserDot name={viewerName} className="h-5 w-5 text-[9px]" />
+        </div>
+      </div>
+      {items.length === 0 ? <p className="mt-3 text-[13px] text-muted-foreground">No activity yet.</p> : null}
+      <ol className="mt-3 flex flex-col gap-2.5">
         {items.map((item) => {
           const name = nameOf({ name: item.actorName, email: item.actorEmail });
-          return (
-            <li key={item.id} className="text-xs">
-              <div className="flex items-baseline gap-2">
-                <span className="font-medium">{name}</span>
-                <span className="text-muted-foreground">{sentence(item)}</span>
-                <time className="ml-auto shrink-0 text-muted-foreground" dateTime={item.createdAt}>
-                  {new Date(item.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-                </time>
-              </div>
-              {item.comment ? (
-                <div className="mt-1 rounded-md border border-border bg-card/40 px-3 py-2">
-                  <Markdown>{item.comment.body}</Markdown>
+          if (item.comment) {
+            return (
+              <li key={item.id} className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-3.5 py-3">
+                <div className="flex items-center gap-2 text-[13px]">
+                  <UserDot name={name} className="h-5 w-5 text-[9px]" />
+                  <span className="font-medium">{name}</span>
+                  <time className="text-muted-foreground" dateTime={item.createdAt} title={new Date(item.createdAt).toLocaleString()}>
+                    {relative(item.createdAt)}
+                  </time>
                 </div>
-              ) : null}
+                <div className="mt-2">
+                  <Markdown className="text-[13px] leading-relaxed">{item.comment.body}</Markdown>
+                </div>
+              </li>
+            );
+          }
+          return (
+            <li key={item.id} className="flex items-center gap-2 text-[13px] text-muted-foreground">
+              <UserDot name={name} />
+              <span className="min-w-0 truncate">
+                <span className="text-foreground/80">{name}</span> {sentence(item)}
+              </span>
+              <span aria-hidden>·</span>
+              <time className="shrink-0" dateTime={item.createdAt} title={new Date(item.createdAt).toLocaleString()}>
+                {relative(item.createdAt)}
+              </time>
             </li>
           );
         })}

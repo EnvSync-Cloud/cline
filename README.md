@@ -93,25 +93,6 @@ moon run :typecheck
 - GitHub linking uses `GITHUB_WEBHOOK_SECRET`, `GITHUB_APP_PUBLIC_URL`, `GITHUB_OAUTH_CLIENT_ID`, and `GITHUB_OAUTH_CLIENT_SECRET` from `.env.example`. The GitHub App created in Settings stores its own encrypted secret.
 - Twemoji assets load from jsDelivr (`TWEMOJI_ASSET_BASE` in `@cline/config`). They are not vendored in this repo.
 - `GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET` are optional.
-
-## TODO stubs left for local Grok CLI TeachX
-
-Do **not** treat these files as implemented. They exist so TeachX can fill in behavior against `PLAN.md`:
-
-- `apps/web/src/app/api/auth/[...oidc]/route.ts` — OIDC SSO + SMTP invite-gated allowlist
-- `apps/web/src/app/api/uploads/presign/route.ts` — Cloudflare R2 presigned uploads + Postgres object keys
-- `apps/web/src/app/api/webhooks/github/route.ts` — signed GitHub PR/branch webhook
-- `apps/web/src/app/api/webhooks/betterstack/route.ts` — signed Better Stack incident webhook
-- `apps/web/src/lib/redis.ts` — thin pointer to `@cline/cache` (do not add a second Redis client)
-- `apps/web/src/components/editor/blocksuite-wrapper.tsx` — BlockSuite React wrapper + custom R2 upload handler
-- `apps/web/src/components/kanban/board.tsx` — Linear-style Kanban board shell
-- `services/sync/src/index.ts` — Hocuspocus, Yjs Postgres persistence, auth hook, Redis presence
-- `services/mcp/src/index.ts` — STDIO + HTTP `/mcp` server, API-key/IP auth, issue/doc tools
-- `packages/db` — Drizzle Postgres/Neon clients; `users`/`sessions`/`invites`; issues/cycles/labels + fractional rank; docs/folders/Yjs snapshots/comments/public snapshots; `media_objects`; append-only `audit_logs`
-- `packages/cache` — Upstash Redis REST + graceful degradation, Pub/Sub, cache key builders
-- `packages/config` — typed env schema; workflow states, visibility flags, RBAC roles
-- `packages/integrations` — GitHub, Better Stack, Discord, SMTP, R2, OIDC
-- `packages/ui` — CSS tokens, shadcn button, command palette, issue drawer
-- `packages/helpers` — fractional indexing, HMAC/invite tokens, audit event builder, keyboard registry
+- OpenTelemetry trace query has no env var. Admins set the base URL and optional auth header in Settings → Integrations → OpenTelemetry. The header is encrypted in `workspace_settings`. Private trace hosts follow `ALLOW_PRIVATE_MCP_HOSTS`.
 
 See `PLAN.md` for end goals, phase acceptance criteria, explicit non-goals, and the change-control rule.

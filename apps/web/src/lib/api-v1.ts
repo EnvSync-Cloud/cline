@@ -142,6 +142,7 @@ function deny(auth: ApiAuth, need: ApiNeed) {
   if (auth.isAgent && (need === "admin" || need === "issues:create" || need === "write")) {
     throw new ApiError(403, "forbidden", "Agents cannot change that.");
   }
+  if (need === "admin" && auth.user.role !== "admin") throw new ApiError(403, "forbidden", "Only an admin can do that.");
   if (!allowsScope(auth.scopes, need)) throw new ApiError(403, "forbidden", "This token cannot do that.");
 }
 

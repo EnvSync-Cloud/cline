@@ -4,16 +4,17 @@ import type { DocCommentRecord, MemberItem, PermissionRecord } from "@cline/db";
 import type { RbacRole } from "@cline/config/constants";
 import { RBAC_ROLES } from "@cline/config/constants";
 import { Button, Popover, PopoverContent, PopoverTrigger, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@cline/ui";
-import { ChevronRight, MessageSquare } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDisplayName } from "@/components/providers/preferences-provider";
-import { publishDocAction, saveDocAsTemplateAction, setDocPermissionAction, setDocRestrictedAction, unpublishDocAction } from "@/lib/actions";
+import { createCommentAction, publishDocAction, resolveCommentAction, saveDocAsTemplateAction, setDocPermissionAction, setDocRestrictedAction, unpublishDocAction } from "@/lib/actions";
 import type { EditorMention } from "@/components/editor/blocksuite-editor";
 import { DocCanvas } from "./doc-canvas";
-import { BLOCK_SELECTION_EVENT, type BlockSelectionDetail } from "./doc-events";
-import { DocReview } from "./doc-review";
+import { groupThreads, type Draft, type Thread } from "./doc-comment-threads";
+import { DocMarginComments, findBlock } from "./doc-margin-comments";
+import { DocThreadsPopover } from "./doc-threads-popover";
 import { DocTitle } from "./doc-title";
 
 export function DocChrome({
@@ -49,15 +50,78 @@ export function DocChrome({
   canEdit: boolean;
   canOwn: boolean;
 }) {
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  const router = useRouter();
+  const rowRef = useRef<HTMLDivElement>(null);
+  const threads = useMemo(() => groupThreads(comments), [comments]);
+  const [active, setActive] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(null);
+
   useEffect(() => {
-    const onSelect = (event: Event) => {
-      const detail = (event as CustomEvent<BlockSelectionDetail>).detail;
-      if (detail?.docId === docId && detail.open) setCommentsOpen(true);
-    };
-    window.addEventListener(BLOCK_SELECTION_EVENT, onSelect);
-    return () => window.removeEventListener(BLOCK_SELECTION_EVENT, onSelect);
-  }, [docId]);
+    if (!flash) return;
+    const timer = window.setTimeout(() => setFlash(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [flash]);
+
+  const activate = useCallback((blockId: string | null) => {
+    setActive(blockId);
+    setFocusId(null);
+  }, []);
+
+  const startComment = useCallback(
+    (blockId: string, excerpt: string) => {
+      if (threads.some((thread) => thread.blockId === blockId)) {
+        // The block already has a thread, so a new comment is a reply in it.
+        setDraft(null);
+        setActive(blockId);
+        setFocusId(blockId);
+        return;
+      }
+      setActive(null);
+      setDraft({ blockId, excerpt });
+    },
+    [threads],
+  );
+
+  const jump = useCallback((blockId: string) => {
+    setDraft(null);
+    setActive(blockId);
+    setFocusId(null);
+    setFlash(blockId);
+    const el = rowRef.current ? findBlock(rowRef.current, blockId) : null;
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, []);
+
+  const submitDraft = useCallback(
+    async (body: string) => {
+      if (!draft) return;
+      await createCommentAction(docId, draft.blockId, body, draft.excerpt);
+      setActive(draft.blockId);
+      setDraft(null);
+      router.refresh();
+    },
+    [docId, draft, router],
+  );
+
+  const reply = useCallback(
+    async (thread: Thread, body: string) => {
+      await createCommentAction(docId, thread.blockId, body, thread.excerpt);
+      router.refresh();
+    },
+    [docId, router],
+  );
+
+  const resolve = useCallback(
+    async (thread: Thread, resolved: boolean) => {
+      for (const comment of thread.comments) {
+        if (Boolean(comment.resolvedAt) !== resolved) await resolveCommentAction(docId, comment.id, resolved);
+      }
+      if (resolved) setActive(null);
+      router.refresh();
+    },
+    [docId, router],
+  );
 
   return (
     <section className="min-h-screen">
@@ -81,21 +145,29 @@ export function DocChrome({
           {canOwn ? <ShareMenu docId={docId} restricted={restricted} permissions={permissions} members={members} /> : null}
           {canEdit ? <SaveTemplate docId={docId} /> : null}
           {canEdit ? <PublishControl docId={docId} visibility={visibility} /> : null}
-          {canComment ? (
-            <Button size="sm" variant="outline" onClick={() => setCommentsOpen(true)}>
-              <MessageSquare className="h-3.5 w-3.5" />
-              Comments
-              <span className="text-muted-foreground">{comments.length}</span>
-            </Button>
-          ) : null}
+          {canComment || comments.length > 0 ? <DocThreadsPopover threads={threads} total={comments.length} onJump={jump} /> : null}
         </div>
       </header>
-      <div className="mx-auto max-w-3xl px-8 py-8">
+      <DocMarginComments
+        docId={docId}
+        threads={threads}
+        canComment={canComment}
+        active={active}
+        draft={draft}
+        flash={flash}
+        focusId={focusId}
+        rowRef={rowRef}
+        onActivate={activate}
+        onStartComment={startComment}
+        onCancelDraft={() => setDraft(null)}
+        onSubmitDraft={submitDraft}
+        onReply={reply}
+        onResolve={resolve}
+      >
         <DocTitle id={docId} initial={title} icon={icon} readOnly={!canEdit} />
         <p className="mt-2 text-sm text-muted-foreground">Last updated {updatedLabel}</p>
-        <DocCanvas docId={docId} plainText={plainText} readOnly={!canEdit} mentions={mentions} canComment={canComment} />
-      </div>
-      <DocReview docId={docId} comments={comments} canComment={canComment} open={commentsOpen} onOpenChange={setCommentsOpen} />
+        <DocCanvas docId={docId} plainText={plainText} readOnly={!canEdit} mentions={mentions} canComment={canComment} onComment={startComment} />
+      </DocMarginComments>
     </section>
   );
 }

@@ -86,7 +86,16 @@ async function redisStore(): Promise<RateLimitStore | null> {
 }
 
 async function noteApiCall(store: RateLimitStore | null, userId: string) {
-  void noteUsageMetric("api_calls", userId === "public" ? null : userId).catch(() => undefined);
+  // Usage is best-effort. A stale @cline/db require-cache (e.g. after rebuilding
+  // the package while next dev is running) can leave noteUsage undefined and
+  // must not 500 public endpoints like /api/v1/openapi.json.
+  try {
+    if (typeof noteUsageMetric === "function") {
+      void noteUsageMetric("api_calls", userId === "public" ? null : userId).catch(() => undefined);
+    }
+  } catch {
+    // ignore
+  }
   if (!store?.available) return;
   const day = new Date().toISOString().slice(0, 10);
   for (const key of [`usage:api_calls:${day}`, `usage:api_calls:${day}:${userId}`]) {

@@ -46,14 +46,17 @@ export function ProfileForm({ profile }: { profile: ProfileRecord }) {
     })();
   }
 
+  const initials = (name || profile.email).slice(0, 2).toUpperCase();
+
   return (
     <SettingsPage title="Profile" description="Manage how you appear to others in the workspace.">
       <SettingsSection>
-        <SettingsRow label="Profile picture" description="PNG, JPEG, WebP or GIF">
-          <Avatar className="h-9 w-9">
-            {avatar ? <AvatarImage src={avatar} alt="" /> : null}
-            <AvatarFallback className="text-[12px]">{(name || profile.email).slice(0, 2).toUpperCase()}</AvatarFallback>
-          </Avatar>
+        <SettingsRow label="Profile picture" description={avatar ? undefined : "PNG, JPEG, WebP or GIF"}>
+          {avatar ? (
+            <button type="button" className={cn(settingsButtonClass, "border-transparent bg-transparent text-[12px] text-muted-foreground hover:text-foreground")} disabled={pending} onClick={() => void save({ avatarMediaId: null }, "Avatar removed")}>
+              Remove
+            </button>
+          ) : null}
           <input
             ref={fileRef}
             type="file"
@@ -65,23 +68,25 @@ export function ProfileForm({ profile }: { profile: ProfileRecord }) {
               if (file) pick(file);
             }}
           />
-          <button type="button" className={settingsButtonClass} disabled={pending} onClick={() => fileRef.current?.click()}>
-            <Upload /> {avatar ? "Change" : "Upload"}
+          <button type="button" title="Upload a new picture" aria-label="Upload profile picture" disabled={pending} onClick={() => fileRef.current?.click()} className="group relative rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#5e6ad2] disabled:opacity-60">
+            <Avatar className="h-10 w-10">
+              {avatar ? <AvatarImage src={avatar} alt="" /> : null}
+              <AvatarFallback className="text-[13px]">{initials}</AvatarFallback>
+            </Avatar>
+            <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/55 opacity-0 transition-opacity group-hover:opacity-100">
+              <Upload className="h-3.5 w-3.5 text-white" />
+            </span>
           </button>
-          {avatar ? (
-            <button type="button" className={cn(settingsButtonClass, "border-transparent bg-transparent text-muted-foreground hover:text-foreground")} disabled={pending} onClick={() => void save({ avatarMediaId: null }, "Avatar removed")}>
-              Remove
-            </button>
-          ) : null}
         </SettingsRow>
-        <SettingsRow label="Email" description="Comes from your sign-in provider">
+        <SettingsRow label="Email">
           <span className="text-[13px] text-[#a0a1a7]">{profile.email}</span>
         </SettingsRow>
-        <SettingsRow label="Full name" description="Shown on issues, comments and mentions">
+        <SettingsRow label="Full name">
           <input
             value={name}
             disabled={pending}
-            aria-label="Display name"
+            aria-label="Full name"
+            placeholder="Your name"
             className={cn(settingsInputClass, "w-[240px]")}
             onChange={(event) => setName(event.target.value)}
             onKeyDown={(event) => event.key === "Enter" && (event.target as HTMLInputElement).blur()}
@@ -90,9 +95,7 @@ export function ProfileForm({ profile }: { profile: ProfileRecord }) {
             }}
           />
         </SettingsRow>
-      </SettingsSection>
-      <SettingsSection title="Time zone">
-        <SettingsRow label="Personal time zone" description="Overrides the workspace time zone for you">
+        <SettingsRow label="Time zone" description="Overrides the workspace time zone for you">
           <TimeZoneField
             value={timezone}
             allowEmpty

@@ -13,7 +13,10 @@ import {
   type FontSize,
   type HomeView,
 } from "@cline/config";
-import { FormRow, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, toast } from "@cline/ui";
+import { useSidebarPrefs } from "@/components/shell/sidebar-prefs";
+import { toast } from "@cline/ui";
+import { SettingsPage, SettingsRow, SettingsSection, SettingsSwitch } from "./settings-card";
+import { RowSelect, settingsGhostButtonClass } from "./settings-kit";
 
 const HOME_LABELS: Record<HomeView, string> = {
   my_issues: "My issues",
@@ -38,80 +41,54 @@ export function PreferencesForm() {
     toast(label);
   }
 
+  const { openCustomize } = useSidebarPrefs();
+  const opts = <T extends string>(values: readonly T[], labels: Record<T, string>) => values.map((value) => ({ value, label: labels[value] }));
+
   return (
-    <div className="mx-auto w-full max-w-[680px] px-8 py-10">
-      <h1 className="text-[22px] font-semibold tracking-tight text-foreground">Preferences</h1>
-      <p className="mt-1 text-[13px] text-muted-foreground">How Cline looks and how you write. Changes save immediately.</p>
-      <div className="mt-4">
-        <FormRow label="Default home view" description="Where / sends you.">
-          <Select value={preferences.defaultHomeView} onValueChange={(value) => save({ defaultHomeView: value as HomeView })}>
-            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {HOME_VIEWS.map((view) => <SelectItem key={view} value={view}>{HOME_LABELS[view]}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </FormRow>
-        <FormRow label="Display names" description="Full name or first name, everywhere names appear.">
-          <Select value={preferences.displayNameMode} onValueChange={(value) => save({ displayNameMode: value as DisplayNameMode })}>
-            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {DISPLAY_NAME_MODES.map((mode) => <SelectItem key={mode} value={mode}>{NAME_LABELS[mode]}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </FormRow>
-        <FormRow label="First day of the week" description="Used by date inputs.">
-          <Select value={String(preferences.firstDayOfWeek)} onValueChange={(value) => save({ firstDayOfWeek: Number(value) as 0 | 1 | 6 })}>
-            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {(["0", "1", "6"] as const).map((day) => <SelectItem key={day} value={day}>{DAY_LABELS[day]}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </FormRow>
-        <FormRow label="Convert text emoticons into emojis" description=":) becomes a Twemoji in comments and descriptions.">
-          <Switch checked={preferences.convertEmoticons} label="Convert emoticons" onCheckedChange={(checked) => save({ convertEmoticons: checked })} />
-        </FormRow>
-        <FormRow label="Send comments on" description="Which key posts a comment.">
-          <Select value={preferences.commentSendKey} onValueChange={(value) => save({ commentSendKey: value as CommentSendKey })}>
-            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {COMMENT_SEND_KEYS.map((key) => <SelectItem key={key} value={key}>{SEND_LABELS[key]}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </FormRow>
-        <FormRow label="Font size">
-          <Select value={preferences.fontSize} onValueChange={(value) => save({ fontSize: value as FontSize })}>
-            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {FONT_SIZES.map((size) => <SelectItem key={size} value={size}>{FONT_LABELS[size]}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </FormRow>
-        <FormRow label="Use pointer cursors">
-          <Switch checked={preferences.pointerCursors} label="Pointer cursors" onCheckedChange={(checked) => save({ pointerCursors: checked })} />
-        </FormRow>
-        <FormRow label="Underline links">
-          <Switch checked={preferences.underlineLinks} label="Underline links" onCheckedChange={(checked) => save({ underlineLinks: checked })} />
-        </FormRow>
-        <FormRow label="Disable animated images & emoji" description="Stops motion and holds animated emoji on the first frame.">
-          <Switch checked={preferences.disableAnimated} label="Disable animation" onCheckedChange={(checked) => save({ disableAnimated: checked })} />
-        </FormRow>
-        <FormRow label="Interface theme" description="More themes coming soon">
-          <Select value="dark" disabled>
-            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="dark">Dark</SelectItem>
-            </SelectContent>
-          </Select>
-        </FormRow>
-        <FormRow label="Diagram style" description="Mermaid color, or a strict UML look for diagram blocks.">
-          <Select value={preferences.diagramStyle} onValueChange={(value) => save({ diagramStyle: value as DiagramStyle })}>
-            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {DIAGRAM_STYLES.map((style) => <SelectItem key={style} value={style}>{DIAGRAM_LABELS[style]}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </FormRow>
-      </div>
-    </div>
+    <SettingsPage title="Preferences" description="How Cline looks and how you write. Changes save immediately.">
+      <SettingsSection title="General">
+        <SettingsRow label="Default home view" description="Where / sends you">
+          <RowSelect label="Default home view" value={preferences.defaultHomeView} options={opts(HOME_VIEWS, HOME_LABELS)} onChange={(value) => save({ defaultHomeView: value as HomeView })} />
+        </SettingsRow>
+        <SettingsRow label="Display names" description="Full name or first name, everywhere names appear">
+          <RowSelect label="Display names" value={preferences.displayNameMode} options={opts(DISPLAY_NAME_MODES, NAME_LABELS)} onChange={(value) => save({ displayNameMode: value as DisplayNameMode })} />
+        </SettingsRow>
+        <SettingsRow label="First day of the week" description="Used by date pickers">
+          <RowSelect label="First day of the week" value={String(preferences.firstDayOfWeek)} options={(["0", "1", "6"] as const).map((day) => ({ value: day, label: DAY_LABELS[day] }))} onChange={(value) => save({ firstDayOfWeek: Number(value) as 0 | 1 | 6 })} />
+        </SettingsRow>
+        <SettingsRow label="Convert text emoticons into emojis" description=":) becomes an emoji in comments and descriptions">
+          <SettingsSwitch checked={preferences.convertEmoticons} label="Convert emoticons" onCheckedChange={(checked) => save({ convertEmoticons: checked })} />
+        </SettingsRow>
+        <SettingsRow label="Send comments on" description="Which key posts a comment">
+          <RowSelect label="Send comments on" value={preferences.commentSendKey} options={opts(COMMENT_SEND_KEYS, SEND_LABELS)} onChange={(value) => save({ commentSendKey: value as CommentSendKey })} />
+        </SettingsRow>
+      </SettingsSection>
+
+      <SettingsSection title="Interface and theme">
+        <SettingsRow label="App sidebar" description="Order, visibility and badges of sidebar items">
+          <button type="button" className={settingsGhostButtonClass} onClick={openCustomize}>
+            Customize
+          </button>
+        </SettingsRow>
+        <SettingsRow label="Font size">
+          <RowSelect label="Font size" value={preferences.fontSize} options={opts(FONT_SIZES, FONT_LABELS)} onChange={(value) => save({ fontSize: value as FontSize })} />
+        </SettingsRow>
+        <SettingsRow label="Use pointer cursors" description="Show a hand cursor over interactive elements">
+          <SettingsSwitch checked={preferences.pointerCursors} label="Pointer cursors" onCheckedChange={(checked) => save({ pointerCursors: checked })} />
+        </SettingsRow>
+        <SettingsRow label="Underline links" description="Underline links in descriptions and comments">
+          <SettingsSwitch checked={preferences.underlineLinks} label="Underline links" onCheckedChange={(checked) => save({ underlineLinks: checked })} />
+        </SettingsRow>
+        <SettingsRow label="Disable animated images & emoji" description="Holds animated emoji on the first frame">
+          <SettingsSwitch checked={preferences.disableAnimated} label="Disable animation" onCheckedChange={(checked) => save({ disableAnimated: checked })} />
+        </SettingsRow>
+        <SettingsRow label="Interface theme" description="More themes coming soon">
+          <span className="inline-flex h-7 items-center rounded-md px-2 text-[13px] text-[#8a8b91]">Dark</span>
+        </SettingsRow>
+        <SettingsRow label="Diagram style" description="Mermaid color, or a strict UML look">
+          <RowSelect label="Diagram style" value={preferences.diagramStyle} options={opts(DIAGRAM_STYLES, DIAGRAM_LABELS)} onChange={(value) => save({ diagramStyle: value as DiagramStyle })} />
+        </SettingsRow>
+      </SettingsSection>
+    </SettingsPage>
   );
 }

@@ -1,8 +1,10 @@
+import { Crumb, CrumbSep, IconButton, PillTab, SubHeader, TopBar } from "@/components/linear/chrome";
 import { ProjectsTable } from "@/components/projects/projects-table";
 import { ProjectForm } from "@/components/workspace/project-form";
 import { loadVisibleTeam } from "@/lib/team-page";
 import { getBoardData, listProjectTemplates, listProjects, listTeams, runStatsJob } from "@cline/db";
 import { EmptyState } from "@cline/ui";
+import { Box, ListFilter, PanelRight, SlidersHorizontal } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +21,35 @@ export default async function TeamProjectsPage({ params }: { params: Promise<{ k
     listProjectTemplates(),
   ]);
   return (
-    <section className="min-h-screen">
-      <header className="flex h-12 items-center justify-between border-b border-border px-4">
-        <h1 className="text-sm font-medium">{team.name} projects</h1>
-        <ProjectForm teams={teams} members={board.members} templates={templates} defaultTeamId={team.id} />
-      </header>
+    <section className="flex min-h-full flex-col">
+      <TopBar actions={<ProjectForm teams={teams} members={board.members} templates={templates} defaultTeamId={team.id} />}>
+        <Crumb href={`/teams/${team.key}/issues`}>
+          <span className="h-2.5 w-2.5 rounded-sm" style={{ background: team.color }} />
+          {team.name}
+        </Crumb>
+        <CrumbSep />
+        <Crumb current>Projects</Crumb>
+      </TopBar>
+      <SubHeader
+        actions={
+          <>
+            <IconButton label="Filter">
+              <ListFilter />
+            </IconButton>
+            <IconButton label="Display options">
+              <SlidersHorizontal />
+            </IconButton>
+            <IconButton label="Toggle details">
+              <PanelRight />
+            </IconButton>
+          </>
+        }
+      >
+        <PillTab href={`/teams/${team.key}/projects`} active>
+          <Box className="h-3.5 w-3.5" />
+          All projects
+        </PillTab>
+      </SubHeader>
       <ProjectsTable projects={projects} />
     </section>
   );

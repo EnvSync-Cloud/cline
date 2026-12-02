@@ -24,9 +24,9 @@ export function NavItem({
   onClick?: () => void;
 }) {
   const className = cn(
-    "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[13px]",
-    nested && "pl-7",
-    active ? "bg-sidebar-accent text-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground",
+    "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px]",
+    nested && "pl-[34px]",
+    active ? "bg-sidebar-accent font-medium text-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground",
   );
   const body = (
     <>

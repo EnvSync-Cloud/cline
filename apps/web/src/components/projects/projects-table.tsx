@@ -1,54 +1,78 @@
 import type { ProjectItem } from "@cline/db";
-import { Avatar, AvatarFallback, AvatarImage, DataTable, HealthBadge, PriorityBars, ProgressRing, Sparkline } from "@cline/ui";
+import { cn } from "@cline/ui";
+import { CalendarDays } from "lucide-react";
+import Link from "next/link";
+import { Initials, formatLinearDate } from "@/components/linear/chrome";
+import { DiamondGlyph, HEALTH_LABEL, HealthGlyph, MiniSparkline, PriorityGlyph, ProjectGlyph, StatusRing } from "@/components/linear/glyphs";
+
+const GRID = "grid grid-cols-[minmax(240px,1fr)_150px_64px_150px_140px_64px_120px] items-center gap-3";
+
+function dateTone(targetDate: string | null, status: string): string {
+  if (!targetDate || status === "completed" || status === "canceled") return "text-muted-foreground";
+  const days = (new Date(`${targetDate}T23:59:59`).getTime() - Date.now()) / 86_400_000;
+  if (days < 0) return "text-[#eb5757]";
+  if (days <= 7) return "text-[#f2994a]";
+  return "text-muted-foreground";
+}
 
 export function ProjectsTable({ projects }: { projects: ProjectItem[] }) {
   return (
-    <DataTable columns={["Name", "Health", "Priority", "Lead", "Target", "Issues", "Progress"]}>
-      {projects.length === 0 ? (
-        <tr>
-          <td colSpan={7} className="px-4 py-10 text-sm text-muted-foreground">
-            No projects yet.
-          </td>
-        </tr>
-      ) : null}
-      {projects.map((project) => (
-        <tr key={project.id} className="border-b border-border/70 hover:bg-accent/40">
-          <td className="px-4 py-3">
-            <a href={`/projects/${project.id}`} className="font-medium hover:underline">
-              {project.icon ? <span className="mr-1">{project.icon}</span> : null}
-              {project.name}
-            </a>
-            {project.activeMilestone ? <span className="ml-2 rounded border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground">{project.activeMilestone}</span> : null}
-            {project.summary ? <p className="text-xs text-muted-foreground">{project.summary}</p> : null}
-          </td>
-          <td className="px-4 py-3 text-xs">
-            <HealthBadge health={project.health} />
-          </td>
-          <td className="px-4 py-3">
-            <PriorityBars priority={project.priority} />
-          </td>
-          <td className="px-4 py-3">
-            <span className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Avatar className="h-5 w-5">
-                {project.leadAvatarUrl ? <AvatarImage src={project.leadAvatarUrl} alt="" /> : null}
-                <AvatarFallback>{(project.leadName ?? "?").slice(0, 1)}</AvatarFallback>
-              </Avatar>
-              {project.leadName ?? "—"}
+    <div className="overflow-x-auto text-[13px]">
+      <div className="min-w-[1000px]">
+        <div className={cn(GRID, "h-8 border-b border-border/70 px-4 text-[12px] text-muted-foreground")}>
+          <span className="pl-6">Name</span>
+          <span>Health</span>
+          <span>Priority</span>
+          <span>Lead</span>
+          <span>Target date</span>
+          <span>Issues</span>
+          <span>Status</span>
+        </div>
+        {projects.length === 0 ? <p className="px-10 py-10 text-[13px] text-muted-foreground">No projects</p> : null}
+        {projects.map((project) => (
+          <Link key={project.id} href={`/projects/${project.id}`} className={cn(GRID, "h-9 border-b border-border/40 px-4 hover:bg-accent/50")}>
+            <span className="flex min-w-0 items-center gap-2.5 pl-1">
+              <ProjectGlyph icon={project.icon} color={project.color} />
+              <span className="truncate font-medium text-foreground">{project.name}</span>
+              {project.activeMilestone ? (
+                <span className="flex min-w-0 items-center gap-1 text-[12px] text-muted-foreground">
+                  <DiamondGlyph />
+                  <span className="truncate">{project.activeMilestone}</span>
+                </span>
+              ) : null}
             </span>
-          </td>
-          <td className="px-4 py-3 text-xs text-muted-foreground">{project.targetDate ?? "—"}</td>
-          <td className="px-4 py-3 text-xs text-muted-foreground">
-            {project.doneCount}/{project.issueCount}
-          </td>
-          <td className="px-4 py-3">
-            <span className="flex items-center gap-2 text-xs text-muted-foreground">
-              <ProgressRing value={project.percentComplete} />
-              <Sparkline values={project.sparkline} />
-              {project.percentComplete}%
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <HealthGlyph health={project.health} />
+              <span className={project.health === "none" ? "" : "text-foreground/90"}>{HEALTH_LABEL[project.health] ?? project.health}</span>
             </span>
-          </td>
-        </tr>
-      ))}
-    </DataTable>
+            <span className="flex items-center">
+              <PriorityGlyph priority={project.priority} />
+            </span>
+            <span className="flex min-w-0 items-center gap-2">
+              {project.leadName ? (
+                <>
+                  <Initials name={project.leadName} url={project.leadAvatarUrl} size={18} />
+                  <span className="truncate text-foreground/90">{project.leadName}</span>
+                </>
+              ) : null}
+            </span>
+            <span className={cn("flex items-center gap-1.5", dateTone(project.targetDate, project.status))}>
+              {project.targetDate ? (
+                <>
+                  <CalendarDays className="h-3.5 w-3.5" />
+                  <span className="text-foreground/90">{formatLinearDate(project.targetDate, true)}</span>
+                </>
+              ) : null}
+            </span>
+            <span className="tabular-nums text-muted-foreground">{project.issueCount}</span>
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <StatusRing category={project.status} percent={project.percentComplete} />
+              <span className="w-8 tabular-nums text-foreground/90">{project.percentComplete}%</span>
+              <MiniSparkline values={project.sparkline} />
+            </span>
+          </Link>
+        ))}
+      </div>
+    </div>
   );
 }

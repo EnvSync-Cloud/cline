@@ -48,3 +48,7 @@ Thumbs.db
 # Local-disk upload fallback (used when R2 is not configured)
 .local-uploads/
 apps/web/.local-uploads/
+
+# k6 load-test seed (contains a PAT and session) and result dumps
+tests/load/.seed.json
+tests/load/results/

@@ -68,7 +68,16 @@ const GROUPS: { label: string; admin?: boolean; items: [string, string][] }[] = 
 export function SettingsNav({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
   return (
-    <aside className="w-52 shrink-0 overflow-y-auto border-r border-border py-4">
+    <aside className="flex w-60 shrink-0 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar">
+      <div className="px-3 py-3">
+        <Link
+          href="/"
+          className="inline-flex items-center rounded-md px-1.5 py-1 text-[13px] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+        >
+          ← Back to app
+        </Link>
+      </div>
+      <div className="flex-1 py-1">
       {GROUPS.filter((group) => !group.admin || isAdmin).map((group) => (
         <div key={group.label} className="mb-4">
           <p className="px-4 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{group.label}</p>
@@ -90,6 +99,7 @@ export function SettingsNav({ isAdmin }: { isAdmin: boolean }) {
           })}
         </div>
       ))}
+      </div>
     </aside>
   );
 }

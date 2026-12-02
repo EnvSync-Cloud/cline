@@ -77,6 +77,7 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const rail = pathname.startsWith("/docs");
+  const isSettings = pathname.startsWith("/settings");
   const nameOf = useDisplayName();
   const { preferences, updatePreferences } = usePreferences();
   const displayName = nameOf({ name, email });
@@ -125,6 +126,7 @@ export function AppShell({
   return (
     <TooltipProvider delayDuration={300}>
       <div className="flex min-h-screen bg-background text-foreground">
+        {isSettings ? null : (
         <aside className={cn("flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar", rail ? "w-12" : "w-60")}>
           <WorkspaceMenu name={workspaceName} logoUrl={logoUrl} isAdmin={role === "admin"} rail={rail} onSearch={openPalette} onCompose={compose} />
           <Sidebar rail={rail} userId={userId} teams={teams} isAdmin={role === "admin"} state={sidebar} onChange={updateSidebar} />
@@ -158,6 +160,7 @@ export function AppShell({
             </DropdownMenu>
           </div>
         </aside>
+        )}
         <div className="flex min-w-0 flex-1 flex-col">{children}</div>
       </div>
       <Dialog open={cheatsheet} onOpenChange={setCheatsheet}>

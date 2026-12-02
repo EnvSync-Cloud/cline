@@ -2,6 +2,7 @@
 
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Markdown } from "@/components/kanban/markdown";
+import { useMarkdownImageUpload } from "@/lib/use-markdown-image-upload";
 import { matchSendKey, sendKeyHint } from "@cline/helpers/keyboard";
 import { cn } from "@cline/ui";
 import { ArrowUp, Paperclip } from "lucide-react";
@@ -14,6 +15,7 @@ export function IssueCommentComposer({ issueId, onPosted, onAttach }: { issueId:
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
+  const imageUpload = useMarkdownImageUpload({ areaRef, setValue: setDraft, ownerType: "issue", ownerId: issueId });
 
   useEffect(() => {
     const el = areaRef.current;
@@ -24,7 +26,7 @@ export function IssueCommentComposer({ issueId, onPosted, onAttach }: { issueId:
 
   async function submit() {
     const body = draft.trim();
-    if (!body || posting) return;
+    if (!body || posting || imageUpload.uploading > 0) return;
     setPosting(true);
     try {
       const response = await fetch(`/api/issues/${issueId}/comments`, {
@@ -53,6 +55,7 @@ export function IssueCommentComposer({ issueId, onPosted, onAttach }: { issueId:
           value={draft}
           rows={1}
           onChange={(event) => setDraft(event.target.value)}
+          {...imageUpload.handlers}
           onKeyDown={(event) => {
             if (matchSendKey(event, preferences.commentSendKey)) {
               event.preventDefault();
@@ -60,7 +63,7 @@ export function IssueCommentComposer({ issueId, onPosted, onAttach }: { issueId:
             }
           }}
           placeholder="Leave a comment..."
-          className="block w-full resize-none border-0 bg-transparent p-0 text-[13px] leading-6 outline-none placeholder:text-muted-foreground/60"
+          className={cn("block w-full resize-none border-0 bg-transparent p-0 text-[13px] leading-6 outline-none placeholder:text-muted-foreground/60", imageUpload.dragging && "rounded-md bg-white/[0.04] ring-1 ring-indigo-400/60")}
         />
       ) : (
         <div className="min-h-6">{draft.trim() ? <Markdown className="text-[13px]">{draft}</Markdown> : <p className="text-[13px] text-muted-foreground">Nothing to preview.</p>}</div>
@@ -78,14 +81,15 @@ export function IssueCommentComposer({ issueId, onPosted, onAttach }: { issueId:
           type="button"
           aria-label="Submit comment"
           title={`Comment (${sendKeyHint(preferences.commentSendKey)})`}
-          disabled={!draft.trim() || posting}
+          disabled={!draft.trim() || posting || imageUpload.uploading > 0}
           onClick={() => void submit()}
           className={cn("inline-flex h-6 w-6 items-center justify-center rounded-full transition-colors", draft.trim() ? "bg-indigo-500 text-white hover:bg-indigo-400" : "bg-white/[0.08] text-muted-foreground")}
         >
           <ArrowUp className="h-3.5 w-3.5" />
         </button>
       </div>
-      {error ? <p className="mt-2 text-xs text-destructive">{error}</p> : null}
+      {imageUpload.uploading > 0 ? <p className="mt-2 text-xs text-muted-foreground">Uploading image…</p> : null}
+      {error || imageUpload.error ? <p className="mt-2 text-xs text-destructive">{error ?? imageUpload.error}</p> : null}
     </section>
   );
 }

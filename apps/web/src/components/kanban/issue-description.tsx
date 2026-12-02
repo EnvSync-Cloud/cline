@@ -2,6 +2,7 @@
 
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { updateIssueAction } from "@/lib/actions";
+import { useMarkdownImageUpload } from "@/lib/use-markdown-image-upload";
 import { matchSendKey } from "@cline/helpers/keyboard";
 import type { BoardIssue } from "@cline/db";
 import { cn } from "@cline/ui";
@@ -16,7 +17,9 @@ export function IssueDescription({ issue, onChange }: { issue: BoardIssue; onCha
   const { preferences } = usePreferences();
   const savedRef = useRef(description);
   const valueRef = useRef(value);
+  const areaRef = useRef<HTMLTextAreaElement>(null);
   valueRef.current = value;
+  const imageUpload = useMarkdownImageUpload({ areaRef, setValue, ownerType: "issue", ownerId: issue.id, onSettled: () => void save() });
 
   useEffect(() => {
     const nextDescription = issue.description ?? "";
@@ -48,7 +51,7 @@ export function IssueDescription({ issue, onChange }: { issue: BoardIssue; onCha
         <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Description</h3>
         <div className="flex items-center gap-2">
           <span className="text-[11px] text-muted-foreground">
-            {status === "saving" ? "Saving…" : status === "saved" ? "Saved" : status === "error" ? "Could not save" : ""}
+            {imageUpload.uploading > 0 ? "Uploading image…" : imageUpload.error ? imageUpload.error : status === "saving" ? "Saving…" : status === "saved" ? "Saved" : status === "error" ? "Could not save" : ""}
           </span>
           <div className="inline-flex rounded-md border border-border p-0.5 text-xs">
             {(["write", "preview"] as const).map((item) => (
@@ -72,11 +75,13 @@ export function IssueDescription({ issue, onChange }: { issue: BoardIssue; onCha
       </div>
       {mode === "write" ? (
         <textarea
+          ref={areaRef}
           value={value}
           onChange={(event) => {
             setValue(event.target.value);
             if (status !== "idle") setStatus("idle");
           }}
+          {...imageUpload.handlers}
           onBlur={() => void save()}
           onKeyDown={(event) => {
             if (matchSendKey(event, preferences.commentSendKey)) {
@@ -85,7 +90,7 @@ export function IssueDescription({ issue, onChange }: { issue: BoardIssue; onCha
             }
           }}
           placeholder="Add a description… Markdown supported (# headings, - lists, `code`, [links](https://…))"
-          className="min-h-40 w-full resize-y rounded-md border border-border bg-transparent p-3 font-mono text-xs leading-relaxed outline-none placeholder:text-muted-foreground focus:border-ring"
+          className={cn("min-h-40 w-full resize-y rounded-md border border-border bg-transparent p-3 font-mono text-xs leading-relaxed outline-none placeholder:text-muted-foreground focus:border-ring", imageUpload.dragging && "border-ring")}
         />
       ) : (
         <div

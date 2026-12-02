@@ -44,3 +44,7 @@ Thumbs.db
 # moonrepo
 .moon/cache
 .moon/docker
+
+# Local-disk upload fallback (used when R2 is not configured)
+.local-uploads/
+apps/web/.local-uploads/

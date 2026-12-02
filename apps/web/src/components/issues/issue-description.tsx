@@ -3,6 +3,7 @@
 import { Markdown } from "@/components/kanban/markdown";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { updateIssueAction } from "@/lib/actions";
+import { useMarkdownImageUpload } from "@/lib/use-markdown-image-upload";
 import { matchSendKey } from "@cline/helpers/keyboard";
 import type { BoardIssue } from "@cline/db";
 import { cn } from "@cline/ui";
@@ -32,6 +33,7 @@ export function IssueDescription({ issue, onChange }: { issue: BoardIssue; onCha
   const valueRef = useRef(value);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   valueRef.current = value;
+  const imageUpload = useMarkdownImageUpload({ areaRef, setValue, ownerType: "issue", ownerId: issue.id, onSettled: () => void save() });
 
   useEffect(() => {
     const next = issue.description ?? "";
@@ -120,8 +122,9 @@ export function IssueDescription({ issue, onChange }: { issue: BoardIssue; onCha
               void finish();
             }
           }}
+          {...imageUpload.handlers}
           placeholder="Add description..."
-          className="block min-h-[72px] w-full resize-none border-0 bg-transparent p-0 text-[14px] leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60"
+          className={cn("block min-h-[72px] w-full resize-none border-0 bg-transparent p-0 text-[14px] leading-[1.7] text-foreground/90 outline-none placeholder:text-muted-foreground/60", imageUpload.dragging && "rounded-md bg-white/[0.04] ring-1 ring-indigo-400/60")}
         />
       ) : (
         <div className="min-h-[72px]">{value.trim() ? <Markdown className={PROSE}>{value}</Markdown> : <p className="text-[13px] text-muted-foreground">Nothing to preview.</p>}</div>
@@ -137,7 +140,7 @@ export function IssueDescription({ issue, onChange }: { issue: BoardIssue; onCha
             {item}
           </button>
         ))}
-        <span className="ml-2 text-[11px] text-muted-foreground">{status === "saving" ? "Saving…" : status === "saved" ? "Saved" : status === "error" ? "Could not save" : ""}</span>
+        <span className="ml-2 text-[11px] text-muted-foreground">{imageUpload.uploading > 0 ? "Uploading image…" : imageUpload.error ? imageUpload.error : status === "saving" ? "Saving…" : status === "saved" ? "Saved" : status === "error" ? "Could not save" : ""}</span>
         <button type="button" onClick={() => void finish()} className="ml-auto rounded-md bg-white/[0.08] px-2.5 py-0.5 text-foreground transition-colors hover:bg-white/[0.12]">
           Save
         </button>

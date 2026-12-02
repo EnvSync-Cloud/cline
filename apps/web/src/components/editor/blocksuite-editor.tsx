@@ -274,37 +274,61 @@ export function BlockSuiteEditor({
     let editor: AffineEditorContainer | null = null;
     let stopWatching: (() => void) | null = null;
 
-    const blobSource: BlobSource = {
-      name: "r2",
-      readonly: readOnly,
-      async get(key) {
-        const response = await fetch(`/api/uploads/blob?key=${encodeURIComponent(key)}`);
-        if (!response.ok) return null;
-        return response.blob();
-      },
-      async set(_key, value) {
-        const response = await fetch("/api/uploads/presign", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            contentType: value.type || "application/octet-stream",
-            ownerType: ownerTypeRef.current,
-            ownerId: ownerIdRef.current,
-            byteSize: value.size,
-          }),
-        });
-        if (!response.ok) {
-          const body = (await response.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(body?.error || "Could not prepare the upload");
-        }
-        const payload = (await response.json()) as { uploadUrl: string; objectKey: string };
+    // BlockSuite addresses blobs by the SHA-256 of their bytes and later asks for them by that same id,
+    // so the server stores each blob under a key derived from the id (`blobs/<id>`) and serves it back
+    // same-origin through `/api/uploads/blob?blobId=<id>`. Uploads go through the presign + PUT proxy.
+    const uploads = new Map<string, Promise<string>>();
+    const cache = new Map<string, Blob>();
+
+    async function upload(key: string, value: Blob): Promise<string> {
+      const response = await fetch("/api/uploads/presign", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          contentType: value.type || "application/octet-stream",
+          ownerType: ownerTypeRef.current,
+          ownerId: ownerIdRef.current,
+          byteSize: value.size,
+          blobId: key,
+        }),
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error || "Could not prepare the upload");
+      }
+      const payload = (await response.json()) as { uploadUrl: string; exists?: boolean };
+      if (!payload.exists) {
         const uploaded = await fetch(payload.uploadUrl, {
           method: "PUT",
           body: value,
           headers: { "content-type": value.type || "application/octet-stream" },
         });
-        if (!uploaded.ok) throw new Error("Upload to object storage failed");
-        return payload.objectKey;
+        if (!uploaded.ok) {
+          const body = (await uploaded.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(body?.error || "Upload failed");
+        }
+      }
+      cache.set(key, value);
+      return key;
+    }
+
+    const blobSource: BlobSource = {
+      name: "cline-uploads",
+      readonly: readOnly,
+      async get(key) {
+        const cached = cache.get(key);
+        if (cached) return cached;
+        const response = await fetch(`/api/uploads/blob?blobId=${encodeURIComponent(key)}`);
+        if (!response.ok) return null;
+        const blob = await response.blob();
+        cache.set(key, blob);
+        return blob;
+      },
+      async set(key, value) {
+        // BlockSuite can ask for the same blob twice while a paste is settling; upload it once.
+        const pending = uploads.get(key) ?? upload(key, value).finally(() => uploads.delete(key));
+        uploads.set(key, pending);
+        return pending;
       },
       async delete() {},
       async list() {

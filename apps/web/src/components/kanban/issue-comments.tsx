@@ -1,11 +1,12 @@
 "use client";
 
 import { useDisplayName, usePreferences } from "@/components/providers/preferences-provider";
+import { useMarkdownImageUpload } from "@/lib/use-markdown-image-upload";
 import { matchSendKey, sendKeyHint } from "@cline/helpers/keyboard";
 import { Avatar, AvatarFallback, Button } from "@cline/ui";
 import type { IssueCommentRecord } from "@cline/db";
 import { Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Markdown } from "./markdown";
 
 type Viewer = { id: string; role: "admin" | "member" };
@@ -33,6 +34,8 @@ export function IssueComments({ issueId }: { issueId: string }) {
   const [draft, setDraft] = useState("");
   const [tab, setTab] = useState<"write" | "preview">("write");
   const [posting, setPosting] = useState(false);
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+  const imageUpload = useMarkdownImageUpload({ areaRef, setValue: setDraft, ownerType: "issue", ownerId: issueId });
   const nameOf = useDisplayName();
   const { preferences } = usePreferences();
 
@@ -61,7 +64,7 @@ export function IssueComments({ issueId }: { issueId: string }) {
 
   async function submit() {
     const body = draft.trim();
-    if (!body || posting) return;
+    if (!body || posting || imageUpload.uploading > 0) return;
     setPosting(true);
     try {
       const response = await fetch(`/api/issues/${issueId}/comments`, {
@@ -147,8 +150,10 @@ export function IssueComments({ issueId }: { issueId: string }) {
         </div>
         {tab === "write" ? (
           <textarea
+            ref={areaRef}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
+            {...imageUpload.handlers}
             onKeyDown={(event) => {
               if (matchSendKey(event, preferences.commentSendKey)) {
                 event.preventDefault();
@@ -157,7 +162,7 @@ export function IssueComments({ issueId }: { issueId: string }) {
             }}
             placeholder="Leave a comment… (Markdown supported)"
             rows={3}
-            className="block w-full resize-y bg-transparent p-2.5 text-sm outline-none placeholder:text-muted-foreground"
+            className={`block w-full resize-y bg-transparent p-2.5 text-sm outline-none placeholder:text-muted-foreground ${imageUpload.dragging ? "bg-accent/40" : ""}`}
           />
         ) : (
           <div className="min-h-[4.5rem] p-2.5">
@@ -165,8 +170,8 @@ export function IssueComments({ issueId }: { issueId: string }) {
           </div>
         )}
         <div className="flex items-center justify-between px-2 pb-2">
-          <span className="text-[11px] text-muted-foreground">{sendKeyHint(preferences.commentSendKey)}</span>
-          <Button type="button" size="sm" disabled={!draft.trim() || posting} onClick={() => void submit()}>
+          <span className="text-[11px] text-muted-foreground">{imageUpload.uploading > 0 ? "Uploading image…" : imageUpload.error ? imageUpload.error : sendKeyHint(preferences.commentSendKey)}</span>
+          <Button type="button" size="sm" disabled={!draft.trim() || posting || imageUpload.uploading > 0} onClick={() => void submit()}>
             {posting ? "Posting…" : "Comment"}
           </Button>
         </div>

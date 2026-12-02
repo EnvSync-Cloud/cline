@@ -1,7 +1,8 @@
 import { getSession } from "@/lib/auth";
 import { findMediaById } from "@cline/db";
 import { validateWorkspaceImage } from "@cline/helpers";
-import { uploadStoredObject } from "@cline/integrations";
+import { BLOB_KEY_PREFIX, uploadStoredObject } from "@cline/integrations";
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -24,9 +25,12 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
   if (!media) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if ("deletedAt" in media && media.deletedAt) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+  // Editor blobs are content-addressed (the key is the SHA-256 of the bytes, checked below), so any
+  // signed-in member may upload the matching bytes. Everything else stays owner/admin only.
+  const contentAddressed = media.objectKey.startsWith(BLOB_KEY_PREFIX);
   const isOwner = media.uploadedBy === session.user.id;
   const isAdmin = session.user.role === "admin";
-  if (!isOwner && !isAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!contentAddressed && !isOwner && !isAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const requestType = normalizedType(request.headers.get("content-type"));
   const recordedType = normalizedType(media.contentType);
@@ -38,6 +42,13 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
   const byteSize = body.byteLength;
   if (media.byteSize != null && byteSize > media.byteSize) {
     return NextResponse.json({ error: "File is larger than the reserved size." }, { status: 400 });
+  }
+
+  if (contentAddressed) {
+    const digest = createHash("sha256").update(body).digest("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    if (digest !== media.objectKey.slice(BLOB_KEY_PREFIX.length)) {
+      return NextResponse.json({ error: "Uploaded bytes do not match the blob id." }, { status: 400 });
+    }
   }
 
   try {

@@ -1,6 +1,6 @@
 import { getSession } from "@/lib/auth";
 import { MAX_CUSTOM_EMOJI_BYTES, MEDIA_OWNER_TYPES } from "@cline/config";
-import { createPresignedUploadUrl, recordAudit } from "@cline/integrations";
+import { createPresignedUploadUrl, isValidBlobId, recordAudit } from "@cline/integrations";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -17,6 +17,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       byteSize: z.number().int().nonnegative().optional(),
       fileName: z.string().optional(),
       purpose: z.enum(["logo", "avatar", "emoji"]).optional(),
+      blobId: z.string().min(16).max(128).optional(),
     })
     .safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "contentType, ownerType, and ownerId are required" }, { status: 400 });
@@ -28,6 +29,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "Custom emoji must be 128KB or smaller." }, { status: 400 });
   }
   const body = parsed.data;
+  if (body.blobId && !isValidBlobId(body.blobId)) return NextResponse.json({ error: "Invalid blob id" }, { status: 400 });
+  if (body.blobId && (purpose !== "file" || body.ownerType === "workspace")) return NextResponse.json({ error: "Blob ids are only for document and issue files." }, { status: 400 });
   try {
     const upload = await createPresignedUploadUrl({
       contentType: body.contentType,
@@ -36,6 +39,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       byteSize: body.byteSize,
       fileName: body.fileName,
       uploadedBy: session.user.id,
+      blobId: body.blobId,
     });
     await recordAudit({
       actorId: session.user.id,

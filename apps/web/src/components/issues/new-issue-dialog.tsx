@@ -2,6 +2,7 @@
 
 import { addIssueResourceAction, createIssueAction, listIssueTemplatesAction, setIssueCycleAction } from "@/lib/actions";
 import { attachIssueRepoAction, loadNewIssueOptionsAction, type NewIssueOptions } from "@/lib/actions/new-issue";
+import { useMarkdownImageUpload } from "@/lib/use-markdown-image-upload";
 import { applyIssueTemplate } from "@cline/helpers/template";
 import { displayIssueKey, ESTIMATE_CHOICES, estimateLabel, WORKFLOW_STATES, type WorkflowState } from "@cline/config/constants";
 import type { IssueTemplateRecord } from "@cline/db";
@@ -75,6 +76,9 @@ export function NewIssueDialog({
   const [createMore, setCreateMore] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  // Pasted images need an owner id before the issue exists; this draft id only scopes the upload.
+  const [draftOwnerId] = useState(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : "00000000-0000-4000-8000-" + Date.now().toString(16).padStart(12, "0").slice(-12)));
+  const imageUpload = useMarkdownImageUpload({ areaRef: bodyRef, setValue: setDescription, ownerType: "issue", ownerId: draftOwnerId });
   const [teamId, setTeamId] = useState<string | null>(initialTeamId ?? null);
   const [repo, setRepo] = useState<string | null>(null);
   const [repoTouched, setRepoTouched] = useState(false);
@@ -192,7 +196,7 @@ export function NewIssueDialog({
   }
 
   async function create() {
-    if (!title.trim() || pending) return;
+    if (!title.trim() || pending || imageUpload.uploading > 0) return;
     setPending(true);
     setError(null);
     try {
@@ -236,7 +240,7 @@ export function NewIssueDialog({
   }
 
   const stateLabel = issueState;
-  const canCreate = title.trim().length > 0 && !pending;
+  const canCreate = title.trim().length > 0 && !pending && imageUpload.uploading === 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -399,6 +403,7 @@ export function NewIssueDialog({
             ref={bodyRef}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
+            {...imageUpload.handlers}
             placeholder="Add description..."
             aria-label="Description"
             rows={1}
@@ -615,7 +620,8 @@ export function NewIssueDialog({
           />
         </div>
 
-        {error ? <p className="px-5 pb-2 text-[12px] text-red-400">{error}</p> : null}
+        {imageUpload.uploading > 0 ? <p className="px-5 pb-2 text-[12px] text-muted-foreground">Uploading image…</p> : null}
+        {error || imageUpload.error ? <p className="px-5 pb-2 text-[12px] text-red-400">{error ?? imageUpload.error}</p> : null}
 
         {/* Footer */}
         <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] px-4 py-2.5">

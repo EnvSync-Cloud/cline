@@ -1,7 +1,7 @@
 import { cookieOptions, issueSession } from "@/lib/auth";
 import { challengeFromClientData } from "@/lib/passkey";
 import { SESSION_COOKIE } from "@cline/config";
-import { consumeAuthChallenge, findUserById, getPasskeyByCredentialId, touchPasskey } from "@cline/db";
+import { consumeAuthChallenge, findUserById, getPasskeyByCredentialId, noteUsage, touchPasskey } from "@cline/db";
 import { recordAudit, verifyAuthentication } from "@cline/integrations";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -32,6 +32,7 @@ export async function POST(request: Request) {
     await touchPasskey(passkey.id, verified.newCounter);
     const issued = await issueSession(user.id, request.headers);
     await recordAudit({ actorId: user.id, action: "auth.login", entityType: "user", entityId: user.id, metadata: { method: "passkey" } });
+    void noteUsage("logins", user.id).catch(() => undefined);
     const response = NextResponse.json({ ok: true });
     response.cookies.set(SESSION_COOKIE, issued.token, { ...cookieOptions, maxAge: issued.maxAge });
     return response;

@@ -16,6 +16,7 @@ import {
   migrate,
   updateDoc,
   updateIssue,
+  noteUsage,
 } from "@cline/db";
 import { constantTimeEqual } from "@cline/helpers";
 import { recordAudit } from "@cline/integrations";
@@ -26,6 +27,7 @@ import { registerPhase4Tools } from "./phase4-tools.js";
 import { registerPhase5Tools } from "./phase5-tools.js";
 import { registerPhase6Tools } from "./phase6-tools.js";
 import { registerPhase7Tools } from "./phase7-tools.js";
+import { registerPhase8Tools } from "./phase8-tools.js";
 import { registerPreferenceTools } from "./preferences-tools.js";
 import { assertToolScope } from "./scopes.js";
 
@@ -64,6 +66,7 @@ function createMcpServer() {
         } catch (error) {
           return failure(error);
         }
+        void noteUsage("mcp_calls", optionalActorId()).catch(() => undefined);
         return (handler as (...values: unknown[]) => unknown)(...inner);
       };
     }
@@ -266,6 +269,7 @@ function createMcpServer() {
   registerPreferenceTools(server);
   registerPhase6Tools(server);
   registerPhase7Tools(server);
+  registerPhase8Tools(server);
   return server;
 }
 

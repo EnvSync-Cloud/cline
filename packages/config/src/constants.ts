@@ -355,6 +355,31 @@ export const OAUTH_ACCESS_TTL_SECONDS = 60 * 60;
 export const OAUTH_REFRESH_TTL_SECONDS = 60 * 60 * 24 * 30;
 export const WEBHOOK_RETRY_LIMIT = 5;
 
+export const USAGE_METRICS = [
+  "storage_bytes",
+  "media_files",
+  "api_calls",
+  "issues_created",
+  "issues_updated",
+  "comments_created",
+  "documents_created",
+  "doc_edits",
+  "projects_created",
+  "mcp_calls",
+  "webhook_events",
+  "logins",
+] as const;
+export type UsageMetric = (typeof USAGE_METRICS)[number];
+
+export const USAGE_GAUGES = ["storage_bytes", "media_files"] as const;
+export type UsageGauge = (typeof USAGE_GAUGES)[number];
+
+export const IMPORT_SOURCES = ["jira", "linear"] as const;
+export type ImportSource = (typeof IMPORT_SOURCES)[number];
+
+export const IMPORT_MODES = ["dry_run", "import"] as const;
+export type ImportMode = (typeof IMPORT_MODES)[number];
+
 export const MCP_TRANSPORTS = ["streamable_http", "sse"] as const;
 export type McpTransport = (typeof MCP_TRANSPORTS)[number];
 

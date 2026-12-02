@@ -1,0 +1,83 @@
+import type { ImportMode, ImportSource } from "@cline/config";
+import { createImportJob, failImportJob, finishImportJob, getImportJob, type ImportJobRecord } from "@cline/db";
+import { countNormalized, safeImportError, type ImportStats } from "@cline/helpers";
+import { applyImport, matchImportUsers } from "./apply.js";
+import { parseJiraExport } from "./jira.js";
+import { parseLinearExport } from "./linear.js";
+import type { Importer, ImportRequest, ImportRunInput } from "./types.js";
+
+export type { Importer, ImportRequest } from "./types.js";
+export { parseJiraExport } from "./jira.js";
+export { parseLinearExport } from "./linear.js";
+export { adfToMarkdown } from "./adf-to-markdown.js";
+
+const MAX_BYTES = 2_000_000;
+const MAX_ISSUES = 5000;
+
+function parseFile(source: ImportSource, text: string) {
+  return source === "jira" ? parseJiraExport(text) : parseLinearExport(text);
+}
+
+export async function runImport(input: ImportRunInput): Promise<ImportJobRecord> {
+  const bytes = Buffer.byteLength(input.fileText ?? "");
+  const id = await createImportJob({
+    source: input.source,
+    mode: input.mode,
+    createdBy: input.actorId,
+    options: {
+      fileName: input.fileName ?? "",
+      bytes,
+      includeSprints: input.includeSprints !== false,
+      credentialsIgnored: Boolean(input.credentialsProvided),
+    },
+  });
+  try {
+    if (bytes > MAX_BYTES) throw new Error("Import file is larger than 2MB.");
+    const doc = parseFile(input.source, input.fileText ?? "");
+    if (input.credentialsProvided) {
+      doc.warnings.push({ code: "credentials", message: "Credentials were ignored. This import only reads the uploaded file." });
+    }
+    if (doc.issues.length > MAX_ISSUES) throw new Error(`Import is capped at ${MAX_ISSUES} issues.`);
+    const matched = await matchImportUsers(doc);
+    const stats: ImportStats = {
+      mode: input.mode,
+      wrote: false,
+      counts: countNormalized(doc),
+      created: {},
+      skipped: {},
+      users: doc.users.map((user) => ({ email: user.email, name: user.name, matched: user.email ? matched.has(user.email) : false })),
+      warnings: doc.warnings,
+    };
+    if (input.mode === "import") {
+      await applyImport({ source: input.source, doc, actorId: input.actorId, includeSprints: input.includeSprints !== false, matched, stats });
+      stats.wrote = true;
+    }
+    await finishImportJob(id, stats);
+  } catch (error) {
+    await failImportJob(id, safeImportError(error));
+  }
+  const job = await getImportJob(id);
+  if (!job) throw new Error("Import job disappeared.");
+  return job;
+}
+
+function importer(source: ImportSource): Importer {
+  return {
+    source,
+    preview(input: ImportRequest) {
+      return runMode(source, "dry_run", input);
+    },
+    run(input: ImportRequest) {
+      return runMode(source, "import", input);
+    },
+  };
+}
+
+async function runMode(source: ImportSource, mode: ImportMode, input: ImportRequest): Promise<ImportStats> {
+  const job = await runImport({ ...input, source, mode });
+  if (job.status === "failed") throw new Error(job.error || "Import failed");
+  return job.stats as ImportStats;
+}
+
+export const jiraImporter = importer("jira");
+export const linearImporter = importer("linear");

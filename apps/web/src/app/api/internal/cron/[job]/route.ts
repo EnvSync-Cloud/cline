@@ -1,5 +1,5 @@
 import { getEnv } from "@cline/config";
-import { runCycleJob, runDigestJob, runRepoSyncJob, runStatsJob } from "@cline/db";
+import { runCycleJob, runDigestJob, runRepoSyncJob, runStatsJob, runUsageJob } from "@cline/db";
 import { installPhase5, runWebhookJob } from "@cline/integrations";
 
 installPhase5();
@@ -16,6 +16,7 @@ async function run(request: Request, context: { params: Promise<{ job: string }>
   if (job === "digest") return Response.json(await runDigestJob());
   if (job === "repo-sync") return Response.json(await runRepoSyncJob());
   if (job === "webhooks") return Response.json(await runWebhookJob());
+  if (job === "usage") return Response.json(await runUsageJob());
   return new Response("Not found", { status: 404 });
 }
 

@@ -19,6 +19,8 @@ export {
   removeTeamMember,
   setTeamMemberRole,
   updateTeam,
+  createTeam,
+  listTeams,
 } from "./queries/teams.js";
 export type { TeamMemberRecord, TeamRecord, TeamTreeNode } from "./queries/teams.js";
 export * from "./queries/docs.js";
@@ -36,7 +38,7 @@ export * from "./queries/resources.js";
 export * from "./queries/time.js";
 export * from "./queries/templates.js";
 export * from "./queries/issue-detail.js";
-export { archiveLabel, deleteLabel, listLabels, mergeLabels, updateLabel } from "./queries/labels.js";
+export { archiveLabel, deleteLabel, ensureLabel, listLabels, mergeLabels, updateLabel } from "./queries/labels.js";
 export type { LabelRecord } from "./queries/labels.js";
 export * from "./queries/projects.js";
 export * from "./queries/initiatives.js";
@@ -66,4 +68,8 @@ export { runCycleJob } from "./jobs/cycles.js";
 export { runStatsJob } from "./jobs/stats.js";
 export { runDigestJob, registerDigestRunner } from "./jobs/digest.js";
 export { runRepoSyncJob, registerRepoSyncRunner } from "./jobs/repo-sync.js";
+export { runUsageJob } from "./jobs/usage.js";
+export * from "./queries/usage.js";
+export * from "./queries/export.js";
+export * from "./queries/imports.js";
 export * from "./migrate.js";

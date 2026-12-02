@@ -4,6 +4,7 @@ import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
 import { getDb, getDbUnpooled } from "../client.js";
 import { docYjsSnapshots, docs, folders, projects, users } from "../schema/index.js";
 import type { DocListItem, DocRecord } from "../view.js";
+import { noteUsageSoon } from "./usage.js";
 
 async function rememberDocText(docId: string, plainText: string) {
   try {
@@ -93,6 +94,7 @@ export async function createPage(input: {
     })
     .returning();
   if (!row) throw new Error("Failed to create the document");
+  noteUsageSoon("documents_created", input.createdBy ?? null);
   return toRecord(row);
 }
 
@@ -120,7 +122,10 @@ export async function updateDoc(input: { id: string; title?: string; plainText?:
     }
     await tx.update(docs).set(patch).where(eq(docs.id, input.id));
   });
-  if (input.plainText !== undefined) await rememberDocText(input.id, input.plainText);
+  if (input.plainText !== undefined) {
+    await rememberDocText(input.id, input.plainText);
+    noteUsageSoon("doc_edits", input.updatedBy ?? null);
+  }
   return getDocById(input.id);
 }
 
@@ -138,6 +143,7 @@ export async function saveYjsSnapshot(docId: string, state: Uint8Array, plainTex
     await tx.update(docs).set({ plainText, updatedAt: new Date() }).where(eq(docs.id, docId));
   });
   await rememberDocText(docId, plainText);
+  noteUsageSoon("doc_edits", null);
 }
 
 export async function loadYjsSnapshot(docId: string): Promise<Uint8Array | null> {

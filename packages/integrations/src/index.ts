@@ -12,6 +12,8 @@ export * from "./slack.js";
 export * from "./notify.js";
 export * from "./smtp.js";
 export * from "./r2.js";
+export * from "./workspace-export.js";
+export * from "./importers/index.js";
 export * from "./oidc.js";
 export * from "./fanout.js";
 export { installPhase5 } from "./phase5.js";

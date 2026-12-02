@@ -8,6 +8,7 @@ import { oauthApps } from "../schema/oauth.js";
 import type { IssueCommentRecord } from "../view.js";
 import { notifyIssue, recordIssueActivity } from "./issue-activity.js";
 import { notifyIssueAudience, notifyMentions } from "./notifications.js";
+import { noteUsageSoon } from "./usage.js";
 
 const columns = {
   id: issueComments.id,
@@ -128,6 +129,7 @@ export async function createIssueComment(input: {
   }
   const created = await getIssueComment(row.id);
   if (!created) throw new Error("Failed to load the new comment");
+  noteUsageSoon("comments_created", input.authorId);
   return created;
 }
 

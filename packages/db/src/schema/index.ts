@@ -33,4 +33,7 @@ export { authChallenges, passkeys, personalApiKeys } from "./security.js";
 export { mcpConnectors } from "./connectors.js";
 export { oauthApps, oauthAuthorizations, oauthCodes, oauthTokens, webhookDeliveries } from "./oauth.js";
 export { AGENT_DELEGATE_COLUMNS } from "./agents.js";
+export { usageDaily, usageLimits } from "./usage.js";
+export { exportJobs } from "./exports.js";
+export { importIdMap, importJobs } from "./imports.js";
 export type { CachedMcpTool } from "./connectors.js";

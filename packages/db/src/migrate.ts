@@ -15,6 +15,7 @@ import { migration0013 } from "./sql/0013_workflows_cycles.js";
 import { migration0014 } from "./sql/0014_inbox_sync.js";
 import { migration0015 } from "./sql/0015_security_connectors.js";
 import { migration0016 } from "./sql/0016_api_oauth_agents.js";
+import { migration0017 } from "./sql/0017_usage_export_import.js";
 
 const MIGRATIONS = [
   { id: "0001_init", sql: migration0001 },
@@ -33,6 +34,7 @@ const MIGRATIONS = [
   { id: "0014_inbox_sync", sql: migration0014 },
   { id: "0015_security_connectors", sql: migration0015 },
   { id: "0016_api_oauth_agents", sql: migration0016 },
+  { id: "0017_usage_export_import", sql: migration0017 },
 ];
 
 let skippedSearch = false;

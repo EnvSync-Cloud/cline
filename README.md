@@ -86,6 +86,14 @@ moon run :typecheck
 
 `pnpm dev` still starts only the Next.js app. Postgres and Redis stay on Docker Compose.
 
+## Operations
+
+- `CRON_SECRET` gates `GET` and `POST /api/internal/cron/{cycles,stats,digest,repo-sync,webhooks,usage}`. An empty secret rejects every call. nginx proxies `/` (including `/api/internal`) to the web app; the route itself checks the secret. No extra nginx allow-list was added.
+- `ALLOW_PRIVATE_MCP_HOSTS=1` allows MCP connectors to use private hosts in production. Development allows them unless `NODE_ENV=production`.
+- GitHub linking uses `GITHUB_WEBHOOK_SECRET`, `GITHUB_APP_PUBLIC_URL`, `GITHUB_OAUTH_CLIENT_ID`, and `GITHUB_OAUTH_CLIENT_SECRET` from `.env.example`. The GitHub App created in Settings stores its own encrypted secret.
+- Twemoji assets load from jsDelivr (`TWEMOJI_ASSET_BASE` in `@cline/config`). They are not vendored in this repo.
+- `GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET` are optional.
+
 ## TODO stubs left for local Grok CLI TeachX
 
 Do **not** treat these files as implemented. They exist so TeachX can fill in behavior against `PLAN.md`:

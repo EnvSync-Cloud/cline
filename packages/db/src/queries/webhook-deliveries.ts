@@ -2,6 +2,7 @@ import { WEBHOOK_RETRY_LIMIT } from "@cline/config";
 import { and, asc, desc, eq, lte, or, isNull } from "drizzle-orm";
 import { getDb } from "../client.js";
 import { oauthApps, webhookDeliveries } from "../schema/oauth.js";
+import { noteUsageSoon } from "./usage.js";
 
 export type WebhookDeliveryView = {
   id: string;
@@ -50,7 +51,14 @@ export async function enqueueWebhookDelivery(input: { appId: string; event: stri
     })
     .returning({ id: webhookDeliveries.id });
   if (!row) throw new Error("Failed to queue the webhook");
+  noteUsageSoon("webhook_events", payloadActor(input.payload));
   return row.id;
+}
+
+function payloadActor(payload: unknown): string | null {
+  if (!payload || typeof payload !== "object") return null;
+  const actorId = (payload as { actorId?: unknown }).actorId;
+  return typeof actorId === "string" ? actorId : null;
 }
 
 export async function getWebhookDelivery(id: string) {

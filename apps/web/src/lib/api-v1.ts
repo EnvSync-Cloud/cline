@@ -40,6 +40,7 @@ import {
   unlinkIssues,
   updateIssue,
   updateProject,
+  noteUsage as noteUsageMetric,
   type BoardIssue,
 } from "@cline/db";
 import { agentPatchError, allowsScope, pageItems, takeRateLimit, type ApiNeed, type RateLimitResult, type RateLimitStore } from "@cline/helpers";
@@ -84,7 +85,8 @@ async function redisStore(): Promise<RateLimitStore | null> {
   }
 }
 
-async function noteUsage(store: RateLimitStore | null, userId: string) {
+async function noteApiCall(store: RateLimitStore | null, userId: string) {
+  void noteUsageMetric("api_calls", userId === "public" ? null : userId).catch(() => undefined);
   if (!store?.available) return;
   const day = new Date().toISOString().slice(0, 10);
   for (const key of [`usage:api_calls:${day}`, `usage:api_calls:${day}:${userId}`]) {
@@ -506,7 +508,7 @@ export async function handleV1(request: Request, path: string[]): Promise<Respon
     if (!limit.allowed) {
       return fail(429, "rate_limited", "Too many requests.", { "retry-after": String(limit.retryAfter), "x-ratelimit-limit": String(limit.limit), "x-ratelimit-remaining": "0" });
     }
-    await noteUsage(store, "public");
+    await noteApiCall(store, "public");
     return withRate(json(openapiDocument), limit);
   }
   const auth = await authenticateRequest(request);
@@ -516,7 +518,7 @@ export async function handleV1(request: Request, path: string[]): Promise<Respon
   if (!limit.allowed) {
     return fail(429, "rate_limited", "Too many requests.", { "retry-after": String(limit.retryAfter), "x-ratelimit-limit": String(limit.limit), "x-ratelimit-remaining": "0" });
   }
-  await noteUsage(store, auth.user.id);
+  await noteApiCall(store, auth.user.id);
   try {
     return withRate(await dispatch(request, auth, path), limit);
   } catch (error) {

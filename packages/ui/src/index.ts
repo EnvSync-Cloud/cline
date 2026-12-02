@@ -17,7 +17,7 @@ export { FormRow } from "./components/form-row";
 export { HealthBadge } from "./components/health-badge";
 export { PriorityBars } from "./components/priority-bars";
 export { ProgressRing } from "./components/progress-ring";
-export { Sparkline } from "./components/sparkline";
+export { DailyBars, Sparkline } from "./components/sparkline";
 export { PriorityIcon } from "./components/priority-icon";
 export { PropertyRow } from "./components/property-row";
 export { TreeList, type TreeNode } from "./components/tree-list";

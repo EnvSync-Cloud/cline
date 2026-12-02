@@ -141,7 +141,7 @@ export function ScopeView({
             {error ? <p className="mt-3 text-xs text-destructive">{error}</p> : null}
           </TabsContent>
           <TabsContent value="automations">
-            <EmptyState title="Automations" description="Arrives in Phase 5." />
+            <EmptyState title="Automations" description="Workspace automations are available." action={<Link href="/automations" className="text-xs text-[#5e6ad2]">Open automations</Link>} />
           </TabsContent>
           <TabsContent value="members">
             <ul className="mt-4 flex flex-col gap-2">

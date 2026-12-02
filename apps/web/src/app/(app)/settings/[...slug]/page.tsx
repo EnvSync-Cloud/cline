@@ -4,12 +4,7 @@ import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-const PHASES: Record<string, [string, number]> = {
-  integrations: ["Integrations", 5],
-  "integrations/github": ["GitHub", 5],
-  "administration/usage": ["Usage & limits", 8],
-  "administration/import-export": ["Import & export", 8],
-};
+const PHASES: Record<string, [string, number]> = {};
 
 export default async function SettingsStubPage({ params }: { params: Promise<{ slug: string[] }> }) {
   const { slug } = await params;

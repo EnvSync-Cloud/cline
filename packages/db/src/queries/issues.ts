@@ -18,6 +18,7 @@ import { notifyIssueAudience } from "./notifications.js";
 import { bumpProjectStats } from "./stats.js";
 import { compileViewFilter } from "./views.js";
 import { resolveWorkflow } from "./workflows.js";
+import { noteUsageSoon } from "./usage.js";
 import { defaultPlacement, listWorkspace } from "./workspace.js";
 
 type QueryExecutor = Pick<Database, "select" | "insert" | "update" | "delete">;
@@ -495,6 +496,7 @@ export async function createIssue(input: {
   }
   const created = await getIssueById(issueId);
   if (!created) throw new Error("Failed to load the new issue");
+  noteUsageSoon("issues_created", input.createdBy ?? input.actorId ?? null);
   return created;
 }
 
@@ -633,6 +635,7 @@ export async function updateIssue(input: {
     await emitMentionScan({ issueId: loaded.id, body: input.description, actorId: input.actorId ?? null, source: "description" });
   }
   if (loaded) await emitIssueMutation(loaded.id, "user");
+  if (events.length > 0) noteUsageSoon("issues_updated", input.actorId ?? null);
   return loaded;
 }
 

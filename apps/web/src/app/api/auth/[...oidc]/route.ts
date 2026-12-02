@@ -8,7 +8,7 @@ import {
   devAuthEnabled,
   getEnv,
 } from "@cline/config";
-import { addUserToTeams, assertEmailDomainAllowed, consumeInvite, createInviteRecord, deleteSessionByToken, ensureDevUser, findInviteByToken, findUserByEmail, findUserBySessionToken, findValidInvite, getWorkspaceSettings, previewInviteLink, redeemInviteLink, upsertOidcUser } from "@cline/db";
+import { addUserToTeams, assertEmailDomainAllowed, consumeInvite, createInviteRecord, deleteSessionByToken, ensureDevUser, findInviteByToken, findUserByEmail, findUserBySessionToken, findValidInvite, getWorkspaceSettings, noteUsage, previewInviteLink, redeemInviteLink, upsertOidcUser } from "@cline/db";
 import { issueSession } from "@/lib/auth";
 import { generateInviteToken } from "@cline/helpers";
 import { assertInviteAllowlist, beginOidcLogin, completeOidcLogin, getOidcConfig, recordAudit, sendInviteEmail, smtpConfigured } from "@cline/integrations";
@@ -101,6 +101,7 @@ async function devLogin(request: Request) {
   const user = await ensureDevUser();
   if (user.status !== "active") return redirectTo(request, "/suspended");
   const issued = await issueSession(user.id, request.headers);
+  void noteUsage("logins", user.id).catch(() => undefined);
   const origin = publicOrigin(request);
   const referer = request.headers.get("referer");
   let nextPath = safeReturnPath(cookieValue(request.headers.get("cookie") ?? "", RETURN_COOKIE)) ?? "/";
@@ -170,6 +171,7 @@ async function finishLogin(request: Request) {
     }
     const issued = await issueSession(user.id, request.headers);
     await recordAudit({ actorId: user.id, action: "auth.login", entityType: "user", entityId: user.id, metadata: { email: user.email } });
+    void noteUsage("logins", user.id).catch(() => undefined);
     const nextPath = safeReturnPath(jar.get(RETURN_COOKIE)?.value) ?? "/";
     const response = redirectTo(request, nextPath);
     response.cookies.set(SESSION_COOKIE, issued.token, baseCookie(issued.maxAge));

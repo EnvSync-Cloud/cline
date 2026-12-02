@@ -1,0 +1,17 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+language: typescript
+layer: library
+
+project:
+  title: Helpers
+  description: Fractional indexing, HMAC tokens, audit events, and keyboard shortcuts.
+
+tasks:
+  build:
+    command: pnpm
+    args:
+      - run
+      - build
+    outputs:
+      - 'dist'

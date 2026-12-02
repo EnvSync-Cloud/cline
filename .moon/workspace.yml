@@ -1,0 +1,13 @@
+$schema: 'https://moonrepo.dev/schemas/workspace.json'
+
+# Unscoped targets such as `moon run dev` resolve to the Next.js app.
+defaultProject: web
+
+projects:
+  globs:
+    - 'apps/*'
+    - 'services/*'
+    - 'packages/*'
+
+vcs:
+  defaultBranch: main

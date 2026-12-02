@@ -1,0 +1,17 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+language: typescript
+layer: library
+
+project:
+  title: Cache
+  description: Redis cache and Pub/Sub. Failures stay non-fatal for reads, writes, and editing.
+
+tasks:
+  build:
+    command: pnpm
+    args:
+      - run
+      - build
+    outputs:
+      - 'dist'

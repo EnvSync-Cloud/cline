@@ -1,0 +1,17 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+language: typescript
+layer: library
+
+project:
+  title: Config
+  description: Typed environment variables and shared workflow constants.
+
+tasks:
+  build:
+    command: pnpm
+    args:
+      - run
+      - build
+    outputs:
+      - 'dist'

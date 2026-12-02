@@ -49,7 +49,12 @@ body {
   background: hsl(var(--background));
 }
 
-.cline-editor affine-editor-container {
+.cline-editor affine-editor-container,
+.cline-editor page-editor,
+.cline-editor .affine-page-viewport,
+.cline-editor .page-editor-container,
+.cline-editor .playground-page-editor-container {
   display: block;
-  min-height: 280px;
+  height: auto !important;
+  min-height: 16rem;
 }

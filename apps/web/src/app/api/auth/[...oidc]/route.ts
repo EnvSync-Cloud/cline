@@ -26,8 +26,21 @@ function baseCookie(maxAge: number) {
   };
 }
 
+function publicOrigin(request: Request): string {
+  const requestUrl = new URL(request.url);
+  const forwarded = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "";
+  const host = forwarded.split(",")[0]?.trim() ?? "";
+  const hostname = host.replace(/:\d+$/, "").replace(/^\[|\]$/g, "").toLowerCase();
+  // 0.0.0.0 is the listen address, not a host the browser should be sent to.
+  if (host && hostname !== "0.0.0.0") {
+    const proto = (request.headers.get("x-forwarded-proto") ?? requestUrl.protocol.replace(":", "")).split(",")[0]?.trim();
+    return `${proto}://${host}`;
+  }
+  return getEnv().APP_ORIGIN.replace(/\/$/, "");
+}
+
 function redirectTo(request: Request, pathname: string) {
-  return NextResponse.redirect(new URL(pathname, new URL(request.url).origin));
+  return NextResponse.redirect(new URL(pathname, publicOrigin(request)));
 }
 
 async function sessionUser() {
@@ -61,14 +74,14 @@ async function devLogin(request: Request) {
   const user = await ensureDevUser();
   const token = generateSessionToken();
   await createSession(user.id, token, new Date(Date.now() + SESSION_TTL_SECONDS * 1000));
-  const current = new URL(request.url);
+  const origin = publicOrigin(request);
   const referer = request.headers.get("referer");
   let nextPath = "/";
   if (referer) {
     const target = new URL(referer);
-    if (target.origin === current.origin && !target.pathname.startsWith("/api/auth")) nextPath = `${target.pathname}${target.search}`;
+    if (target.origin === origin && !target.pathname.startsWith("/api/auth")) nextPath = `${target.pathname}${target.search}`;
   }
-  const response = NextResponse.redirect(new URL(nextPath, current.origin));
+  const response = NextResponse.redirect(new URL(nextPath, origin));
   response.cookies.set(SESSION_COOKIE, token, baseCookie(SESSION_TTL_SECONDS));
   return response;
 }

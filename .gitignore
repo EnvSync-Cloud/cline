@@ -40,3 +40,7 @@ Thumbs.db
 
 # Misc
 *.local
+
+# moonrepo
+.moon/cache
+.moon/docker

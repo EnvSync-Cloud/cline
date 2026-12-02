@@ -9,9 +9,22 @@ services:
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cline} -d ${POSTGRES_DB:-cline}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -23,11 +36,11 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: ${NODE_ENV:-development}
-      DATABASE_URL: ${DATABASE_URL:-postgres://cline:cline@postgres:5432/cline}
-      DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:-postgres://cline:cline@postgres:5432/cline}
+      DATABASE_URL: postgres://${POSTGRES_USER:-cline}:${POSTGRES_PASSWORD:-cline}@postgres:5432/${POSTGRES_DB:-cline}
+      DATABASE_URL_UNPOOLED: postgres://${POSTGRES_USER:-cline}:${POSTGRES_PASSWORD:-cline}@postgres:5432/${POSTGRES_DB:-cline}
       UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
       UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
-      REDIS_URL: ${REDIS_URL:-}
+      REDIS_URL: redis://redis:6379
       R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
@@ -55,6 +68,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     expose:
       - "3000"
 
@@ -65,9 +80,9 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: ${NODE_ENV:-development}
-      DATABASE_URL: ${DATABASE_URL:-postgres://cline:cline@postgres:5432/cline}
-      DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:-postgres://cline:cline@postgres:5432/cline}
-      REDIS_URL: ${REDIS_URL:-}
+      DATABASE_URL: postgres://${POSTGRES_USER:-cline}:${POSTGRES_PASSWORD:-cline}@postgres:5432/${POSTGRES_DB:-cline}
+      DATABASE_URL_UNPOOLED: postgres://${POSTGRES_USER:-cline}:${POSTGRES_PASSWORD:-cline}@postgres:5432/${POSTGRES_DB:-cline}
+      REDIS_URL: redis://redis:6379
       UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
       UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
       AUTH_SECRET: ${AUTH_SECRET:-}
@@ -75,6 +90,8 @@ services:
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     expose:
       - "1234"
@@ -110,3 +127,4 @@ services:
 
 volumes:
   postgres_data:
+  redis_data:

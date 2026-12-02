@@ -16,6 +16,7 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "db:migrate": "pnpm --filter @cline/db db:migrate",
+    "db:seed": "pnpm --filter @cline/db db:seed",
     "lint": "pnpm -r --if-present lint"
   },
   "engines": {

@@ -18,9 +18,65 @@ export type BoardIssue = {
   assigneeId: string | null;
   assigneeName: string | null;
   descriptionDocId: string | null;
+  boardId: string | null;
+  teamId: string | null;
+  teamKey: string | null;
+  teamName: string | null;
+  projectId: string | null;
+  projectName: string | null;
   labels: BoardLabel[];
   createdAt: string;
   updatedAt: string;
+};
+
+export type TeamItem = {
+  id: string;
+  name: string;
+  key: string;
+  color: string;
+};
+
+export type BoardItem = {
+  id: string;
+  teamId: string | null;
+  name: string;
+  rank: string;
+};
+
+export type ProjectItem = {
+  id: string;
+  teamId: string | null;
+  teamName: string | null;
+  name: string;
+  summary: string;
+  status: string;
+  health: string;
+  priority: string;
+  leadId: string | null;
+  leadName: string | null;
+  targetDate: string | null;
+  issueCount: number;
+  doneCount: number;
+};
+
+export type ViewItem = {
+  id: string;
+  name: string;
+  boardId: string | null;
+  teamId: string | null;
+  projectId: string | null;
+  assigneeId: string | null;
+  state: WorkflowState | null;
+};
+
+export type BoardFocus = {
+  boardId: string | null;
+  teamId: string | null;
+  projectId: string | null;
+  assigneeId: string | null;
+  viewId: string | null;
+  scope: string | null;
+  title: string;
 };
 
 export type CycleItem = {
@@ -42,6 +98,11 @@ export type BoardData = {
   cycles: CycleItem[];
   labels: BoardLabel[];
   members: MemberItem[];
+  teams: TeamItem[];
+  boards: BoardItem[];
+  projects: ProjectItem[];
+  views: ViewItem[];
+  focus: BoardFocus;
 };
 
 export type DocListItem = {
@@ -58,12 +119,14 @@ export type DocRecord = DocListItem & {
   rank: string;
   restricted: boolean;
   plainText: string;
+  icon: string | null;
 };
 
 export type FolderRecord = {
   id: string;
   parentId: string | null;
   name: string;
+  icon: string | null;
   rank: string;
   visibility: VisibilityFlag;
   restricted: boolean;

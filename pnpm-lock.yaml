@@ -101,6 +101,9 @@ importers:
       '@upstash/redis':
         specifier: 1.36.1
         version: 1.36.1
+      ioredis:
+        specifier: 5.8.2
+        version: 5.8.2
     devDependencies:
       '@types/node':
         specifier: ^22.10.0

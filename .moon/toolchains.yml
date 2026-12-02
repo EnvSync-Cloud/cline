@@ -1,0 +1,20 @@
+$schema: 'https://moonrepo.dev/schemas/toolchains.json'
+
+javascript:
+  packageManager: pnpm
+  inferTasksFromScripts: true
+  # package.json already pins pnpm and workspace:* dependencies.
+  syncPackageManagerField: false
+  syncProjectWorkspaceDependencies: false
+
+node:
+  # Matches the Docker `node:22` images and engines.node >=22.
+  version: '22.23.5'
+
+pnpm:
+  version: '9.15.4'
+
+typescript:
+  # Packages emit to their own dist/ and do not use project references.
+  routeOutDirToCache: false
+  syncProjectReferences: false

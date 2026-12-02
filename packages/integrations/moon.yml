@@ -1,0 +1,17 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+language: typescript
+layer: library
+
+project:
+  title: Integrations
+  description: OIDC, SMTP, GitHub, Better Stack, Discord, and R2.
+
+tasks:
+  build:
+    command: pnpm
+    args:
+      - run
+      - build
+    outputs:
+      - 'dist'

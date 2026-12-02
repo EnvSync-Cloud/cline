@@ -4,13 +4,15 @@ import { WORKFLOW_STATES, issueKey, type WorkflowState } from "@cline/config/con
 import { generateKeyBetween } from "@cline/helpers/fractional-index";
 import { BOARD_SHORTCUTS, registerShortcut } from "@cline/helpers/keyboard";
 import { Button, CommandPalette, Drawer, Kanban, KanbanBoard as DiceBoard, KanbanColumn, KanbanItem, KanbanOverlay, type CommandItem } from "@cline/ui";
-import type { BoardData, BoardIssue, BoardLabel } from "@cline/db";
+import type { BoardData, BoardIssue, BoardItem, BoardLabel, ProjectItem, TeamItem } from "@cline/db";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  createBoardAction,
   createCycleAction,
   createIssueAction,
   createLabelAction,
+  createViewAction,
   moveIssueAction,
   publishBoardAction,
   setIssueLabelsAction,
@@ -41,6 +43,10 @@ function groupIssues(issues: BoardIssue[]): Record<WorkflowState, BoardIssue[]> 
 
 function flatten(columns: Record<WorkflowState, BoardIssue[]>): BoardIssue[] {
   return WORKFLOW_STATES.flatMap((state) => columns[state]);
+}
+
+function displayKey(issue: BoardIssue): string {
+  return issue.teamKey ? `${issue.teamKey}-${issue.number}` : issueKey(issue.number);
 }
 
 export function KanbanBoard({ initial }: { initial: BoardData }) {
@@ -127,7 +133,12 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
 
   async function createIn(state: WorkflowState) {
     try {
-      const issue = await createIssueAction({ state });
+      const issue = await createIssueAction({
+        state,
+        boardId: initial.focus.boardId,
+        teamId: initial.focus.teamId,
+        projectId: initial.focus.projectId,
+      });
       setIssues((current) => [...current, issue]);
       setSelectedId(issue.id);
       setOpen(true);
@@ -201,7 +212,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
     { id: "docs", label: "Go to docs", group: "Navigate", onSelect: () => router.push("/docs") },
     ...WORKFLOW_STATES.map((state) => ({
       id: `state-${state}`,
-      label: selected ? `Set ${issueKey(selected.number)} to ${state}` : `Create in ${state}`,
+      label: selected ? `Set ${displayKey(selected)} to ${state}` : `Create in ${state}`,
       group: "Status",
       onSelect: () => {
         if (selected) void setState(selected.id, state);
@@ -210,7 +221,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
     })),
     ...issues.map((issue) => ({
       id: issue.id,
-      label: `${issueKey(issue.number)} ${issue.title}`,
+      label: `${displayKey(issue)} ${issue.title}`,
       group: "Jump",
       onSelect: () => {
         setSelectedId(issue.id);
@@ -223,7 +234,33 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
     <section className="flex min-h-screen flex-col">
       <header className="flex h-12 items-center justify-between gap-3 border-b border-border px-4">
         <div className="flex items-center gap-2">
-          <h1 className="text-sm font-medium">Board</h1>
+          <h1 className="text-sm font-medium">{initial.focus.title}</h1>
+          <select
+            aria-label="Board"
+            value={initial.focus.boardId ?? ""}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (value === "__new") {
+                const name = window.prompt("Board name");
+                if (!name) return;
+                void createBoardAction({ name, teamId: initial.focus.teamId }).then((board) => {
+                  router.push(`/?board=${board.id}`);
+                  router.refresh();
+                });
+                return;
+              }
+              router.push(value ? `/?board=${value}` : "/");
+            }}
+            className="h-7 rounded-md border border-border bg-card px-2 text-xs text-muted-foreground"
+          >
+            <option value="">All boards</option>
+            {initial.boards.map((board) => (
+              <option key={board.id} value={board.id}>
+                {board.name}
+              </option>
+            ))}
+            <option value="__new">New board…</option>
+          </select>
           <select
             aria-label="Filter by cycle"
             value={cycleFilter}
@@ -265,6 +302,26 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
             }}
           >
             Publish
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              const name = window.prompt("View name");
+              if (!name) return;
+              void createViewAction({
+                name,
+                boardId: initial.focus.boardId,
+                teamId: initial.focus.teamId,
+                projectId: initial.focus.projectId,
+                assigneeId: initial.focus.assigneeId,
+              }).then((view) => {
+                router.push(`/?view=${view.id}`);
+                router.refresh();
+              });
+            }}
+          >
+            Save view
           </Button>
           <Button size="sm" onClick={() => void createIn("Backlog")}>
             New issue
@@ -317,9 +374,12 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
                         }}
                         className={`cursor-pointer rounded-md border bg-background px-3 py-2 shadow-sm ${selectedId === issue.id ? "border-primary/70" : "border-border"}`}
                       >
-                        <div className="mb-1 font-mono text-[10px] text-muted-foreground">{issueKey(issue.number)}</div>
+                        <div className="mb-1 font-mono text-[10px] text-muted-foreground">{displayKey(issue)}</div>
                         <h2 className="text-sm leading-snug">{issue.title}</h2>
                         <div className="mt-2 flex flex-wrap items-center gap-1">
+                          {issue.projectName ? (
+                            <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] text-secondary-foreground">{issue.projectName}</span>
+                          ) : null}
                           {issue.labels.map((label) => (
                             <span key={label.id} className="rounded-full px-1.5 py-0.5 text-[10px]" style={{ background: `${label.color}22`, color: label.color }}>
                               {label.name}
@@ -345,13 +405,16 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
         </Kanban>
       </div>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} commands={commands} />
-      <Drawer open={open} onOpenChange={setOpen} title={selected ? issueKey(selected.number) : "Issue"} description={selected?.title}>
+      <Drawer open={open} onOpenChange={setOpen} title={selected ? displayKey(selected) : "Issue"} description={selected?.title}>
         {selected ? (
           <IssueForm
             issue={selected}
             cycles={cycles}
             labels={labels}
             members={members}
+            boards={initial.boards}
+            teams={initial.teams}
+            projects={initial.projects}
             onChange={(issue) => setIssues((current) => current.map((item) => (item.id === issue.id ? issue : item)))}
             onCycle={async (name) => {
               const cycle = await createCycleAction(name);
@@ -375,6 +438,9 @@ function IssueForm({
   cycles,
   labels,
   members,
+  boards,
+  teams,
+  projects,
   onChange,
   onCycle,
   onLabel,
@@ -383,6 +449,9 @@ function IssueForm({
   cycles: BoardData["cycles"];
   labels: BoardLabel[];
   members: BoardData["members"];
+  boards: BoardItem[];
+  teams: TeamItem[];
+  projects: ProjectItem[];
   onChange: (issue: BoardIssue) => void;
   onCycle: (name: string) => Promise<string>;
   onLabel: (name: string) => Promise<BoardLabel>;
@@ -448,6 +517,59 @@ function IssueForm({
               </option>
             ))}
             <option value="__new">New cycle…</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-muted-foreground">
+          Board
+          <select
+            value={issue.boardId ?? ""}
+            onChange={(event) => {
+              const boardId = event.target.value || null;
+              const board = boards.find((item) => item.id === boardId);
+              void updateIssueAction({ id: issue.id, boardId, teamId: board?.teamId ?? issue.teamId }).then((saved) => saved && onChange(saved));
+            }}
+            className="h-8 rounded-md border border-border bg-card px-2 text-foreground"
+          >
+            <option value="">No board</option>
+            {boards.map((board) => (
+              <option key={board.id} value={board.id}>
+                {board.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-muted-foreground">
+          Team
+          <select
+            value={issue.teamId ?? ""}
+            onChange={(event) => {
+              void updateIssueAction({ id: issue.id, teamId: event.target.value || null }).then((saved) => saved && onChange(saved));
+            }}
+            className="h-8 rounded-md border border-border bg-card px-2 text-foreground"
+          >
+            <option value="">No team</option>
+            {teams.map((team) => (
+              <option key={team.id} value={team.id}>
+                {team.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-muted-foreground">
+          Project
+          <select
+            value={issue.projectId ?? ""}
+            onChange={(event) => {
+              void updateIssueAction({ id: issue.id, projectId: event.target.value || null }).then((saved) => saved && onChange(saved));
+            }}
+            className="h-8 rounded-md border border-border bg-card px-2 text-foreground"
+          >
+            <option value="">No project</option>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
           </select>
         </label>
         <label className="flex flex-col gap-1 text-muted-foreground">

@@ -1,0 +1,9 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+language: typescript
+layer: library
+stack: frontend
+
+project:
+  title: UI
+  description: Shared React components. The package stays source-only and is transpiled by Next.js.

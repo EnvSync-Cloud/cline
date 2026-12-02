@@ -2,6 +2,7 @@ import { integer, pgTable, primaryKey, serial, text, timestamp, uuid } from "dri
 import { users } from "./auth.js";
 import { docs } from "./docs.js";
 import { workflowStateEnum } from "./enums.js";
+import { boards, projects, teams } from "./workspace.js";
 
 export const cycles = pgTable("cycles", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -30,6 +31,9 @@ export const issues = pgTable("issues", {
   points: integer("points"),
   source: text("source"),
   externalKey: text("external_key").unique(),
+  boardId: uuid("board_id").references(() => boards.id, { onDelete: "set null" }),
+  teamId: uuid("team_id").references(() => teams.id, { onDelete: "set null" }),
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),

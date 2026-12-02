@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "dev:stdio": "tsx src/index.ts --stdio",
+    "dev": "node ../../packages/config/with-root-env.mjs tsx watch src/index.ts",
+    "dev:stdio": "node ../../packages/config/with-root-env.mjs tsx src/index.ts --stdio",
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/index.js",
+    "start": "node ../../packages/config/with-root-env.mjs node dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "tsc -p tsconfig.json --noEmit"
   },

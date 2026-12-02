@@ -14,8 +14,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx src/migrate-cli.ts"
+    "db:generate": "node ../config/with-root-env.mjs drizzle-kit generate",
+    "db:migrate": "node ../config/with-root-env.mjs tsx src/migrate-cli.ts",
+    "db:seed": "node ../config/with-root-env.mjs tsx src/seed.ts"
   },
   "dependencies": {
     "@cline/cache": "workspace:*",

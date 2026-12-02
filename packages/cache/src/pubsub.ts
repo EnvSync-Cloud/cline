@@ -1,4 +1,5 @@
-import { Redis } from "@upstash/redis";
+import { Redis as UpstashRedis } from "@upstash/redis";
+import { getTcpRedis, tcpRedisUrl } from "./tcp.js";
 
 export type PubSubClient = {
   available: boolean;
@@ -6,45 +7,87 @@ export type PubSubClient = {
   subscribe(channel: string, onMessage: (message: string) => void): Promise<() => void>;
 };
 
-let publisher: Redis | null | undefined;
+let upstash: UpstashRedis | null | undefined;
 
-function rest(): Redis | null {
-  if (publisher !== undefined) return publisher;
+function restClient(): UpstashRedis | null {
+  if (upstash !== undefined) return upstash;
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) {
-    publisher = null;
+    upstash = null;
     return null;
   }
   try {
-    publisher = new Redis({ url, token });
-    return publisher;
+    upstash = new UpstashRedis({ url, token });
+    return upstash;
   } catch {
-    publisher = null;
+    upstash = null;
     return null;
   }
 }
 
 /**
- * Cache-invalidation fan-out over Upstash REST Pub/Sub.
- * Hocuspocus presence uses the sync service's Redis extension (REDIS_URL) so this
- * package does not open a TCP connection. Subscribe is a no-op without a REST
- * subscription channel; publish failures are swallowed. Redis Streams are not used.
+ * Cache invalidation Pub/Sub. Upstash REST when configured, otherwise the
+ * TCP Redis from REDIS_URL (Compose). Presence across sync processes uses
+ * the Hocuspocus Redis extension on that same URL. Streams are not used.
  */
 export async function getPubSub(): Promise<PubSubClient> {
-  const connection = rest();
+  const rest = restClient();
+  if (rest) {
+    return {
+      available: true,
+      async publish(channel, message) {
+        try {
+          await rest.publish(channel, message);
+        } catch {
+          // Fan-out is best effort.
+        }
+      },
+      async subscribe() {
+        return () => undefined;
+      },
+    };
+  }
+
+  if (!tcpRedisUrl()) {
+    return {
+      available: false,
+      async publish() {},
+      async subscribe() {
+        return () => undefined;
+      },
+    };
+  }
+
   return {
-    available: Boolean(connection),
+    available: true,
     async publish(channel, message) {
-      if (!connection) return;
       try {
-        await connection.publish(channel, message);
+        const tcp = await getTcpRedis();
+        if (!tcp) return;
+        await tcp.publish(channel, message);
       } catch {
         // Fan-out is best effort.
       }
     },
-    async subscribe() {
-      return () => undefined;
+    async subscribe(channel, onMessage) {
+      const tcp = await getTcpRedis();
+      if (!tcp) return () => undefined;
+      const subscriber = tcp.duplicate();
+      subscriber.on("error", () => undefined);
+      try {
+        await subscriber.connect();
+        await subscriber.subscribe(channel);
+        subscriber.on("message", (incoming, message) => {
+          if (incoming === channel) onMessage(message);
+        });
+        return async () => {
+          await subscriber.quit().catch(() => undefined);
+        };
+      } catch {
+        subscriber.disconnect();
+        return () => undefined;
+      }
     },
   };
 }

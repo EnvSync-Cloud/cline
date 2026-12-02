@@ -1,11 +1,13 @@
 import type { WorkflowState } from "@cline/config";
 import { WORKFLOW_STATES } from "@cline/config";
 import { generateKeyBetween } from "@cline/helpers";
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb, type Database } from "../client.js";
 import { cycles, issueLabels, issues, labels, users } from "../schema/index.js";
 import { docs } from "../schema/docs.js";
-import type { BoardData, BoardIssue, BoardLabel, CycleItem, MemberItem } from "../view.js";
+import { boards, issueViews, projects, teams } from "../schema/workspace.js";
+import type { BoardData, BoardFocus, BoardIssue, BoardLabel, CycleItem, MemberItem } from "../view.js";
+import { defaultPlacement, listWorkspace } from "./workspace.js";
 
 const LABEL_COLORS = ["#5e6ad2", "#4cb782", "#f2c94c", "#eb5757", "#56b6c2", "#c678dd"];
 
@@ -36,6 +38,15 @@ async function loadLabels(db: QueryExecutor, issueIds: string[]) {
   return map;
 }
 
+export type IssueFilter = {
+  id?: string;
+  boardId?: string | null;
+  teamId?: string | null;
+  projectId?: string | null;
+  assigneeId?: string | null;
+  states?: WorkflowState[] | null;
+};
+
 function toIssue(
   row: {
     id: string;
@@ -49,6 +60,12 @@ function toIssue(
     assigneeId: string | null;
     assigneeName: string | null;
     descriptionDocId: string | null;
+    boardId: string | null;
+    teamId: string | null;
+    teamKey: string | null;
+    teamName: string | null;
+    projectId: string | null;
+    projectName: string | null;
     createdAt: Date;
     updatedAt: Date;
   },
@@ -66,13 +83,26 @@ function toIssue(
     assigneeId: row.assigneeId,
     assigneeName: row.assigneeName,
     descriptionDocId: row.descriptionDocId,
+    boardId: row.boardId,
+    teamId: row.teamId,
+    teamKey: row.teamKey,
+    teamName: row.teamName,
+    projectId: row.projectId,
+    projectName: row.projectName,
     labels: labelMap.get(row.id) ?? [],
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
 }
 
-async function selectIssues(db: QueryExecutor, issueId?: string) {
+async function selectIssues(db: QueryExecutor, filter: IssueFilter = {}) {
+  const conditions = [];
+  if (filter.id) conditions.push(eq(issues.id, filter.id));
+  if (filter.boardId) conditions.push(eq(issues.boardId, filter.boardId));
+  if (filter.teamId) conditions.push(eq(issues.teamId, filter.teamId));
+  if (filter.projectId) conditions.push(eq(issues.projectId, filter.projectId));
+  if (filter.assigneeId) conditions.push(eq(issues.assigneeId, filter.assigneeId));
+  if (filter.states && filter.states.length > 0) conditions.push(inArray(issues.state, filter.states));
   const rows = await db
     .select({
       id: issues.id,
@@ -86,13 +116,22 @@ async function selectIssues(db: QueryExecutor, issueId?: string) {
       assigneeId: issues.assigneeId,
       assigneeName: users.name,
       descriptionDocId: issues.descriptionDocId,
+      boardId: issues.boardId,
+      teamId: issues.teamId,
+      teamKey: teams.key,
+      teamName: teams.name,
+      projectId: issues.projectId,
+      projectName: projects.name,
       createdAt: issues.createdAt,
       updatedAt: issues.updatedAt,
     })
     .from(issues)
     .leftJoin(cycles, eq(issues.cycleId, cycles.id))
     .leftJoin(users, eq(issues.assigneeId, users.id))
-    .where(issueId ? eq(issues.id, issueId) : undefined)
+    .leftJoin(teams, eq(issues.teamId, teams.id))
+    .leftJoin(boards, eq(issues.boardId, boards.id))
+    .leftJoin(projects, eq(issues.projectId, projects.id))
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(asc(issues.rank));
   const labelMap = await loadLabels(db, rows.map((row) => row.id));
   return rows.map((row) => toIssue(row, labelMap));
@@ -104,10 +143,37 @@ export async function nextRankForState(state: WorkflowState): Promise<string> {
   return generateKeyBetween(rows[0]?.rank ?? null, null);
 }
 
-export async function getBoardData(): Promise<BoardData> {
+export type BoardQuery = IssueFilter & {
+  viewId?: string | null;
+  scope?: string | null;
+};
+
+export async function getBoardData(query: BoardQuery = {}): Promise<BoardData> {
   const db = getDb();
+  const workspace = await listWorkspace();
+  let filter: IssueFilter = {
+    boardId: query.boardId,
+    teamId: query.teamId,
+    projectId: query.projectId,
+    assigneeId: query.assigneeId,
+    states: query.states,
+  };
+  let viewName: string | null = null;
+  if (query.viewId) {
+    const [view] = await db.select().from(issueViews).where(eq(issueViews.id, query.viewId)).limit(1);
+    if (view) {
+      viewName = view.name;
+      filter = {
+        boardId: view.boardId,
+        teamId: view.teamId,
+        projectId: view.projectId,
+        assigneeId: view.assigneeId,
+        states: view.state ? [view.state] : query.states,
+      };
+    }
+  }
   const [issueRows, cycleRows, labelRows, memberRows] = await Promise.all([
-    selectIssues(db),
+    selectIssues(db, filter),
     db.select().from(cycles).orderBy(desc(cycles.createdAt)),
     db.select().from(labels).orderBy(asc(labels.name)),
     db.select({ id: users.id, name: users.name, email: users.email, role: users.role }).from(users).orderBy(asc(users.email)),
@@ -118,17 +184,30 @@ export async function getBoardData(): Promise<BoardData> {
     startsAt: iso(cycle.startsAt),
     endsAt: iso(cycle.endsAt),
   }));
-  const members: MemberItem[] = memberRows;
+  const board = workspace.boards.find((item) => item.id === filter.boardId);
+  const team = workspace.teams.find((item) => item.id === filter.teamId);
+  const project = workspace.projects.find((item) => item.id === filter.projectId);
+  const focus: BoardFocus = {
+    boardId: filter.boardId ?? null,
+    teamId: filter.teamId ?? null,
+    projectId: filter.projectId ?? null,
+    assigneeId: filter.assigneeId ?? null,
+    viewId: query.viewId ?? null,
+    scope: query.scope ?? null,
+    title: viewName || board?.name || project?.name || (team ? `${team.name} issues` : query.scope === "mine" ? "My issues" : query.scope === "active" ? "Active" : "All issues"),
+  };
   return {
     issues: issueRows,
     cycles: cycleItems,
     labels: labelRows.map((label) => ({ id: label.id, name: label.name, color: label.color })),
-    members,
+    members: memberRows,
+    ...workspace,
+    focus,
   };
 }
 
 export async function getIssueById(id: string): Promise<BoardIssue | null> {
-  const rows = await selectIssues(getDb(), id);
+  const rows = await selectIssues(getDb(), { id });
   return rows[0] ?? null;
 }
 
@@ -150,10 +229,16 @@ export async function createIssue(input: {
   createdBy?: string | null;
   source?: string | null;
   externalKey?: string | null;
+  boardId?: string | null;
+  teamId?: string | null;
+  projectId?: string | null;
 }): Promise<BoardIssue> {
   const db = getDb();
   const state = input.state && WORKFLOW_STATES.includes(input.state) ? input.state : "Backlog";
   const rank = input.rank ?? (await nextRankForState(state));
+  const placement = await defaultPlacement();
+  const boardId = input.boardId ?? placement.boardId;
+  const teamId = input.teamId ?? placement.teamId;
   const issueId = await db.transaction(async (tx) => {
     const [doc] = await tx
       .insert(docs)
@@ -178,6 +263,9 @@ export async function createIssue(input: {
         createdBy: input.createdBy ?? null,
         source: input.source ?? null,
         externalKey: input.externalKey ?? null,
+        boardId,
+        teamId,
+        projectId: input.projectId ?? null,
       })
       .returning({ id: issues.id });
     if (!issue) throw new Error("Failed to create the issue");
@@ -199,6 +287,9 @@ export async function updateIssue(input: {
   assigneeId?: string | null;
   points?: number | null;
   rank?: string;
+  boardId?: string | null;
+  teamId?: string | null;
+  projectId?: string | null;
 }): Promise<BoardIssue | null> {
   const db = getDb();
   const patch: Partial<typeof issues.$inferInsert> = { updatedAt: new Date() };
@@ -208,6 +299,9 @@ export async function updateIssue(input: {
   if (input.assigneeId !== undefined) patch.assigneeId = input.assigneeId;
   if (input.points !== undefined) patch.points = input.points;
   if (input.rank !== undefined) patch.rank = input.rank;
+  if (input.boardId !== undefined) patch.boardId = input.boardId;
+  if (input.teamId !== undefined) patch.teamId = input.teamId;
+  if (input.projectId !== undefined) patch.projectId = input.projectId;
   const [updated] = await db.update(issues).set(patch).where(eq(issues.id, input.id)).returning({ id: issues.id, descriptionDocId: issues.descriptionDocId });
   if (!updated) return null;
   if (input.title !== undefined && updated.descriptionDocId) {

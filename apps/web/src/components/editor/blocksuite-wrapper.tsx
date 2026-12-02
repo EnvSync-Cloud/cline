@@ -12,9 +12,12 @@ export function BlockSuiteWrapper(props: {
   ownerType: "doc" | "issue";
   ownerId: string;
   readOnly?: boolean;
+  initialText?: string;
+  onLive?: () => void;
+  mentions?: { id: string; label: string; kind: "person" | "doc" | "issue" }[];
 }) {
   return (
-    <div data-editor-root className="cline-editor overflow-hidden rounded-md border border-border">
+    <div data-editor-root className="cline-editor">
       <Editor {...props} />
     </div>
   );

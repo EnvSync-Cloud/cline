@@ -3,12 +3,16 @@
 import type { WorkflowState } from "@cline/config";
 import type { RbacRole } from "@cline/config";
 import {
+  createBoard,
   createCycle,
   createDocComment,
   createFolder,
   createIssue,
   createLabel,
   createPage,
+  createProject,
+  createTeam,
+  createView,
   effectiveDocRole,
   getBoardData,
   listFolderPermissions,
@@ -20,6 +24,7 @@ import {
   resolveDocComment,
   setDocPermission,
   setDocRestricted,
+  setFolderIcon,
   setFolderPermission,
   setFolderRestricted,
   setIssueLabels,
@@ -51,12 +56,21 @@ export async function loadBoard() {
   return getBoardData();
 }
 
-export async function createIssueAction(input: { title?: string; state?: WorkflowState }): Promise<BoardIssue> {
+export async function createIssueAction(input: {
+  title?: string;
+  state?: WorkflowState;
+  boardId?: string | null;
+  teamId?: string | null;
+  projectId?: string | null;
+}): Promise<BoardIssue> {
   const createdBy = await actorId();
   const issue = await createIssue({
     title: input.title?.trim() || "Untitled",
     state: input.state,
     createdBy,
+    boardId: input.boardId,
+    teamId: input.teamId,
+    projectId: input.projectId,
   });
   await audit("issue.created", "issue", issue.id, { state: issue.state, number: issue.number });
   revalidatePath("/");
@@ -78,6 +92,9 @@ export async function updateIssueAction(input: {
   cycleId?: string | null;
   assigneeId?: string | null;
   points?: number | null;
+  boardId?: string | null;
+  teamId?: string | null;
+  projectId?: string | null;
 }) {
   await actorId();
   const issue = await updateIssue(input);
@@ -105,6 +122,51 @@ export async function createLabelAction(name: string) {
   const label = await createLabel({ name });
   revalidatePath("/");
   return label;
+}
+
+export async function createTeamAction(input: { name: string; key: string }) {
+  await actorId();
+  const team = await createTeam(input);
+  revalidatePath("/");
+  return team;
+}
+
+export async function createBoardAction(input: { name: string; teamId?: string | null }) {
+  await actorId();
+  const board = await createBoard(input);
+  revalidatePath("/");
+  return board;
+}
+
+export async function createProjectAction(input: {
+  name: string;
+  summary?: string;
+  teamId?: string | null;
+  leadId?: string | null;
+  status?: string;
+  priority?: string;
+  targetDate?: string | null;
+}) {
+  await actorId();
+  const project = await createProject(input);
+  revalidatePath("/projects");
+  revalidatePath("/");
+  return project;
+}
+
+export async function createViewAction(input: {
+  name: string;
+  boardId?: string | null;
+  teamId?: string | null;
+  projectId?: string | null;
+  assigneeId?: string | null;
+  state?: WorkflowState | null;
+}) {
+  const createdBy = await actorId();
+  const view = await createView({ ...input, createdBy });
+  revalidatePath("/");
+  revalidatePath("/views");
+  return view;
 }
 
 async function requireDocRole(docId: string, minimum: RbacRole) {
@@ -222,4 +284,18 @@ export async function updateDocTitleAction(id: string, title: string) {
   revalidatePath("/docs");
   revalidatePath(`/docs/${id}`);
   return doc;
+}
+
+export async function updateDocIconAction(id: string, icon: string | null) {
+  const { userId } = await requireDocRole(id, "editor");
+  const doc = await updateDoc({ id, icon, updatedBy: userId });
+  revalidatePath("/docs");
+  revalidatePath(`/docs/${id}`);
+  return doc;
+}
+
+export async function updateFolderIconAction(id: string, icon: string | null) {
+  await actorId();
+  await setFolderIcon(id, icon);
+  revalidatePath("/docs");
 }

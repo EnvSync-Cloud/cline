@@ -54,9 +54,28 @@ export async function beginOidcLogin(): Promise<{ url: URL; state: string; codeV
   return { url, state, codeVerifier };
 }
 
+/**
+ * The dev server listens on 0.0.0.0, and Next then reports that bind address as
+ * `request.url`. The code was issued for OIDC_REDIRECT_URI, so the token request
+ * must repeat that exact URI or the provider rejects it as invalid_grant.
+ */
+function callbackUrlForGrant(incoming: URL, redirectUri: string): URL {
+  const expected = new URL(redirectUri);
+  const current = new URL(incoming.href);
+  current.protocol = expected.protocol;
+  current.hostname = expected.hostname;
+  current.port = expected.port;
+  current.pathname = expected.pathname;
+  current.username = "";
+  current.password = "";
+  return current;
+}
+
 export async function completeOidcLogin(callbackUrl: URL, checks: { expectedState: string; pkceCodeVerifier: string }): Promise<OidcProfile> {
+  const settings = getOidcConfig();
+  if (!settings) throw new Error("OIDC is not configured");
   const config = await discoverOidc();
-  const tokens = await oidc.authorizationCodeGrant(config, callbackUrl, checks);
+  const tokens = await oidc.authorizationCodeGrant(config, callbackUrlForGrant(callbackUrl, settings.redirectUri), checks);
   const claims = tokens.claims();
   const sub = typeof claims?.sub === "string" ? claims.sub : "";
   let email = typeof claims?.email === "string" ? claims.email : "";

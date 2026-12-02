@@ -1,0 +1,40 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+language: typescript
+layer: library
+stack: data
+
+project:
+  title: Database
+  description: Drizzle schema, Postgres clients, and SQL migrations.
+
+tasks:
+  build:
+    command: pnpm
+    args:
+      - run
+      - build
+    outputs:
+      - 'dist'
+  # `db:migrate` is inferred as `db-migrate`. This alias keeps the colon name.
+  migrate:
+    command: pnpm
+    args:
+      - run
+      - db:migrate
+    options:
+      cache: false
+  db-migrate:
+    command: pnpm
+    args:
+      - run
+      - db:migrate
+    options:
+      cache: false
+  db-generate:
+    command: pnpm
+    args:
+      - run
+      - db:generate
+    options:
+      cache: false

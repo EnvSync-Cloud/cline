@@ -3,6 +3,7 @@ export * from "./schema/index.js";
 export * from "./view.js";
 export * from "./queries/auth.js";
 export * from "./queries/issues.js";
+export * from "./queries/workspace.js";
 export * from "./queries/docs.js";
 export * from "./queries/media.js";
 export * from "./queries/access.js";

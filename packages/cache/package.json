@@ -12,7 +12,8 @@
   },
   "types": "./dist/index.d.ts",
   "dependencies": {
-    "@upstash/redis": "1.36.1"
+    "@upstash/redis": "1.36.1",
+    "ioredis": "5.8.2"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

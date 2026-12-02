@@ -28,6 +28,7 @@ function toRecord(row: typeof docs.$inferSelect): DocRecord {
     rank: row.rank,
     restricted: row.restricted,
     plainText: row.plainText,
+    icon: row.icon,
   };
 }
 
@@ -79,13 +80,14 @@ export async function createPage(input: { title: string; createdBy?: string | nu
   return toRecord(row);
 }
 
-export async function updateDoc(input: { id: string; title?: string; plainText?: string; updatedBy?: string | null }): Promise<DocRecord | null> {
+export async function updateDoc(input: { id: string; title?: string; plainText?: string; icon?: string | null; updatedBy?: string | null }): Promise<DocRecord | null> {
   const db = getDb();
   const existing = await getDocById(input.id);
   if (!existing) return null;
   await db.transaction(async (tx) => {
     const patch: Partial<typeof docs.$inferInsert> = { updatedAt: new Date(), updatedBy: input.updatedBy ?? null };
     if (input.title !== undefined) patch.title = input.title;
+    if (input.icon !== undefined) patch.icon = input.icon;
     if (input.plainText !== undefined) {
       patch.plainText = input.plainText;
       const snap = await tx.select().from(docYjsSnapshots).where(eq(docYjsSnapshots.docId, input.id)).limit(1);

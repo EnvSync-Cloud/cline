@@ -31,3 +31,10 @@ export function getDbUnpooled(): Database {
   }
   return drizzle(globalForDb.clineUnpooled, { schema });
 }
+
+export async function closeDb(): Promise<void> {
+  await globalForDb.clinePooled?.end({ timeout: 5 });
+  await globalForDb.clineUnpooled?.end({ timeout: 5 });
+  globalForDb.clinePooled = undefined;
+  globalForDb.clineUnpooled = undefined;
+}

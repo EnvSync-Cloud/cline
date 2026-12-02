@@ -6,26 +6,43 @@ import { closestCenter, DndContext, PointerSensor, useSensor, useSensors, type D
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
-import { createDocAction, createFolderAction, reorderDocAction, reorderFolderAction } from "@/lib/actions";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createDocAction, createFolderAction, reorderDocAction, reorderFolderAction, updateDocIconAction, updateFolderIconAction } from "@/lib/actions";
+import { EmojiPicker, folderIcon, pageIcon } from "./emoji-picker";
 
-function SortableRow({ id, href, label }: { id: string; href: string; label: string }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+function RowBody({ href, label, icon, onIcon, drag }: { href: string; label: string; icon: string; onIcon: (icon: string) => void; drag?: ButtonHTMLAttributes<HTMLButtonElement> }) {
+  const pathname = usePathname();
+  const active = pathname === href;
   return (
-    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={`flex items-center gap-2 ${isDragging ? "opacity-60" : ""}`}>
-      <button type="button" className="cursor-grab px-1 text-xs text-muted-foreground" aria-label={`Reorder ${label}`} {...attributes} {...listeners}>
-        ::
+    <div className={`flex items-center gap-1.5 rounded-md px-1 ${active ? "bg-accent" : "hover:bg-accent/60"}`}>
+      <button type="button" className="cursor-grab text-[10px] text-muted-foreground opacity-0 hover:opacity-100" aria-label={`Reorder ${label}`} {...drag}>
+        ⋮⋮
       </button>
-      <Link href={href} className="truncate text-sm hover:underline">
+      <EmojiPicker value={icon} label={label} onChange={onIcon} />
+      <Link href={href} className="min-w-0 flex-1 truncate py-1 text-[13px] text-foreground">
         {label}
       </Link>
     </div>
   );
 }
 
-function SortableList<T extends { id: string }>({ items, onReorder, render }: { items: T[]; onReorder: (id: string, beforeId: string | null, afterId: string | null) => void; render: (item: T) => ReactNode }) {
+function SortableRow(props: { id: string; href: string; label: string; icon: string; onIcon: (icon: string) => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: props.id });
+  return (
+    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={isDragging ? "opacity-60" : undefined}>
+      <RowBody {...props} drag={{ ...attributes, ...listeners }} />
+    </div>
+  );
+}
+
+function SortableList<T extends { id: string }>({ items, onReorder, render }: { items: T[]; onReorder: (id: string, beforeId: string | null, afterId: string | null) => void; render: (item: T, sortable: boolean) => ReactNode }) {
+  const [ready, setReady] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  useEffect(() => setReady(true), []);
+  if (!ready) {
+    return <div className="flex flex-col gap-1">{items.map((item) => <div key={item.id}>{render(item, false)}</div>)}</div>;
+  }
   return (
     <DndContext
       sensors={sensors}
@@ -43,7 +60,7 @@ function SortableList<T extends { id: string }>({ items, onReorder, render }: { 
       }}
     >
       <SortableContext items={items.map((item) => item.id)} strategy={verticalListSortingStrategy}>
-        <div className="flex flex-col gap-1">{items.map((item) => <div key={item.id}>{render(item)}</div>)}</div>
+        <div className="flex flex-col gap-1">{items.map((item) => <div key={item.id}>{render(item, true)}</div>)}</div>
       </SortableContext>
     </DndContext>
   );
@@ -84,9 +101,24 @@ export function DocTree({ docs, folders }: { docs: DocRecord[]; folders: FolderR
         onReorder={(id, beforeId, afterId) => {
           void reorderFolderAction(id, beforeId, afterId).then(() => router.refresh());
         }}
-        render={(folder) => (
+        render={(folder, sortable) => (
           <div className="py-1" style={{ paddingLeft: depth * 12 }}>
-            <SortableRow id={folder.id} href={`/docs?folder=${folder.id}`} label={folder.name} />
+            {sortable ? (
+              <SortableRow
+                id={folder.id}
+                href={`/docs?folder=${folder.id}`}
+                label={folder.name}
+                icon={folderIcon(folder.icon)}
+                onIcon={(icon) => void updateFolderIconAction(folder.id, icon).then(() => router.refresh())}
+              />
+            ) : (
+              <RowBody
+                href={`/docs?folder=${folder.id}`}
+                label={folder.name}
+                icon={folderIcon(folder.icon)}
+                onIcon={(icon) => void updateFolderIconAction(folder.id, icon).then(() => router.refresh())}
+              />
+            )}
             <div className="mt-1 flex gap-2 pl-6">
               <button type="button" className="text-[11px] text-muted-foreground hover:text-foreground" onClick={() => void addDoc(folder.id, null)}>
                 New page
@@ -112,9 +144,24 @@ export function DocTree({ docs, folders }: { docs: DocRecord[]; folders: FolderR
         onReorder={(id, beforeId, afterId) => {
           void reorderDocAction(id, beforeId, afterId).then(() => router.refresh());
         }}
-        render={(doc) => (
+        render={(doc, sortable) => (
           <div className="py-1" style={{ paddingLeft: depth * 12 }}>
-            <SortableRow id={doc.id} href={`/docs/${doc.id}`} label={doc.title} />
+            {sortable ? (
+              <SortableRow
+                id={doc.id}
+                href={`/docs/${doc.id}`}
+                label={doc.title}
+                icon={pageIcon(doc.icon)}
+                onIcon={(icon) => void updateDocIconAction(doc.id, icon).then(() => router.refresh())}
+              />
+            ) : (
+              <RowBody
+                href={`/docs/${doc.id}`}
+                label={doc.title}
+                icon={pageIcon(doc.icon)}
+                onIcon={(icon) => void updateDocIconAction(doc.id, icon).then(() => router.refresh())}
+              />
+            )}
             <button type="button" className="ml-6 text-[11px] text-muted-foreground hover:text-foreground" onClick={() => void addDoc(doc.folderId, doc.id)}>
               New subpage
             </button>
@@ -127,13 +174,16 @@ export function DocTree({ docs, folders }: { docs: DocRecord[]; folders: FolderR
 
   return (
     <div>
-      <div className="mb-4 flex gap-2">
-        <Button size="sm" disabled={pending} onClick={() => void addDoc(null, null)}>
-          New page
-        </Button>
-        <Button size="sm" variant="outline" disabled={pending} onClick={() => void addFolder(null)}>
-          New folder
-        </Button>
+      <div className="mb-3 flex items-center justify-between px-1">
+        <p className="text-xs font-medium text-muted-foreground">Pages</p>
+        <div className="flex gap-1">
+          <Button size="sm" variant="ghost" disabled={pending} onClick={() => void addDoc(null, null)}>
+            + Page
+          </Button>
+          <Button size="sm" variant="ghost" disabled={pending} onClick={() => void addFolder(null)}>
+            + Folder
+          </Button>
+        </div>
       </div>
       {renderFolders(null, 0)}
       <div className="mt-4">{renderDocs(null, null, 0)}</div>

@@ -1,4 +1,5 @@
-import { Redis } from "@upstash/redis";
+import { Redis as UpstashRedis } from "@upstash/redis";
+import { getTcpRedis, tcpRedisUrl } from "./tcp.js";
 
 export type CacheClient = {
   available: boolean;
@@ -7,21 +8,21 @@ export type CacheClient = {
   del(key: string): Promise<void>;
 };
 
-let client: Redis | null | undefined;
+let upstash: UpstashRedis | null | undefined;
 
-function redis(): Redis | null {
-  if (client !== undefined) return client;
+function restClient(): UpstashRedis | null {
+  if (upstash !== undefined) return upstash;
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) {
-    client = null;
+    upstash = null;
     return null;
   }
   try {
-    client = new Redis({ url, token });
-    return client;
+    upstash = new UpstashRedis({ url, token });
+    return upstash;
   } catch {
-    client = null;
+    upstash = null;
     return null;
   }
 }
@@ -35,32 +36,65 @@ const unavailable: CacheClient = {
   async del() {},
 };
 
-/** Cache only. Misses and outages return null so callers fall back to Postgres. */
+/**
+ * Cache only. Upstash REST is used when configured. Otherwise REDIS_URL
+ * (the Compose Redis, or any TCP Redis) is used. Failures return a miss.
+ */
 export async function getRedis(): Promise<CacheClient> {
-  const connection = redis();
-  if (!connection) return unavailable;
+  const rest = restClient();
+  if (rest) {
+    return {
+      available: true,
+      async get(key) {
+        try {
+          const value = await rest.get<string>(key);
+          if (value == null) return null;
+          return typeof value === "string" ? value : JSON.stringify(value);
+        } catch {
+          return null;
+        }
+      },
+      async set(key, value, ttlSeconds) {
+        try {
+          if (ttlSeconds) await rest.set(key, value, { ex: ttlSeconds });
+          else await rest.set(key, value);
+        } catch {
+          // Cache writes never fail the caller.
+        }
+      },
+      async del(key) {
+        try {
+          await rest.del(key);
+        } catch {
+          // Cache deletes never fail the caller.
+        }
+      },
+    };
+  }
+
+  if (!tcpRedisUrl()) return unavailable;
+  const tcp = await getTcpRedis();
+  if (!tcp) return unavailable;
   return {
     available: true,
     async get(key) {
       try {
-        const value = await connection.get<string>(key);
-        if (value == null) return null;
-        return typeof value === "string" ? value : JSON.stringify(value);
+        return await tcp.get(key);
       } catch {
         return null;
       }
     },
     async set(key, value, ttlSeconds) {
       try {
-        if (ttlSeconds) await connection.set(key, value, { ex: ttlSeconds });
-        else await connection.set(key, value);
+        if (ttlSeconds) await tcp.set(key, value, "EX", ttlSeconds);
+        else await tcp.set(key, value);
       } catch {
         // Cache writes never fail the caller.
       }
     },
     async del(key) {
       try {
-        await connection.del(key);
+        await tcp.del(key);
       } catch {
         // Cache deletes never fail the caller.
       }

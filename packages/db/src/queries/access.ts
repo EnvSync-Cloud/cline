@@ -16,6 +16,7 @@ function toDoc(row: typeof docs.$inferSelect): DocRecord {
     rank: row.rank,
     restricted: row.restricted,
     plainText: row.plainText,
+    icon: row.icon,
   };
 }
 
@@ -24,6 +25,7 @@ function toFolder(row: typeof folders.$inferSelect): FolderRecord {
     id: row.id,
     parentId: row.parentId,
     name: row.name,
+    icon: row.icon,
     rank: row.rank,
     visibility: row.visibility,
     restricted: row.restricted,
@@ -152,6 +154,10 @@ export async function setDocRestricted(docId: string, restricted: boolean) {
 
 export async function setFolderRestricted(folderId: string, restricted: boolean) {
   await getDb().update(folders).set({ restricted, updatedAt: new Date() }).where(eq(folders.id, folderId));
+}
+
+export async function setFolderIcon(folderId: string, icon: string | null) {
+  await getDb().update(folders).set({ icon, updatedAt: new Date() }).where(eq(folders.id, folderId));
 }
 
 export async function createFolder(input: { name: string; parentId?: string | null; createdBy?: string | null }) {

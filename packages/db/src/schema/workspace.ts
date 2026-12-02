@@ -1,0 +1,45 @@
+import { date, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { users } from "./auth.js";
+import { workflowStateEnum } from "./enums.js";
+
+export const teams = pgTable("teams", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  key: text("key").notNull().unique(),
+  color: text("color").notNull().default("#5e6ad2"),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
+
+export const boards = pgTable("boards", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  teamId: uuid("team_id").references(() => teams.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  rank: text("rank").notNull().default("a0"),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
+
+export const projects = pgTable("projects", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  teamId: uuid("team_id").references(() => teams.id, { onDelete: "set null" }),
+  name: text("name").notNull(),
+  summary: text("summary").notNull().default(""),
+  status: text("status").notNull().default("planned"),
+  health: text("health").notNull().default("none"),
+  priority: text("priority").notNull().default("none"),
+  leadId: uuid("lead_id").references(() => users.id, { onDelete: "set null" }),
+  targetDate: date("target_date"),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
+
+export const issueViews = pgTable("issue_views", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  boardId: uuid("board_id").references(() => boards.id, { onDelete: "cascade" }),
+  teamId: uuid("team_id").references(() => teams.id, { onDelete: "cascade" }),
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+  assigneeId: uuid("assignee_id").references(() => users.id, { onDelete: "set null" }),
+  state: workflowStateEnum("state"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});

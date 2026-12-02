@@ -9,6 +9,7 @@ This repository is a **scaffold only**. Core product logic is left as `TODO` stu
 ```text
 cline/
 ├── PLAN.md                 # Binding coding-agent specification
+├── .moon/                  # moonrepo workspace, toolchain, and task defaults
 ├── apps/
 │   └── web/                # Next.js App Router (Kanban UI + BlockSuite wrapper)
 ├── services/
@@ -54,7 +55,7 @@ Nginx listens on port 80 and routes:
 | `/ws` | `sync:1234` | WebSocket upgrade headers for Hocuspocus |
 | `/` | `web:3000` | Next.js app |
 
-Postgres is exposed on `5432` for local development. Redis is **not** a Compose service — use Upstash Redis (cloud-hosted). The app must keep working if Redis is unavailable.
+Postgres is exposed on `5432`. Redis is a Compose service on `6379` (`redis://redis:6379` inside the network, `redis://localhost:6379` from the host). Upstash REST credentials still override that TCP URL when they are set. The app must keep working if Redis is unavailable.
 
 ## Local development (without Docker)
 
@@ -64,6 +65,26 @@ pnpm dev:web    # Next.js on :3000
 pnpm dev:sync   # sync stub on :1234
 pnpm dev:mcp    # MCP stub on :3001
 ```
+
+Those commands load the repo-root `.env`. Next.js on its own only reads `apps/web/.env`.
+
+## moon
+
+[moonrepo](https://moonrepo.dev) config is in `.moon/` and each project's `moon.yml`. Install the moon v2 CLI, then run tasks by project id (the folder name). Script names that contain `:` are inferred with `-` instead, so `db:migrate` is also `db-migrate`. `moon run db:migrate` is the alias.
+
+`defaultProject` is `web`, so `moon run dev` and `moon run build` target the Next.js app. `moon run :build` and `moon run :typecheck` run that task in every project. A dev task builds its workspace dependencies first. moon pins Node `22.23.5` and pnpm `9.15.4` for those runs.
+
+```bash
+moon run dev            # Next.js on :3000
+moon run sync:dev       # Hocuspocus on :1234
+moon run mcp:dev        # MCP HTTP on :3001
+moon run mcp:dev-stdio
+moon run db:migrate
+moon run :build
+moon run :typecheck
+```
+
+`pnpm dev` still starts only the Next.js app. Postgres and Redis stay on Docker Compose.
 
 ## TODO stubs left for local Grok CLI TeachX
 

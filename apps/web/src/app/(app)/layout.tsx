@@ -1,5 +1,5 @@
 import { devAuthEnabled } from "@cline/config";
-import { migrate } from "@cline/db";
+import { listWorkspace, migrate } from "@cline/db";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/shell/app-shell";
@@ -9,9 +9,11 @@ export const dynamic = "force-dynamic";
 
 export default async function WorkspaceLayout({ children }: { children: ReactNode }) {
   let session: Awaited<ReturnType<typeof getSession>> = null;
+  let workspace: Awaited<ReturnType<typeof listWorkspace>> | null = null;
   try {
     await migrate();
     session = await getSession();
+    if (session) workspace = await listWorkspace();
   } catch (error) {
     const message = error instanceof Error ? error.message : "Database unavailable";
     return (
@@ -26,5 +28,9 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
     if (devAuthEnabled()) redirect("/api/auth/dev");
     redirect("/login");
   }
-  return <AppShell email={session.user.email}>{children}</AppShell>;
+  return (
+    <AppShell email={session.user.email} userId={session.user.id} teams={workspace?.teams ?? []} boards={workspace?.boards ?? []} views={workspace?.views ?? []}>
+      {children}
+    </AppShell>
+  );
 }

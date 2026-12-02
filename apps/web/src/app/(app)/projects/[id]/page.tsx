@@ -21,6 +21,30 @@ async function loadActivity(projectId: string, milestoneIds: string[]): Promise<
   }
 }
 
+async function loadMilestoneStats(projectId: string): Promise<Record<string, { total: number; done: number }>> {
+  try {
+    const db = getDb();
+    const links = await db.query.issueProjects.findMany({ where: (table, { eq }) => eq(table.projectId, projectId), columns: { issueId: true, milestoneId: true } });
+    const linked = links.filter((link) => link.milestoneId);
+    if (linked.length === 0) return {};
+    const issueRows = await db.query.issues.findMany({
+      where: (table, { and, inArray, isNull }) => and(inArray(table.id, linked.map((link) => link.issueId)), isNull(table.trashedAt)),
+      columns: { id: true, state: true },
+    });
+    const state = new Map(issueRows.map((row) => [row.id, row.state]));
+    const stats: Record<string, { total: number; done: number }> = {};
+    for (const link of linked) {
+      if (!link.milestoneId || !state.has(link.issueId)) continue;
+      const entry = (stats[link.milestoneId] ??= { total: 0, done: 0 });
+      entry.total += 1;
+      if (state.get(link.issueId) === "Done") entry.done += 1;
+    }
+    return stats;
+  } catch {
+    return {};
+  }
+}
+
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
   const { tab } = await searchParams;
@@ -28,7 +52,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   if (!session) notFound();
   const project = await getProject(id);
   if (!project) notFound();
-  const [statuses, teams, members, labels, workflows, docs, activity] = await Promise.all([
+  const [statuses, teams, members, labels, workflows, docs, activity, milestoneStats] = await Promise.all([
     listProjectStatuses(),
     listTeamsForUser({ id: session.user.id, role: session.user.role }),
     listMembers(),
@@ -36,6 +60,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     listWorkflows(),
     listDocsByScope({ projectId: id }),
     loadActivity(id, project.milestones.map((milestone) => milestone.id)),
+    loadMilestoneStats(id),
   ]);
   return (
     <ProjectDetailView
@@ -50,6 +75,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       workflows={workflows.map((workflow) => ({ id: workflow.id, name: workflow.name }))}
       docs={docs.map((doc) => ({ id: doc.id, title: doc.title, icon: doc.icon, updatedAt: doc.updatedAt }))}
       activity={activity}
+      milestoneStats={milestoneStats}
       viewerId={session.user.id}
       isAdmin={session.user.role === "admin"}
     />

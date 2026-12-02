@@ -1,8 +1,10 @@
 import { cn, Emoji } from "@cline/ui";
+import { ProjectIconSvg, isProjectIconToken } from "./project-icon";
 
 /** Small Linear-style glyphs (14px unless noted). Pure SVG, no state. */
 
 export function ProjectGlyph({ icon, color, size = 14, className }: { icon?: string | null; color?: string | null; size?: number; className?: string }) {
+  if (isProjectIconToken(icon)) return <ProjectIconSvg token={icon} color={color} size={size} className={cn("shrink-0", className)} />;
   if (icon) return <Emoji value={icon} className={cn("shrink-0 leading-none", className)} />;
   const fill = color || "#5e6ad2";
   return (
@@ -17,7 +19,13 @@ export function ProjectTile({ icon, color, size = 32 }: { icon?: string | null; 
   const tint = color || "#5e6ad2";
   return (
     <span className="inline-flex shrink-0 items-center justify-center rounded-md" style={{ width: size, height: size, background: `${tint}26` }}>
-      {icon ? <Emoji value={icon} className="text-lg leading-none" /> : <ProjectGlyph color={tint} size={Math.round(size * 0.55)} />}
+      {isProjectIconToken(icon) ? (
+        <ProjectIconSvg token={icon} color={tint} size={Math.round(size * 0.55)} />
+      ) : icon ? (
+        <Emoji value={icon} className="text-lg leading-none" />
+      ) : (
+        <ProjectGlyph color={tint} size={Math.round(size * 0.55)} />
+      )}
     </span>
   );
 }

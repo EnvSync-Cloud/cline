@@ -1,24 +1,18 @@
 "use client";
 
-import {
-  assignWorkflowAction,
-  createDocAction,
-  deleteMilestoneAction,
-  saveMilestoneAction,
-  setProjectLabelsAction,
-  setProjectStatusAction,
-  setProjectTeamsAction,
-  updateProjectAction,
-} from "@/lib/actions";
+import { assignWorkflowAction, createDocAction, setProjectLabelsAction, setProjectStatusAction, setProjectTeamsAction, updateProjectAction } from "@/lib/actions";
 import type { LabelRecord, ProjectDetail, ProjectStatusRecord } from "@cline/db";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Emoji, Popover, PopoverContent, PopoverTrigger, cn, toast } from "@cline/ui";
-import { Bell, Box, CalendarDays, Check, ChevronDown, FileText, Link2, MoreHorizontal, PanelRight, Plus, Star, Tag, Trash2, UserPlus, UserRound, Users } from "lucide-react";
+import { Activity, Box, CalendarDays, Check, ChevronDown, CircleDot, FileText, Link2, MoreHorizontal, PanelRight, Plus, Tag, UserPlus, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Crumb, CrumbSep, IconButton, Initials, PillTab, SubHeader, TopBar, formatLinearDate, pillButtonClass } from "@/components/linear/chrome";
-import { DiamondGlyph, HEALTH_LABEL, HealthGlyph, MiniSparkline, PRIORITY_LABEL, PriorityGlyph, ProjectGlyph, ProjectTile, StatusRing } from "@/components/linear/glyphs";
-import { Picker, propertyPillClass } from "@/components/linear/picker";
+import { Crumb, CrumbSep, IconButton, Initials, PillTab, SubHeader, TopBar, formatLinearDate } from "@/components/linear/chrome";
+import { DiamondGlyph, HEALTH_LABEL, HealthGlyph, MiniSparkline, PRIORITY_LABEL, PriorityGlyph, ProjectGlyph, StatusRing } from "@/components/linear/glyphs";
+import { Picker } from "@/components/linear/picker";
 import { ProjectActivity } from "./project-activity";
+import { ProjectIconPicker } from "./project-icon-picker";
+import { ProjectMilestones, type MilestoneStats } from "./project-milestones";
+import { ProjectUpdateButton } from "./project-update-dialog";
 import { useProjectRunner } from "./use-project-runner";
 
 export type ProjectTeamOption = { id: string; name: string; key: string; color: string; icon: string | null; issueCount: number };
@@ -26,7 +20,29 @@ export type ProjectMemberOption = { id: string; name: string | null; email: stri
 export type ProjectActivityEvent = { id: string; actorId: string | null; action: string; entityId: string | null; metadata: Record<string, unknown>; createdAt: string };
 export type ProjectDocLink = { id: string; title: string; icon: string | null; updatedAt: string };
 
+export type MilestoneStatsMap = MilestoneStats;
+
 const PRIORITY_ORDER = ["none", "urgent", "high", "medium", "low"];
+
+/** Linear property pill: #18191d fill, #26272d hairline, 28px tall. */
+const pillClass =
+  "inline-flex h-7 items-center gap-1.5 rounded-full border border-[#26272d] bg-[#18191d] px-2.5 text-[12px] text-foreground/90 transition-colors hover:bg-[#1f2025] data-[state=open]:bg-[#1f2025] [&_svg]:shrink-0";
+const menuContent = "w-56 rounded-lg border border-[#2b2c31] bg-[#1c1d20] p-1 text-[13px] shadow-xl shadow-black/40";
+const menuItem = "h-8 gap-2 rounded-md px-2 text-[13px] focus:bg-white/[0.06] [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:text-muted-foreground";
+const menuSep = "my-1 bg-[#27282d]";
+
+function relativeTime(value: string): string {
+  const diff = Date.now() - new Date(value).getTime();
+  if (!Number.isFinite(diff)) return "";
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  return formatLinearDate(value);
+}
 
 export function ProjectDetailView({
   tab,
@@ -38,6 +54,7 @@ export function ProjectDetailView({
   workflows,
   docs,
   activity,
+  milestoneStats,
   viewerId,
   isAdmin,
 }: {
@@ -50,65 +67,96 @@ export function ProjectDetailView({
   workflows: { id: string; name: string }[];
   docs: ProjectDocLink[];
   activity: ProjectActivityEvent[];
+  milestoneStats: MilestoneStats;
   viewerId: string;
   isAdmin: boolean;
 }) {
   const { run } = useProjectRunner();
   const [panel, setPanel] = useState(false);
   const base = `/projects/${project.id}`;
+  const team = teams.find((item) => project.teamIds.includes(item.id)) ?? null;
+  const projectsHref = team ? `/teams/${team.key}/projects` : "/projects";
+
+  function copyLink() {
+    void navigator.clipboard?.writeText(`${window.location.origin}${base}`);
+    toast("Link copied");
+  }
 
   return (
     <section className="flex min-h-full flex-col">
       <TopBar
         actions={
-          <>
-            <IconButton
-              label="Copy link"
-              onClick={() => {
-                void navigator.clipboard?.writeText(`${window.location.origin}${base}`);
-                toast("Link copied");
-              }}
-            >
-              <Link2 />
-            </IconButton>
-            <IconButton label="Notifications">
-              <Bell />
-            </IconButton>
-          </>
+          <IconButton label="Copy link" onClick={copyLink}>
+            <Link2 />
+          </IconButton>
         }
       >
-        <Crumb href="/projects">Projects</Crumb>
+        {team ? (
+          <>
+            <Crumb href={projectsHref}>
+              {team.icon ? <Emoji value={team.icon} className="text-[13px] leading-none" /> : <span className="h-3 w-3 rounded-[3px]" style={{ background: team.color }} />}
+              {team.name}
+            </Crumb>
+            <CrumbSep />
+          </>
+        ) : null}
+        <Crumb href={projectsHref}>Projects</Crumb>
         <CrumbSep />
         <Crumb current>
           <ProjectGlyph icon={project.icon} color={project.color} />
           {project.name}
         </Crumb>
-        <IconButton label="Favorite" className="h-6 w-6 [&_svg]:h-3.5 [&_svg]:w-3.5">
-          <Star />
-        </IconButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="Project actions" className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
+            <button type="button" aria-label="Project actions" className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.07] hover:text-foreground data-[state=open]:bg-white/[0.07] data-[state=open]:text-foreground">
               <MoreHorizontal className="h-3.5 w-3.5" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-56 text-[13px]">
-            <DropdownMenuItem asChild>
+          <DropdownMenuContent align="start" className={menuContent}>
+            <DropdownMenuItem className={menuItem} onSelect={copyLink}>
+              <Link2 />
+              Copy link
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className={menuItem}
+              onSelect={() => {
+                void navigator.clipboard?.writeText(project.id);
+                toast("Project ID copied");
+              }}
+            >
+              <CircleDot />
+              Copy project ID
+            </DropdownMenuItem>
+            <DropdownMenuSeparator className={menuSep} />
+            <DropdownMenuItem asChild className={menuItem}>
+              <Link href={`${base}?tab=activity`}>
+                <Activity />
+                Updates &amp; activity
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild className={menuItem}>
+              <Link href={`/?project=${project.id}`}>
+                <Box />
+                Issues
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild className={menuItem}>
               <Link href={`${base}/docs`}>
-                <FileText className="h-3.5 w-3.5" />
+                <FileText />
                 Documents
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void run(() => updateProjectAction({ id: project.id, publicOnRoadmap: !project.publicOnRoadmap }))}>
-              <Check className={cn("h-3.5 w-3.5", !project.publicOnRoadmap && "opacity-0")} />
+            <DropdownMenuSeparator className={menuSep} />
+            <DropdownMenuItem className={menuItem} onSelect={() => void run(() => updateProjectAction({ id: project.id, publicOnRoadmap: !project.publicOnRoadmap }))}>
+              <Check className={cn(!project.publicOnRoadmap && "opacity-0")} />
               Show on public roadmap
             </DropdownMenuItem>
             {isAdmin && workflows.length > 0 ? (
               <>
-                <DropdownMenuSeparator />
+                <DropdownMenuSeparator className={menuSep} />
                 {workflows.map((workflow) => (
-                  <DropdownMenuItem key={workflow.id} onSelect={() => void run(() => assignWorkflowAction({ workflowId: workflow.id, projectId: project.id }))}>
-                    <Check className={cn("h-3.5 w-3.5", project.workflowId !== workflow.id && "opacity-0")} />
+                  <DropdownMenuItem key={workflow.id} className={menuItem} onSelect={() => void run(() => assignWorkflowAction({ workflowId: workflow.id, projectId: project.id }))}>
+                    <Check className={cn(project.workflowId !== workflow.id && "opacity-0")} />
                     Use workflow: {workflow.name}
                   </DropdownMenuItem>
                 ))}
@@ -139,7 +187,7 @@ export function ProjectDetailView({
       <div className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 overflow-y-auto">
           {tab === "overview" ? (
-            <Overview project={project} statuses={statuses} teams={teams} members={members} labels={labels} docs={docs} />
+            <Overview project={project} statuses={statuses} teams={teams} members={members} labels={labels} docs={docs} milestoneStats={milestoneStats} />
           ) : (
             <ProjectActivity project={project} statuses={statuses} members={members} activity={activity} viewerId={viewerId} />
           )}
@@ -157,6 +205,7 @@ function Overview({
   members,
   labels,
   docs,
+  milestoneStats,
 }: {
   project: ProjectDetail;
   statuses: ProjectStatusRecord[];
@@ -164,21 +213,26 @@ function Overview({
   members: ProjectMemberOption[];
   labels: LabelRecord[];
   docs: ProjectDocLink[];
+  milestoneStats: MilestoneStats;
 }) {
   const { run, router } = useProjectRunner();
   const [name, setName] = useState(project.name);
   const [summary, setSummary] = useState(project.summary);
   const latest = project.updates[0];
+  const descriptionDoc = docs.find((doc) => doc.title === "Description") ?? null;
+  const resourceDocs = docs.filter((doc) => doc !== descriptionDoc);
 
   return (
-    <div className="mx-auto w-full max-w-[740px] px-6 pb-24 pt-12 text-[13px]">
-      <ProjectTile icon={project.icon} color={project.color} />
+    <div className="mx-auto w-full max-w-[740px] px-6 pb-24 py-8 text-[13px]">
+      <ProjectIconPicker projectId={project.id} icon={project.icon} color={project.color} />
       <input
         value={name}
         onChange={(event) => setName(event.target.value)}
         onBlur={() => {
           if (name.trim() && name !== project.name) void run(() => updateProjectAction({ id: project.id, name }));
+          else if (!name.trim()) setName(project.name);
         }}
+        onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
         aria-label="Project name"
         className="mt-4 w-full bg-transparent text-[22px] font-semibold leading-tight tracking-[-0.01em] outline-none"
       />
@@ -195,57 +249,80 @@ function Overview({
       />
       <PropertyPills project={project} statuses={statuses} teams={teams} members={members} labels={labels} />
 
-      <Collapsible title="Resources" className="mt-8">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {docs.map((doc) => (
-            <Link key={doc.id} href={`/docs/${doc.id}`} className="inline-flex h-7 max-w-[260px] items-center gap-1.5 rounded-md border border-border/80 px-2 text-[12px] hover:bg-accent">
-              {doc.icon ? <Emoji value={doc.icon} className="text-[12px] leading-none" /> : <FileText className="h-3.5 w-3.5 text-muted-foreground" />}
-              <span className="truncate">{doc.title || "Untitled"}</span>
-            </Link>
-          ))}
+      {resourceDocs.length > 0 ? (
+        <Collapsible title="Resources" className="mt-8">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {resourceDocs.map((doc) => (
+              <Link key={doc.id} href={`/docs/${doc.id}`} className="inline-flex h-7 max-w-[260px] items-center gap-1.5 rounded-md border border-[#26272d] bg-[#18191d] px-2 text-[12px] hover:bg-[#1f2025]">
+                {doc.icon ? <Emoji value={doc.icon} className="text-[12px] leading-none" /> : <FileText className="h-3.5 w-3.5 text-muted-foreground" />}
+                <span className="truncate">{doc.title || "Untitled"}</span>
+              </Link>
+            ))}
+          </div>
+        </Collapsible>
+      ) : null}
+
+      <div className="mt-8 rounded-xl border border-[#23242a] bg-[#141518] p-4">
+        <div className="flex items-center justify-between">
+          <span className="text-[12px] text-muted-foreground">Latest update</span>
+          <ProjectUpdateButton projectId={project.id} currentHealth={project.health} />
+        </div>
+        {latest ? (
+          <>
+            <div className="mt-3 flex items-center gap-2 text-[12px] text-muted-foreground">
+              <span
+                className={cn(
+                  "inline-flex h-6 items-center gap-1.5 rounded-full border px-2 font-medium",
+                  latest.health === "on_track" && "border-[#4cb782]/30 bg-[#4cb782]/10 text-[#4cb782]",
+                  latest.health === "at_risk" && "border-[#f2c94c]/30 bg-[#f2c94c]/10 text-[#f2c94c]",
+                  latest.health === "off_track" && "border-[#eb5757]/30 bg-[#eb5757]/10 text-[#eb5757]",
+                  !["on_track", "at_risk", "off_track"].includes(latest.health) && "border-[#26272d] text-foreground/90",
+                )}
+              >
+                <HealthGlyph health={latest.health} size={13} />
+                {HEALTH_LABEL[latest.health] ?? latest.health}
+              </span>
+              <Initials name={latest.authorName} size={18} />
+              <span className="text-foreground/90">{latest.authorName || "Someone"}</span>
+              <span title={formatLinearDate(latest.createdAt)}>{relativeTime(latest.createdAt)}</span>
+              <Link href={`/projects/${project.id}?tab=activity`} className="ml-auto transition-colors hover:text-foreground">
+                All updates
+              </Link>
+            </div>
+            <p className="mt-3 whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/90">{latest.bodyMd}</p>
+          </>
+        ) : (
+          <div className="mt-3 flex flex-col items-start gap-1">
+            <p className="text-[13px] text-foreground/90">No project updates yet</p>
+            <p className="text-[12px] text-muted-foreground">Post an update to share health and progress with the team.</p>
+          </div>
+        )}
+      </div>
+
+      <section className="mt-10">
+        <h2 className="text-[13px] font-medium text-muted-foreground">Description</h2>
+        {descriptionDoc ? (
+          <Link href={`/docs/${descriptionDoc.id}`} className="mt-2 inline-flex h-8 items-center gap-2 rounded-md px-1.5 text-[13px] text-foreground/90 hover:bg-white/[0.05]">
+            <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+            Open project description
+          </Link>
+        ) : (
           <button
             type="button"
-            className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="mt-2 block w-full rounded-md px-1.5 py-1.5 text-left text-[13px] text-muted-foreground/70 transition-colors hover:bg-white/[0.04] hover:text-muted-foreground"
             onClick={() =>
               void run(async () => {
-                const doc = await createDocAction("Untitled", null, null, { teamId: project.teamId, projectId: project.id });
+                const doc = await createDocAction("Description", null, null, { teamId: project.teamId, projectId: project.id });
                 router.push(`/docs/${doc.id}`);
               })
             }
           >
-            <Plus className="h-3.5 w-3.5" />
-            Add document
+            Add description...
           </button>
-        </div>
-      </Collapsible>
+        )}
+      </section>
 
-      {latest ? (
-        <div className="mt-6 rounded-lg border border-border/70 bg-card/40 px-4 py-3">
-          <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
-            <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-border/80 px-2 text-foreground/90">
-              <HealthGlyph health={latest.health} />
-              {HEALTH_LABEL[latest.health] ?? latest.health}
-            </span>
-            <Initials name={latest.authorName} size={16} />
-            <span className="text-foreground/90">{latest.authorName || "Someone"}</span>
-            <span>·</span>
-            <span>{formatLinearDate(latest.createdAt)}</span>
-            <Link href={`/projects/${project.id}?tab=activity`} className="ml-auto hover:text-foreground">
-              See all updates
-            </Link>
-          </div>
-          <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/90">{latest.bodyMd}</p>
-        </div>
-      ) : (
-        <div className="mt-6 flex items-center justify-center rounded-lg border border-border/70 bg-card/30 py-5">
-          <Link href={`/projects/${project.id}?tab=activity`} className={pillButtonClass}>
-            <HealthGlyph health="on_track" />
-            Write first project update
-          </Link>
-        </div>
-      )}
-
-      <Milestones project={project} />
+      <ProjectMilestones projectId={project.id} milestones={project.milestones} stats={milestoneStats} />
     </div>
   );
 }
@@ -274,10 +351,9 @@ function PropertyPills({
 
   return (
     <div className="mt-6 flex flex-wrap items-center gap-1.5">
-      <span className="mr-2 text-[12px] text-muted-foreground">Properties</span>
       <Picker
         trigger={
-          <button type="button" className={propertyPillClass}>
+          <button type="button" className={pillClass}>
             <StatusRing category={status?.category ?? project.status} percent={project.percentComplete} />
             {status?.name ?? project.statusName ?? "Status"}
           </button>
@@ -289,7 +365,7 @@ function PropertyPills({
       />
       <Picker
         trigger={
-          <button type="button" className={propertyPillClass}>
+          <button type="button" className={pillClass}>
             <PriorityGlyph priority={project.priority} />
             {project.priority === "none" ? "Priority" : PRIORITY_LABEL[project.priority]}
           </button>
@@ -303,7 +379,7 @@ function PropertyPills({
       <Picker
         width={280}
         trigger={
-          <button type="button" className={propertyPillClass}>
+          <button type="button" className={pillClass}>
             {lead ? <Initials name={lead.name || lead.email} url={lead.avatarUrl} size={16} /> : <UserRound className="h-3.5 w-3.5 text-muted-foreground" />}
             <span className={lead ? "" : "text-muted-foreground"}>{lead ? lead.name || lead.email : "Lead"}</span>
           </button>
@@ -327,11 +403,31 @@ function PropertyPills({
           </div>
         }
       />
+      <Popover>
+        <PopoverTrigger asChild>
+          <button type="button" className={pillClass}>
+            <Users className="h-3.5 w-3.5 text-muted-foreground" />
+            {teamMembers.length} {teamMembers.length === 1 ? "member" : "members"}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-[260px] rounded-lg border border-[#2b2c31] bg-[#1c1d20] p-1 text-[13px]">
+          <p className="px-2 py-1.5 text-[11px] font-medium text-muted-foreground">Members of the project teams</p>
+          {teamMembers.length === 0 ? <p className="px-2 py-2 text-[12px] text-muted-foreground">No members yet</p> : null}
+          <div className="max-h-64 overflow-y-auto">
+            {teamMembers.map((member) => (
+              <div key={member.id} className="flex h-8 items-center gap-2 rounded-md px-2">
+                <Initials name={member.name || member.email} url={member.avatarUrl} size={16} />
+                <span className="min-w-0 flex-1 truncate">{member.name || member.email}</span>
+              </div>
+            ))}
+          </div>
+        </PopoverContent>
+      </Popover>
       <DatesPill project={project} onSave={(patch) => void run(() => updateProjectAction({ id: project.id, ...patch }))} />
       <Picker
         width={280}
         trigger={
-          <button type="button" className={propertyPillClass}>
+          <button type="button" className={pillClass}>
             {projectTeams.length === 1 ? (
               projectTeams[0]!.icon ? <Emoji value={projectTeams[0]!.icon} className="text-[12px] leading-none" /> : <span className="h-2.5 w-2.5 rounded-sm" style={{ background: projectTeams[0]!.color }} />
             ) : (
@@ -361,14 +457,14 @@ function PropertyPills({
         }}
       />
       {projectLabels.map((label) => (
-        <span key={label.id} className={propertyPillClass}>
+        <span key={label.id} className={pillClass}>
           <span className="h-2 w-2 rounded-full" style={{ background: label.color }} />
           {label.name}
         </span>
       ))}
       <Picker
         trigger={
-          <button type="button" aria-label="Add label" className={cn(propertyPillClass, "w-7 justify-center px-0")}>
+          <button type="button" aria-label="Add label" className={cn(pillClass, "w-7 justify-center px-0")}>
             <Plus className="h-3.5 w-3.5 text-muted-foreground" />
           </button>
         }
@@ -393,7 +489,7 @@ function DatesPill({ project, onSave }: { project: ProjectDetail; onSave: (patch
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" className={propertyPillClass}>
+        <button type="button" className={pillClass}>
           <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
           <span className={start || target ? "" : "text-muted-foreground"}>{label}</span>
         </button>
@@ -425,72 +521,6 @@ export function Collapsible({ title, children, className, right }: { title: stri
       </div>
       {open ? <div className="mt-2">{children}</div> : null}
     </div>
-  );
-}
-
-function Milestones({ project }: { project: ProjectDetail }) {
-  const { run } = useProjectRunner();
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState("");
-  const [date, setDate] = useState("");
-  return (
-    <Collapsible
-      title="Milestones"
-      className="mt-8"
-      right={
-        <button type="button" aria-label="Add milestone" onClick={() => setAdding(true)} className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
-          <Plus className="h-3.5 w-3.5" />
-        </button>
-      }
-    >
-      <ul className="flex flex-col">
-        {project.milestones.map((milestone) => (
-          <li key={milestone.id} className="group flex h-8 items-center gap-2 rounded-md px-1 hover:bg-accent/50">
-            <button
-              type="button"
-              aria-label={milestone.completedAt ? "Reopen milestone" : "Complete milestone"}
-              onClick={() => void run(() => saveMilestoneAction({ id: milestone.id, name: milestone.name, completed: !milestone.completedAt }))}
-              className={milestone.completedAt ? "text-[#5e6ad2]" : "text-muted-foreground hover:text-foreground"}
-            >
-              <DiamondGlyph filled={Boolean(milestone.completedAt)} />
-            </button>
-            <span className={cn("min-w-0 flex-1 truncate", milestone.completedAt && "text-muted-foreground")}>{milestone.name}</span>
-            {milestone.targetDate ? <span className="text-[12px] text-muted-foreground">{formatLinearDate(milestone.targetDate)}</span> : null}
-            <button type="button" aria-label="Remove milestone" onClick={() => void run(() => deleteMilestoneAction(milestone.id))} className="text-muted-foreground opacity-0 hover:text-foreground group-hover:opacity-100">
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          </li>
-        ))}
-      </ul>
-      {project.milestones.length === 0 && !adding ? (
-        <button type="button" onClick={() => setAdding(true)} className="inline-flex h-7 items-center gap-1.5 rounded-md px-1 text-[13px] text-muted-foreground hover:text-foreground">
-          <Plus className="h-3.5 w-3.5" />
-          Add milestone
-        </button>
-      ) : null}
-      {adding ? (
-        <form
-          className="mt-1 flex items-center gap-2 rounded-md border border-border/80 px-2 py-1"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!name.trim()) return;
-            void run(async () => {
-              await saveMilestoneAction({ projectId: project.id, name, targetDate: date || null });
-              setName("");
-              setDate("");
-              setAdding(false);
-            });
-          }}
-        >
-          <DiamondGlyph className="text-muted-foreground" />
-          <input autoFocus value={name} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => event.key === "Escape" && setAdding(false)} placeholder="Milestone name" className="h-7 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground/60" />
-          <input type="date" value={date} onChange={(event) => setDate(event.target.value)} aria-label="Target date" className="h-6 bg-transparent text-[12px] text-muted-foreground outline-none [color-scheme:dark]" />
-          <button type="submit" className="h-6 rounded-md bg-accent px-2 text-[12px] hover:bg-accent/70">
-            Save
-          </button>
-        </form>
-      ) : null}
-    </Collapsible>
   );
 }
 

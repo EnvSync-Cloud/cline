@@ -1,6 +1,7 @@
 "use client";
 
 import type { EstimateScale } from "@cline/config/constants";
+import { NativeStatusBadge } from "@/components/issues/view-switcher";
 import { cn } from "@cline/ui";
 import { GitPullRequest } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -21,6 +22,7 @@ export function IssueListRow({
   me,
   scale,
   onOp,
+  statusBadge,
 }: {
   row: IssueRow;
   tree: RowTreePosition;
@@ -31,6 +33,8 @@ export function IssueListRow({
   me: string;
   scale: EstimateScale;
   onOp: (row: IssueRow, op: BulkOp) => void;
+  /** Board-native status label shown as a subtle secondary badge in Unified status mode. */
+  statusBadge?: string | null;
 }) {
   const router = useRouter();
   const finished = row.statusKind === "done" || row.statusKind === "canceled";
@@ -62,6 +66,7 @@ export function IssueListRow({
         <span className="w-[54px] shrink-0 whitespace-nowrap font-mono text-[12px] tabular-nums text-muted-foreground">{row.key}</span>
         <StatusPopover row={row} board={board} onOp={apply} />
         <span className="truncate font-medium text-foreground">{row.title}</span>
+        {statusBadge ? <NativeStatusBadge label={statusBadge} /> : null}
       </div>
 
       <div className={cn("flex shrink-0 items-center gap-2", muted && "opacity-60")}>

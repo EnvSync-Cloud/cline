@@ -2,6 +2,11 @@
 
 import { NewIssueDialog } from "@/components/issues/new-issue-dialog";
 import { StatusIcon } from "@/components/issues/status-icon";
+import { IssueGanttView, type GanttGroupBy } from "@/components/issues/issue-gantt-view";
+import { StatusModeToggle, ViewModeSwitcher } from "@/components/issues/view-switcher";
+import { CANONICAL_ICON_NAME, CANONICAL_LABEL, CANONICAL_ORDER, normalizeIssueStatus } from "@/lib/canonical-status";
+import { useViewPreference } from "@/lib/use-view-preference";
+import { useWorkflowMap } from "@/lib/use-workflow-map";
 import { Crumb, GhostButton, IconButton, PillTab, SubHeader, TopBar } from "@/components/linear/chrome";
 import { PRIORITY_LABEL, PriorityGlyph } from "@/components/linear/glyphs";
 import { cn, Popover, PopoverContent, PopoverTrigger, Switch, toast } from "@cline/ui";
@@ -68,6 +73,11 @@ export function MyIssues({ data }: { data: MyIssuesData }) {
   const [newOpen, setNewOpen] = useState(false);
   const [sidePanel, setSidePanel] = useState(false);
   const lastToggled = useRef<string | null>(null);
+  const viewPref = useViewPreference("my-issues", { viewMode: "list", statusMode: "unified", groupBy: "status" }, ["list", "gantt"]);
+  const unified = viewPref.statusMode === "unified";
+  const workflowSeed = useMemo(() => [data.board.workflow], [data.board.workflow]);
+  const workflowMap = useWorkflowMap(workflowSeed);
+  const statusOf = useCallback((row: IssueRow) => normalizeIssueStatus({ workflowStateId: row.workflowStateId, statusName: row.statusName }, workflowMap), [workflowMap]);
 
   useEffect(() => setRows(data.rows), [data.rows]);
   useEffect(() => {
@@ -104,6 +114,8 @@ export function MyIssues({ data }: { data: MyIssuesData }) {
     const defs: { id: string; title: string; rows: IssueRow[] }[] = [];
     if (data.tab === "activity") {
       defs.push({ id: "recent", title: "Recent activity", rows: visible });
+    } else if (display.grouping === "status" && unified) {
+      for (const key of CANONICAL_ORDER) defs.push({ id: `c:${key}`, title: CANONICAL_LABEL[key], rows: visible.filter((row) => statusOf(row).canonicalKey === key) });
     } else if (display.grouping === "status") {
       const order: string[] = [];
       const byName = new Map<string, IssueRow[]>();
@@ -124,7 +136,7 @@ export function MyIssues({ data }: { data: MyIssuesData }) {
       defs.push({ id: "canceled", title: "Canceled", rows: visible.filter((row) => row.statusKind === "canceled") });
     }
     return defs.filter((group) => group.rows.length > 0).map((group) => ({ ...group, flat: buildFlat(group.rows, lookup) }));
-  }, [visible, display.grouping, data.tab, lookup]);
+  }, [visible, display.grouping, data.tab, lookup, unified, statusOf]);
 
   const order = useMemo(() => groups.flatMap((group) => (collapsed.has(group.id) ? [] : group.flat.filter((item) => !item.row.context).map((item) => item.row.id))), [groups, collapsed]);
   const selectedRows = useMemo(() => rows.filter((row) => selected.has(row.id)), [rows, selected]);
@@ -240,6 +252,8 @@ export function MyIssues({ data }: { data: MyIssuesData }) {
       <SubHeader
         actions={
           <>
+            <StatusModeToggle value={viewPref.statusMode} onChange={viewPref.setStatusMode} className="mr-1.5" />
+            <ViewModeSwitcher value={viewPref.viewMode} onChange={viewPref.setViewMode} modes={["list", "gantt"]} showLabels className="mr-1.5" />
             <Popover>
               <PopoverTrigger asChild>
                 <IconButton label="Filter" className={cn("rounded-full", priorityFilter.length > 0 && "bg-white/[0.08] text-foreground")}>
@@ -313,6 +327,19 @@ export function MyIssues({ data }: { data: MyIssuesData }) {
         ))}
       </SubHeader>
 
+      {viewPref.viewMode === "gantt" ? (
+        <div className="flex h-[calc(100vh-5.25rem)] min-h-[24rem] flex-col">
+          <IssueGanttView
+            issues={visible.map((row) => ({ id: row.id, key: row.key, title: row.title, statusName: row.statusName, workflowStateId: row.workflowStateId, assigneeId: row.assignee?.id ?? null, assigneeName: row.assignee?.name ?? null, dueDate: row.dueDate, createdAt: row.createdAt }))}
+            workflowMap={workflowMap}
+            statusMode={viewPref.statusMode}
+            nativeOrder={data.board.workflow?.states.map((state) => state.name)}
+            groupBy={(viewPref.groupBy as GanttGroupBy | null) ?? "status"}
+            onGroupByChange={viewPref.setGroupBy}
+            onDueDateChange={(id, dueDate) => setRows((current) => current.map((row) => (row.id === id ? { ...row, dueDate } : row)))}
+          />
+        </div>
+      ) : (
       <div className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 pb-24">
           {groups.map((group) => {
@@ -330,6 +357,7 @@ export function MyIssues({ data }: { data: MyIssuesData }) {
                   >
                     <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", !open && "-rotate-90")} />
                     {group.flat[0]?.row.statusKind && group.id.startsWith("s:") ? <StatusIcon name={group.title} /> : null}
+                    {group.id.startsWith("c:") ? <StatusIcon name={CANONICAL_ICON_NAME[group.id.slice(2) as keyof typeof CANONICAL_ICON_NAME]} /> : null}
                     <span className="font-medium text-foreground">{group.title}</span>
                   </button>
                   <span className="inline-flex items-center gap-1 text-[12px] tabular-nums text-muted-foreground">
@@ -354,6 +382,7 @@ export function MyIssues({ data }: { data: MyIssuesData }) {
                         me={data.userId}
                         scale={(row.teamId ? data.teamScales[row.teamId] : undefined) ?? "points"}
                         onOp={runInline}
+                        statusBadge={unified && statusOf(row).differs ? statusOf(row).nativeLabel : null}
                       />
                     ))
                   : null}
@@ -402,6 +431,7 @@ export function MyIssues({ data }: { data: MyIssuesData }) {
           </aside>
         ) : null}
       </div>
+      )}
 
       <BulkBar count={selected.size} estimate={selectedEstimate} onActions={() => setStep("root")} onClear={() => setSelected(new Set())} />
       <BulkCommandModal step={step} onStepChange={setStep} rows={selectedRows} board={data.board} userId={data.userId} onRun={(op, close) => void run(op, close)} />

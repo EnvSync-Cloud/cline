@@ -36,6 +36,12 @@ import { ArrowRight, ChevronDown, Circle, CircleCheck, CircleDashed, CircleDot, 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { NewIssueDialog } from "@/components/issues/new-issue-dialog";
+import { IssueGanttView, type GanttGroupBy, type GanttIssue } from "@/components/issues/issue-gantt-view";
+import { StatusModeToggle, ViewModeSwitcher } from "@/components/issues/view-switcher";
+import { spansMultipleWorkflows } from "@/lib/canonical-status";
+import { useViewPreference } from "@/lib/use-view-preference";
+import { useWorkflowMap } from "@/lib/use-workflow-map";
+import { viewContextKey } from "@/lib/view-preferences";
 import { useDisplayName } from "@/components/providers/preferences-provider";
 import { createBoardAction, createIssueAction, createViewAction, getIssueAction, moveIssueAction, publishBoardAction } from "@/lib/actions";
 
@@ -123,6 +129,11 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   const [releasePrompt, setReleasePrompt] = useState<{ id: string; columnId: string; beforeId: string | null; afterId: string | null; previous: BoardIssue[] } | null>(null);
   const [releaseDate, setReleaseDate] = useState("");
   const columnDefs = useMemo(() => columnsFor(initial), [initial]);
+  const viewPref = useViewPreference(viewContextKey(initial.focus), { viewMode: "board", statusMode: "unified", groupBy: "status" }, ["board", "gantt"]);
+  const ganttMode = viewPref.viewMode === "gantt";
+  const workflowSeed = useMemo(() => [initial.workflow], [initial.workflow]);
+  const workflowMap = useWorkflowMap(workflowSeed);
+  const crossBoard = useMemo(() => spansMultipleWorkflows(issues, workflowMap), [issues, workflowMap]);
   const pendingMove = useRef<{
     id: string;
     columnId: string;
@@ -148,6 +159,22 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
     [issues, cycleFilter, labelFilter],
   );
   const columns = useMemo(() => groupIssues(visible, columnDefs), [visible, columnDefs]);
+  const ganttIssues = useMemo<GanttIssue[]>(
+    () =>
+      visible.map((issue) => ({
+        id: issue.id,
+        key: displayKey(issue),
+        title: issue.title,
+        statusName: issue.workflowStateName ?? issue.state,
+        workflowStateId: issue.workflowStateId,
+        boardId: issue.boardId,
+        assigneeId: issue.assigneeId,
+        assigneeName: issue.assigneeName ?? issue.assigneeEmail,
+        dueDate: issue.dueDate,
+        createdAt: issue.createdAt,
+      })),
+    [visible],
+  );
   const selected = issues.find((issue) => issue.id === selectedId) ?? null;
 
   function openIssue(issue: BoardIssue) {
@@ -276,6 +303,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
 
   useEffect(() => {
     function blocked(ignoreSheet = false) {
+      if (ganttMode) return true;
       const dialogs = document.querySelectorAll("[role='dialog']");
       for (const dialog of dialogs) {
         if (ignoreSheet && dialog.hasAttribute("data-sheet")) continue;
@@ -378,6 +406,8 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
           />
         </div>
         <div className="flex items-center gap-2">
+          {crossBoard ? <StatusModeToggle value={viewPref.statusMode} onChange={viewPref.setStatusMode} /> : null}
+          <ViewModeSwitcher value={viewPref.viewMode} onChange={viewPref.setViewMode} modes={["board", "gantt"]} showLabels />
           <Button variant="ghost" size="sm" onClick={openCommandMenu}>
             Search
             <span className="text-muted-foreground">⌘K</span>
@@ -401,6 +431,23 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
       </header>
       {error ? <p className="border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-xs text-red-200">{error}</p> : null}
       {published ? <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground">Public snapshot: {published}</p> : null}
+      {ganttMode ? (
+        <div className="flex h-[calc(100vh-3rem)] min-h-[24rem] flex-col">
+          <IssueGanttView
+            issues={ganttIssues}
+            workflowMap={workflowMap}
+            statusMode={crossBoard ? viewPref.statusMode : "native"}
+            nativeOrder={columnDefs.map((column) => column.name)}
+            groupBy={(viewPref.groupBy as GanttGroupBy | null) ?? "status"}
+            onGroupByChange={viewPref.setGroupBy}
+            onOpen={(row) => {
+              setSelectedId(row.id);
+              router.push(`/issues/${row.key}`);
+            }}
+            onDueDateChange={(id, dueDate) => setIssues((current) => current.map((issue) => (issue.id === id ? { ...issue, dueDate } : issue)))}
+          />
+        </div>
+      ) : (
       <div className="min-h-0 flex-1 overflow-x-auto p-4">
         <Kanban
           value={columns}
@@ -487,6 +534,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
           </KanbanOverlay>
         </Kanban>
       </div>
+      )}
       <TextDialog
         open={boardDialog}
         onOpenChange={setBoardDialog}

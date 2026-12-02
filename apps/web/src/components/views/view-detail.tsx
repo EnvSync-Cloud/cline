@@ -1,14 +1,19 @@
 "use client";
 
 import { NewIssueDialog } from "@/components/issues/new-issue-dialog";
-import { StatusIcon } from "@/components/issues/status-icon";
+import { StatusIcon, statusKind } from "@/components/issues/status-icon";
+import { IssueGanttView, type GanttGroupBy } from "@/components/issues/issue-gantt-view";
+import { NativeStatusBadge, StatusModeToggle, ViewModeSwitcher } from "@/components/issues/view-switcher";
+import { CANONICAL_ICON_NAME, CANONICAL_LABEL, CANONICAL_ORDER, isCanonicalKey, normalizeIssueStatus, resolveCanonicalTransition, resolveNativeTransition } from "@/lib/canonical-status";
+import { useViewPreference } from "@/lib/use-view-preference";
+import { useWorkflowMap } from "@/lib/use-workflow-map";
 import { Crumb, CrumbSep, GhostButton, IconButton, TopBar } from "@/components/linear/chrome";
 import { PRIORITY_LABEL, PriorityGlyph } from "@/components/linear/glyphs";
 import { Picker, propertyPillClass } from "@/components/linear/picker";
 import { patchRow, runBulk, type BulkOp } from "@/components/my-issues/bulk";
 import { IssueListRow, type RowTreePosition } from "@/components/my-issues/issue-row";
 import type { IssueRow } from "@/components/my-issues/types";
-import { deleteViewAction, saveViewAction } from "@/lib/actions";
+import { deleteViewAction, saveViewAction, transitionIssueAction } from "@/lib/actions";
 import type { WorkflowState } from "@cline/config/constants";
 import type { ViewItem } from "@cline/db";
 import { Popover, PopoverContent, PopoverTrigger, Switch, cn, toast } from "@cline/ui";
@@ -145,6 +150,14 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const lastToggled = useRef<string | null>(null);
+  // Per-user display mode for this view (PLAN §B.12B); the view's saved `layout` stays the shared default.
+  const viewPref = useViewPreference(`view:${view.id}`, { viewMode: view.layout, statusMode: "unified", groupBy: "status" });
+  const shown = viewPref.viewMode;
+  const unified = viewPref.statusMode === "unified";
+  const workflowSeed = useMemo(() => [data.board.workflow], [data.board.workflow]);
+  const workflowMap = useWorkflowMap(workflowSeed);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   useEffect(() => {
     setRows(data.rows);
@@ -173,13 +186,17 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
   );
 
   const groups = useMemo<Group[]>(() => {
-    if (layout === "board") return [];
+    if (shown !== "list") return [];
     const defs: { id: string; title: string; rows: ViewListRow[] }[] = [];
     if (grouping === "none") {
       defs.push({ id: "all", title: "Issues", rows: matched });
     } else if (grouping === "priority") {
       for (const priority of PRIORITY_ORDER) {
         defs.push({ id: `p:${priority}`, title: PRIORITY_LABEL[priority] ?? priority, rows: matched.filter((row) => row.priority === priority) });
+      }
+    } else if (unified) {
+      for (const key of CANONICAL_ORDER) {
+        defs.push({ id: `c:${key}`, title: CANONICAL_LABEL[key], rows: matched.filter((row) => normalizeIssueStatus(row, workflowMap).canonicalKey === key) });
       }
     } else {
       const order: string[] = [];
@@ -212,9 +229,12 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
       }
     }
     return defs.filter((group) => group.rows.length > 0).map((group) => ({ ...group, flat: buildFlat(group.rows, lookup) }));
-  }, [layout, grouping, matched, lookup, data.board.workflow]);
+  }, [shown, grouping, matched, lookup, data.board.workflow, unified, workflowMap]);
 
   const boardColumns = useMemo(() => {
+    if (unified) {
+      return CANONICAL_ORDER.map((key) => ({ id: `c:${key}`, title: CANONICAL_LABEL[key], rows: matched.filter((row) => normalizeIssueStatus(row, workflowMap).canonicalKey === key) }));
+    }
     const order: { id: string; title: string }[] = [];
     const seen = new Set<string>();
     for (const state of data.board.workflow?.states ?? []) {
@@ -237,11 +257,11 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
       ...column,
       rows: matched.filter((row) => row.statusName.toLowerCase() === column.title.toLowerCase() || row.workflowStateId === column.id),
     }));
-  }, [data.board.workflow, matched]);
+  }, [data.board.workflow, matched, unified, workflowMap]);
 
   const orderIds = useMemo(
-    () => (layout === "board" ? matched.map((row) => row.id) : groups.flatMap((group) => (collapsed.has(group.id) ? [] : group.flat.filter((item) => !item.row.context).map((item) => item.row.id)))),
-    [layout, matched, groups, collapsed],
+    () => (shown !== "list" ? matched.map((row) => row.id) : groups.flatMap((group) => (collapsed.has(group.id) ? [] : group.flat.filter((item) => !item.row.context).map((item) => item.row.id)))),
+    [shown, matched, groups, collapsed],
   );
 
   const toggle = useCallback(
@@ -307,6 +327,29 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
     }
   }
 
+  /** Cross-board safe status drop: canonical columns resolve the issue's own workflow state; impossible moves are rejected. */
+  async function dropOnColumn(columnId: string, rowId: string) {
+    const row = rows.find((item) => item.id === rowId);
+    if (!row) return;
+    const key = columnId.startsWith("c:") ? columnId.slice(2) : null;
+    const resolution = key && isCanonicalKey(key) ? resolveCanonicalTransition(row, key, workflowMap) : resolveNativeTransition(row, columnId, workflowMap);
+    if (!resolution.ok) {
+      toast("Can't move issue there", resolution.reason);
+      return;
+    }
+    if (resolution.toStateId && resolution.toStateId === row.workflowStateId) return;
+    if (!resolution.toStateId && row.statusName === resolution.nativeLabel) return;
+    const previous = row;
+    setRows((current) => current.map((item) => (item.id === rowId ? { ...item, workflowStateId: resolution.toStateId ?? item.workflowStateId, statusName: resolution.nativeLabel, statusKind: statusKind(resolution.nativeLabel), state: resolution.legacyState } : item)));
+    try {
+      await transitionIssueAction(resolution.toStateId ? { id: rowId, toStateId: resolution.toStateId } : { id: rowId, state: resolution.legacyState });
+      router.refresh();
+    } catch (error) {
+      setRows((current) => current.map((item) => (item.id === rowId ? previous : item)));
+      toast("Status change rejected", error instanceof Error ? error.message : "That transition isn't allowed by the board's workflow.");
+    }
+  }
+
   function openComposer(state?: string) {
     setComposeState(state ? legacyState(state) : "Backlog");
     setNewOpen(true);
@@ -363,7 +406,7 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
                 <div className="px-1 pb-1 text-[11px] text-muted-foreground">Layout</div>
                 <div className="mb-2 grid grid-cols-2 gap-1 rounded-md bg-white/[0.04] p-0.5">
                   {(["list", "board"] as const).map((mode) => (
-                    <button key={mode} type="button" onClick={() => setLayout(mode)} className={cn("inline-flex h-6 items-center justify-center gap-1 rounded text-[12px] capitalize", layout === mode ? "bg-white/[0.1] text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                    <button key={mode} type="button" onClick={() => { setLayout(mode); viewPref.setViewMode(mode); }} className={cn("inline-flex h-6 items-center justify-center gap-1 rounded text-[12px] capitalize", layout === mode ? "bg-white/[0.1] text-foreground" : "text-muted-foreground hover:text-foreground")}>
                       {mode === "list" ? <List className="h-3 w-3" /> : <LayoutGrid className="h-3 w-3" />}
                       {mode}
                     </button>
@@ -478,24 +521,47 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <span className="rounded-full bg-white/[0.05] px-2 py-0.5 text-[12px] tabular-nums text-muted-foreground">{countLabel}</span>
-          <div className="flex rounded-md bg-white/[0.04] p-0.5">
-            <button type="button" aria-label="List" onClick={() => setLayout("list")} className={cn("inline-flex h-6 w-6 items-center justify-center rounded", layout === "list" ? "bg-white/[0.1] text-foreground" : "text-muted-foreground hover:text-foreground")}>
-              <List className="h-3.5 w-3.5" />
-            </button>
-            <button type="button" aria-label="Board" onClick={() => setLayout("board")} className={cn("inline-flex h-6 w-6 items-center justify-center rounded", layout === "board" ? "bg-white/[0.1] text-foreground" : "text-muted-foreground hover:text-foreground")}>
-              <LayoutGrid className="h-3.5 w-3.5" />
-            </button>
-          </div>
+          <StatusModeToggle value={viewPref.statusMode} onChange={viewPref.setStatusMode} />
+          <ViewModeSwitcher value={shown} onChange={viewPref.setViewMode} />
         </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto pb-16">
-        {layout === "board" ? (
+        {shown === "gantt" ? (
+          <div className="flex h-[calc(100vh-7.5rem)] min-h-[24rem] flex-col">
+            <IssueGanttView
+              issues={matched.map((row) => ({ id: row.id, key: row.key, title: row.title, statusName: row.statusName, workflowStateId: row.workflowStateId, assigneeId: row.assignee?.id ?? null, assigneeName: row.assignee?.name ?? null, dueDate: row.dueDate, createdAt: row.createdAt }))}
+              workflowMap={workflowMap}
+              statusMode={viewPref.statusMode}
+              nativeOrder={data.board.workflow?.states.map((state) => state.name)}
+              groupBy={(viewPref.groupBy as GanttGroupBy | null) ?? "status"}
+              onGroupByChange={viewPref.setGroupBy}
+              onDueDateChange={(id, dueDate) => setRows((current) => current.map((row) => (row.id === id ? { ...row, dueDate } : row)))}
+            />
+          </div>
+        ) : shown === "board" ? (
           <div className="flex h-full min-h-[28rem] gap-3 overflow-x-auto px-4 py-3">
             {boardColumns.map((column) => (
-              <div key={column.id} className="flex w-[280px] shrink-0 flex-col rounded-lg bg-white/[0.02]">
+              <div
+                key={column.id}
+                onDragOver={(event) => {
+                  if (!dragId) return;
+                  event.preventDefault();
+                  setDropTarget(column.id);
+                }}
+                onDragLeave={() => setDropTarget((current) => (current === column.id ? null : current))}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const id = dragId ?? event.dataTransfer.getData("text/issue-id");
+                  setDragId(null);
+                  setDropTarget(null);
+                  if (id) void dropOnColumn(column.id, id);
+                }}
+                className={cn("flex w-[280px] shrink-0 flex-col rounded-lg bg-white/[0.02] transition-colors", dropTarget === column.id && "bg-[#5e6ad2]/[0.08] ring-1 ring-[#5e6ad2]/40")}
+                data-testid="view-board-column"
+              >
                 <div className="flex items-center gap-2 px-2 py-2">
-                  <StatusIcon name={column.title} />
+                  <StatusIcon name={column.id.startsWith("c:") ? CANONICAL_ICON_NAME[column.id.slice(2) as keyof typeof CANONICAL_ICON_NAME] : column.title} />
                   <span className="text-[13px] font-medium">{column.title}</span>
                   <span className="text-[12px] tabular-nums text-muted-foreground">{column.rows.length}</span>
                   <span className="flex-1" />
@@ -508,8 +574,18 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
                     <button
                       key={row.id}
                       type="button"
+                      draggable
+                      onDragStart={(event) => {
+                        event.dataTransfer.setData("text/issue-id", row.id);
+                        event.dataTransfer.effectAllowed = "move";
+                        setDragId(row.id);
+                      }}
+                      onDragEnd={() => {
+                        setDragId(null);
+                        setDropTarget(null);
+                      }}
                       onClick={() => router.push(`/issues/${row.key}`)}
-                      className="flex flex-col gap-1.5 rounded-md border border-white/[0.06] bg-[#141517] px-2.5 py-2 text-left hover:border-white/[0.12]"
+                      className={cn("flex flex-col gap-1.5 rounded-md border border-white/[0.06] bg-[#141517] px-2.5 py-2 text-left hover:border-white/[0.12]", dragId === row.id && "opacity-50")}
                     >
                       <div className="flex items-center gap-1.5">
                         <PriorityGlyph priority={row.priority} size={12} />
@@ -518,6 +594,7 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
                         {row.assignee ? <span className="truncate text-[11px] text-muted-foreground">{row.assignee.name}</span> : null}
                       </div>
                       <p className="line-clamp-2 text-[13px] font-medium leading-snug">{row.title}</p>
+                      {unified && normalizeIssueStatus(row, workflowMap).differs ? <NativeStatusBadge label={row.statusName} className="self-start" /> : null}
                       {row.labels.length > 0 || row.project ? (
                         <div className="flex flex-wrap gap-1">
                           {row.project ? <span className="truncate text-[11px] text-muted-foreground">{row.project.name}</span> : null}
@@ -555,7 +632,7 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
                       aria-expanded={open}
                     >
                       <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", !open && "-rotate-90")} />
-                      {group.id.startsWith("s:") ? <StatusIcon name={group.title} /> : group.id.startsWith("p:") ? <PriorityGlyph priority={group.id.slice(2)} size={14} /> : null}
+                      {group.id.startsWith("s:") ? <StatusIcon name={group.title} /> : group.id.startsWith("c:") ? <StatusIcon name={CANONICAL_ICON_NAME[group.id.slice(2) as keyof typeof CANONICAL_ICON_NAME]} /> : group.id.startsWith("p:") ? <PriorityGlyph priority={group.id.slice(2)} size={14} /> : null}
                       <span className="font-medium text-foreground">{group.title}</span>
                     </button>
                     <span className="text-[12px] tabular-nums text-muted-foreground">{group.rows.length}</span>
@@ -577,6 +654,7 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
                           me={data.userId}
                           scale={(row.teamId ? data.teamScales[row.teamId] : undefined) ?? "points"}
                           onOp={runInline}
+                          statusBadge={unified && normalizeIssueStatus(row, workflowMap).differs ? row.statusName : null}
                         />
                       ))
                     : null}

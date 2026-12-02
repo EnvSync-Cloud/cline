@@ -702,6 +702,33 @@ Full MCP-everything surface (§B.2 Item 66) in `services/mcp`, with `zod` valida
 
 ---
 
+### §B.12B Cross-Board Canonical Status Mapping & Per-User Per-Board View Persistence (Item 68)
+
+**Problem.** Different boards and projects can assign custom workflows with heterogeneous status sets (for example, Board A has `Backlog → Todo → Done`, while Board B adds `In Progress` and `QA Review`). Cross-board surfaces (My Issues, Project Issues spanning multiple teams/boards, Saved Views, and multi-board Kanban/List/Gantt views) need a coherent status model without flattening or destroying board-native workflow semantics. In addition, a user’s chosen display mode (`list` | `board` | `gantt`) currently resets or applies globally instead of remembering their preference per board/surface.
+
+1. **Canonical Status Mapping Layer (`@cline/config` + `@cline/db`):**
+   - Define a fixed canonical display status set aligned with workflow categories: `backlog`, `unstarted` (Todo), `started` (In Progress), `completed` (Done), and `canceled` (Canceled).
+   - Every custom workflow state already carries a `category` (`backlog` | `unstarted` | `started` | `completed` | `canceled`) and an optional explicit `canonicalStatus` override (defaulting to its `category`).
+   - Provide a pure normalization helper `normalizeIssueStatus(issue, workflowMap)` that maps any board-native state into `{ canonicalKey, canonicalLabel, nativeStateId, nativeLabel, boardId, workflowId }` without mutating stored issue state.
+   - **Cross-board drag/transition rules:**
+     - In **Unified** mode, dragging an issue to a canonical column (e.g. `In Progress`) resolves the target board’s primary state in that canonical category; if the target board has no state in that category (e.g. Board A lacks `started`), either reject the drop with a clear inline tooltip/toast explaining the board’s workflow constraint or prompt to pick one of that board’s allowed states.
+     - Moving across multiple states in the same category (e.g. `In Progress` vs `QA Review`) defaults to the first ordered state in that category unless the user picks a specific native state in the transition popover.
+2. **Unified vs. Board-Native Display Toggle (Cross-Board Kanban, List, Gantt):**
+   - Cross-board views default to **Unified** status grouping (canonical columns/groups: Backlog, Todo, In Progress, Done, Canceled), showing each issue’s board-native state name as a subtle secondary badge when it differs from the canonical label (e.g. `QA Review` inside `In Progress`).
+   - Provide a compact **Status display: Unified | Board-native** toggle in the view toolbar:
+     - **Unified:** collapses heterogeneous statuses into the 5 canonical buckets so Kanban columns, List groups, and Gantt swimlanes stay clean and comparable across boards.
+     - **Board-native:** groups by `(board / workflow) → native states` (or shows all distinct native status columns/groups with board tags) so teams working across two bespoke pipelines can inspect exact native stages.
+   - Single-board views always render that board’s native workflow states directly (no toggle clutter).
+3. **Per-User, Per-Board View-Picker Persistence (`list` | `board` | `gantt` + `statusMode`):**
+   - Persist each user’s selected view mode (`list`, `board`, `gantt`) and optional `statusMode` (`unified` | `native`) **per user, per view context** (keyed by `(userId, contextKey)` where `contextKey` is e.g. `board:<boardId>`, `team:<teamId>`, `project:<projectId>`, `my-issues`, or `view:<viewId>`).
+   - Additive storage: either a lightweight `user_view_preferences` table (`user_id`, `context_key`, `view_mode`, `status_mode`, `group_by`, `updated_at`, unique on `(user_id, context_key)`) or a JSONB map on `user_preferences`, mirrored to `localStorage` for instant zero-flicker hydration on load and synced asynchronously via a server action + MCP tool (`set_view_preference` / `get_view_preference`) per Item 66.
+   - Changing the view picker on Board A never alters Board B’s saved layout, and preferences follow the user across devices/sessions.
+4. **Acceptance Criteria:**
+   - Cross-board Kanban, List, and Gantt views render cleanly when combining boards with disjoint status sets, with zero orphaned/hidden issues.
+   - Toggling **Unified ↔ Board-native** switches grouping immediately without losing filters or scroll context.
+   - Switching between Kanban, List, and Gantt on Board A persists across reloads and across devices independently of Board B.
+   - Spec only for now; implementation deferred to Phase 9.
+
 ## §B.13 Requirements Traceability Matrix (every captured requirement → phase)
 
 | Requirement | Phase / section |
@@ -749,6 +776,7 @@ Full MCP-everything surface (§B.2 Item 66) in `services/mcp`, with `zod` valida
 | Per-issue time tracking (manual entry + optional timer; per-user & per-project rollups in usage dashboard) — Item 65 | 3 (entry/timer), 8 (rollups) |
 | Full MCP exposure / MCP-Everything principle (all features & integrations exposed via MCP servers, no subset) — Item 66 | §B.2 (all 9 phases; esp. 6 & 7) |
 | Recurring / scheduled initiatives (optional cadence toggle, title pattern, structure copy from parent, pause/resume, idempotent worker, MCP tools) — Item 67 | 9 (§B.12A) |
+| Cross-board canonical status mapping (Unified vs. Board-native toggle) & per-user per-board view-picker persistence (Kanban/List/Gantt) — Item 68 | 9 (§B.12B) |
 
 ## §B.14 Execution Rules for the Implementing Agent
 

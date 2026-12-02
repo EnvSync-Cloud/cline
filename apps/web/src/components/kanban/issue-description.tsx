@@ -7,17 +7,19 @@ import { useEffect, useRef, useState } from "react";
 import { Markdown } from "./markdown";
 
 export function IssueDescription({ issue, onChange }: { issue: BoardIssue; onChange: (issue: BoardIssue) => void }) {
-  const [value, setValue] = useState(issue.description);
-  const [mode, setMode] = useState<"write" | "preview">(issue.description.trim() ? "preview" : "write");
+  const description = issue.description ?? "";
+  const [value, setValue] = useState(description);
+  const [mode, setMode] = useState<"write" | "preview">(description.trim() ? "preview" : "write");
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const savedRef = useRef(issue.description);
+  const savedRef = useRef(description);
   const valueRef = useRef(value);
   valueRef.current = value;
 
   useEffect(() => {
-    savedRef.current = issue.description;
-    setValue(issue.description);
-    setMode(issue.description.trim() ? "preview" : "write");
+    const nextDescription = issue.description ?? "";
+    savedRef.current = nextDescription;
+    setValue(nextDescription);
+    setMode(nextDescription.trim() ? "preview" : "write");
     setStatus("idle");
     // Reset only when switching issues; edits are tracked locally.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -446,7 +446,7 @@ export function registerPlanningTools(server: McpServer) {
 
   server.tool("list_initiatives", "List initiatives with rolled-up progress.", {}, async () => read(() => listInitiatives()));
   server.tool("get_initiative", "Get one initiative, including parents, children, and projects.", { id: uuid }, async ({ id }) => read(() => getInitiative(id)));
-  server.tool("create_initiative", "Create an initiative.", { name: z.string().min(1), description: z.string().optional(), status: initiativeStatus.optional(), health: health.optional(), ownerId: uuid.nullable().optional(), targetDate: z.string().nullable().optional(), projectIds: z.array(uuid).optional() }, async (input) => {
+  server.tool("create_initiative", "Create an initiative. Pass icon as icon:<key> or an emoji, and color as a hex string.", { name: z.string().min(1), description: z.string().optional(), status: initiativeStatus.optional(), health: health.optional(), ownerId: uuid.nullable().optional(), targetDate: z.string().nullable().optional(), icon: z.string().max(64).nullable().optional(), color: z.string().max(32).nullable().optional(), projectIds: z.array(uuid).optional() }, async (input) => {
     try {
       requireUser();
       const initiative = await createInitiative(input);
@@ -456,7 +456,7 @@ export function registerPlanningTools(server: McpServer) {
       return failure(error);
     }
   });
-  server.tool("update_initiative", "Update an initiative.", { id: uuid, name: z.string().optional(), description: z.string().optional(), status: initiativeStatus.optional(), health: health.optional(), ownerId: uuid.nullable().optional(), targetDate: z.string().nullable().optional(), publicOnRoadmap: z.boolean().optional() }, async (input) => write("initiative.updated", "initiative", input.id, () => updateInitiative(input)));
+  server.tool("update_initiative", "Update an initiative name, description, status, health, icon, color, or roadmap visibility.", { id: uuid, name: z.string().optional(), description: z.string().optional(), status: initiativeStatus.optional(), health: health.optional(), ownerId: uuid.nullable().optional(), targetDate: z.string().nullable().optional(), icon: z.string().max(64).nullable().optional(), color: z.string().max(32).nullable().optional(), publicOnRoadmap: z.boolean().optional() }, async (input) => write("initiative.updated", "initiative", input.id, () => updateInitiative(input)));
   server.tool("link_initiative_project", "Attach a project to an initiative.", { initiativeId: uuid, projectId: uuid }, async ({ initiativeId, projectId }) => write("initiative.projects_set", "initiative", initiativeId, async () => {
     const initiative = await getInitiative(initiativeId);
     if (!initiative) throw new Error("Initiative not found.");

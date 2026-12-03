@@ -20,13 +20,22 @@ import { ShortcutsProvider } from "@/components/shortcuts/shortcuts-provider";
 import { TOGGLE_SIDEBAR_EVENT, openCommandMenu, openShortcutsSheet, requestCompose } from "@/lib/shortcuts/events";
 import { Keyboard, LogOut } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { CustomizeSidebarDialog } from "./customize-sidebar-dialog";
 import { SidebarPrefsProvider } from "./sidebar-prefs";
 import { Sidebar, readSidebarState, writeSidebarState, type SidebarState } from "./sidebar";
 import { WorkspaceMenu } from "./workspace-menu";
 
 const SIDEBAR_HIDDEN_KEY = "cline:sidebar-hidden";
+const SIDEBAR_WIDTH_KEY = "cline:sidebar-width";
+const SIDEBAR_WIDTH_DEFAULT = 244;
+const SIDEBAR_WIDTH_MIN = 220;
+const SIDEBAR_WIDTH_MAX = 360;
+
+function clampSidebarWidth(value: number): number {
+  if (!Number.isFinite(value)) return SIDEBAR_WIDTH_DEFAULT;
+  return Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, Math.round(value)));
+}
 
 function initials(name: string | null, email: string): string {
   const source = (name || email).trim();
@@ -74,6 +83,7 @@ export function AppShell({
   const displayName = nameOf({ name, email });
   const [sidebar, setSidebar] = useState<SidebarState>(() => sidebarFrom(preferences.uiState));
   const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_WIDTH_DEFAULT);
   const [unread, setUnread] = useState(inboxUnread);
   const migratedSidebar = useRef(false);
 
@@ -121,6 +131,8 @@ export function AppShell({
   useEffect(() => {
     try {
       setSidebarHidden(window.localStorage.getItem(SIDEBAR_HIDDEN_KEY) === "1");
+      const storedWidth = window.localStorage.getItem(SIDEBAR_WIDTH_KEY);
+      if (storedWidth) setSidebarWidth(clampSidebarWidth(Number(storedWidth)));
     } catch {
       // Storage can be unavailable; the sidebar simply stays visible.
     }
@@ -139,6 +151,43 @@ export function AppShell({
     return () => window.removeEventListener(TOGGLE_SIDEBAR_EVENT, toggle);
   }, []);
 
+  function startSidebarResize(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = sidebarWidth;
+    let latest = startWidth;
+    const previousCursor = document.body.style.cursor;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    function move(moveEvent: PointerEvent) {
+      latest = clampSidebarWidth(startWidth + moveEvent.clientX - startX);
+      setSidebarWidth(latest);
+    }
+    function up() {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.style.cursor = previousCursor;
+      document.body.style.userSelect = "";
+      try {
+        window.localStorage.setItem(SIDEBAR_WIDTH_KEY, String(latest));
+      } catch {
+        // Ignore storage failures; the width still applies for this session.
+      }
+    }
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  function resetSidebarWidth() {
+    setSidebarWidth(SIDEBAR_WIDTH_DEFAULT);
+    try {
+      window.localStorage.removeItem(SIDEBAR_WIDTH_KEY);
+    } catch {
+      // Ignore storage failures.
+    }
+  }
+
   function updateSidebar(next: SidebarState) {
     setSidebar(next);
     writeSidebarState(next);
@@ -150,7 +199,22 @@ export function AppShell({
     <TooltipProvider delayDuration={300}>
       <div className={cn("flex text-foreground", isSettings ? "min-h-screen bg-background" : "h-screen overflow-hidden bg-sidebar")}>
         {isSettings || sidebarHidden ? null : (
-        <aside className={cn("flex shrink-0 flex-col bg-sidebar", rail ? "w-12" : "w-60")}>
+        <aside
+          data-testid="app-sidebar"
+          className={cn("relative flex shrink-0 flex-col bg-sidebar", rail && "w-12")}
+          style={rail ? undefined : { width: sidebarWidth }}
+        >
+          {rail ? null : (
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize sidebar"
+              title="Drag to resize, double-click to reset"
+              onPointerDown={startSidebarResize}
+              onDoubleClick={resetSidebarWidth}
+              className="absolute inset-y-0 -right-1 z-20 w-2 cursor-col-resize"
+            />
+          )}
           <WorkspaceMenu name={workspaceName} logoUrl={logoUrl} isAdmin={role === "admin"} rail={rail} onSearch={openCommandMenu} onCompose={requestCompose} />
           <Sidebar rail={rail} userId={userId} teams={teams} isAdmin={role === "admin"} state={sidebar} onChange={updateSidebar} inboxUnread={unread} />
           <div className={cn("p-2", rail && "flex justify-center")}>

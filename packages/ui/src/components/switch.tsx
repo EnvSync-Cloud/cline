@@ -25,11 +25,11 @@ function Switch({
       disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
-        "relative h-5 w-9 shrink-0 rounded-full border border-border transition-colors disabled:opacity-50",
-        checked ? "bg-primary" : "bg-muted",
+        "relative h-5 w-9 shrink-0 rounded-full border border-transparent transition-colors disabled:opacity-50",
+        checked ? "bg-primary" : "bg-ink-muted/35 hover:bg-ink-muted/45",
       )}
     >
-      <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white transition-transform", checked ? "left-4" : "left-0.5")} />
+      <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-all", checked ? "left-4" : "left-0.5")} />
     </button>
   );
 }

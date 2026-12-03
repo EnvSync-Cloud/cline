@@ -23,6 +23,10 @@ export const ROUTES = [
   ["settings", "/settings/account/preferences"],
 ];
 
+const only = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
+// The Next.js dev-mode indicator floats over the sidebar footer; hide it in captures.
+const HIDE_DEV_OVERLAY = "nextjs-portal { display: none !important; }";
+
 mkdirSync(outDir, { recursive: true });
 const session = await createE2ESession({ hours: 1 });
 const browser = await chromium.launch();
@@ -30,7 +34,9 @@ try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark", deviceScaleFactor: 2, storageState: storageStateFor(session.token, baseURL) });
   const page = await context.newPage();
   for (const [name, path] of ROUTES) {
+    if (only && !only.has(name)) continue;
     await page.goto(new URL(path, baseURL).toString(), { waitUntil: "domcontentloaded", timeout: 120_000 });
+    await page.addStyleTag({ content: HIDE_DEV_OVERLAY });
     await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
     await page.waitForTimeout(800);
     const file = resolve(outDir, `${prefix}${name}.png`);
@@ -38,7 +44,8 @@ try {
     console.log(file);
   }
   const sidebar = page.locator("aside").first();
-  await page.goto(new URL("/my-issues", baseURL).toString(), { waitUntil: "domcontentloaded" });
+  await page.goto(new URL("/my-issues", baseURL).toString(), { waitUntil: "domcontentloaded", timeout: 120_000 });
+  await page.addStyleTag({ content: HIDE_DEV_OVERLAY });
   await page.waitForTimeout(800);
   if (await sidebar.count()) {
     await sidebar.screenshot({ path: resolve(outDir, `${prefix}sidebar.png`) });

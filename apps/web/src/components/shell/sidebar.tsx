@@ -5,6 +5,7 @@ import { cn, Popover, PopoverContent, PopoverTrigger } from "@cline/ui";
 import { ChevronDown, FileText, FolderKanban, Inbox, MoreHorizontal, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import { NavItem } from "./nav-item";
 import { SIDEBAR_ITEM_BY_ID, isItemShown, useSidebarPrefs } from "./sidebar-prefs";
 import { TeamTree } from "./team-tree";
@@ -17,7 +18,7 @@ export type SidebarState = {
   teamsOpen: Record<string, boolean>;
 };
 
-export const defaultSidebarState = (): SidebarState => ({ workspace: true, teams: true, teamsOpen: {} });
+const defaultSidebarState = (): SidebarState => ({ workspace: true, teams: true, teamsOpen: {} });
 
 export function readSidebarState(): SidebarState {
   if (typeof window === "undefined") return defaultSidebarState();
@@ -102,7 +103,7 @@ export function Sidebar({
     );
   }
   return (
-    <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-2">
+    <nav aria-label="Primary" className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-2 pt-1 [&>*]:shrink-0">
       {prefs.order.personal.map(renderItem)}
       <Section
         label="Workspace"
@@ -113,7 +114,7 @@ export function Sidebar({
         <>
           {prefs.order.workspace.map(renderItem)}
           <Popover>
-            <PopoverTrigger className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground">
+            <PopoverTrigger className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground">
               <MoreHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
               More
             </PopoverTrigger>
@@ -148,14 +149,14 @@ export function Sidebar({
 
 function Section({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
   return (
-    <button type="button" onClick={onToggle} className="group mt-4 flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-muted-foreground hover:text-foreground">
+    <button type="button" onClick={onToggle} aria-expanded={open} className="group mt-3.5 flex h-7 w-full items-center gap-1 rounded-md px-2 text-left text-[12px] font-medium text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground">
       {label}
-      <ChevronDown className={cn("h-3 w-3 transition-transform", !open && "-rotate-90")} />
+      <ChevronDown className={cn("h-3 w-3 opacity-70 transition-transform", !open && "-rotate-90")} />
     </button>
   );
 }
 
-function Rail({ href, label, active, icon, badge = 0 }: { href: string; label: string; active?: boolean; icon: React.ReactNode; badge?: number }) {
+function Rail({ href, label, active, icon, badge = 0 }: { href: string; label: string; active?: boolean; icon: ReactNode; badge?: number }) {
   return (
     <Link href={href} aria-label={badge > 0 ? `${label}, ${badge} unread` : label} className={cn("relative flex h-8 w-8 items-center justify-center rounded-md", active ? "bg-sidebar-accent text-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent")}>
       {icon}

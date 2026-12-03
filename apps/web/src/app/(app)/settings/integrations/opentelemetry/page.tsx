@@ -19,7 +19,7 @@ export default async function OpenTelemetryPage({ searchParams }: { searchParams
   const params = await searchParams;
   const status = await otelStatus().catch(() => ({ configured: false, baseUrl: "", hasAuth: false }));
   return (
-    <SettingsPage title="OpenTelemetry" description="Query a Jaeger, Tempo, or SigNoz compatible HTTP API. The optional auth header is stored encrypted and is never shown again.">
+    <SettingsPage title="OpenTelemetry" description="Query a Jaeger, Tempo, SigNoz, or ClickStack HTTP API. For ClickStack, use the UI origin and a personal API key. The auth header is stored encrypted and is never shown again.">
       {one(params.error) ? <p className="text-[13px] text-red-300">{one(params.error)}</p> : null}
       {one(params.saved) ? <p className="text-[13px] text-muted-foreground">Trace backend saved.</p> : null}
       {!status.configured ? (
@@ -27,11 +27,11 @@ export default async function OpenTelemetryPage({ searchParams }: { searchParams
           <p className="px-4 py-3 text-[13px] text-muted-foreground">No trace query backend is connected.</p>
         </SettingsSection>
       ) : null}
-      <SettingsSection title="Query backend" description="Use the API root, for example http://localhost:16686. Private hosts follow ALLOW_PRIVATE_MCP_HOSTS.">
+      <SettingsSection title="Query backend" description="Use the API root, for example http://localhost:16686 or your ClickStack URL. Private hosts follow ALLOW_PRIVATE_MCP_HOSTS.">
         <form action={saveOtelAction} className="flex flex-col gap-3 px-4 py-3">
           <label className="text-[12px] text-muted-foreground">
             Base URL
-            <input className={`${settingsInputClass} mt-1 block w-full`} name="baseUrl" defaultValue={status.baseUrl} placeholder="https://tempo.example" autoComplete="off" />
+            <input className={`${settingsInputClass} mt-1 block w-full`} name="baseUrl" defaultValue={status.baseUrl} placeholder="https://obs.example or https://tempo.example" autoComplete="off" />
           </label>
           <label className="text-[12px] text-muted-foreground">
             Auth header

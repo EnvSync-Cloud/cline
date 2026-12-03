@@ -67,7 +67,9 @@ fi
 mkdir -p tests/load/results
 status=0
 cleanup() {
-  node packages/config/with-root-env.mjs node tests/load/cleanup.mjs || true
+  purge_args=""
+  if [ "${LOAD_PURGE:-}" = "1" ]; then purge_args="--purge"; fi
+  node packages/config/with-root-env.mjs node tests/load/cleanup.mjs $purge_args || true
   remove_rabbit
 }
 trap cleanup EXIT

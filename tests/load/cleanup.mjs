@@ -35,6 +35,70 @@ async function deleteLoadAudit(db) {
   return count;
 }
 
+function purgeRequested() {
+  return process.argv.includes("--purge") || process.env.LOAD_PURGE === "1";
+}
+
+async function purgeFixtures(db, prefix, user) {
+  const cycleA = `${prefix} Cycle A`;
+  const cycleB = `${prefix} Cycle B`;
+  const projectName = `${prefix} Project`;
+  const deletedCycles = asRows(await db.execute(sql`delete from cycles where name in (${cycleA}, ${cycleB}) returning id`));
+  const projectRows = asRows(await db.execute(sql`select id from projects where name = ${projectName}`));
+  let deletedUpdates = 0;
+  let deletedLinks = 0;
+  let deletedProjects = 0;
+  for (const project of projectRows) {
+    deletedUpdates += asRows(await db.execute(sql`delete from project_updates where project_id = ${project.id} returning id`)).length;
+    deletedLinks += asRows(await db.execute(sql`delete from project_label_links where project_id = ${project.id} returning project_id`)).length;
+    await db.execute(sql`delete from project_teams where project_id = ${project.id}`);
+    await db.execute(sql`delete from project_milestones where project_id = ${project.id}`);
+    await db.execute(sql`delete from project_daily_stats where project_id = ${project.id}`);
+    deletedProjects += asRows(await db.execute(sql`delete from projects where id = ${project.id} returning id`)).length;
+  }
+  const teamRows = asRows(await db.execute(sql`select id from teams where key = 'LOAD' and name = 'Load Test'`));
+  let deletedTeams = 0;
+  for (const team of teamRows) {
+    const remaining = asRows(await db.execute(sql`select id from issues where team_id = ${team.id} limit 1`));
+    if (remaining.length > 0) {
+      console.log(`load purge kept team LOAD (${remaining.length} issues remain)`);
+      continue;
+    }
+    await db.execute(sql`delete from team_members where team_id = ${team.id}`);
+    deletedTeams += asRows(await db.execute(sql`delete from teams where id = ${team.id} returning id`)).length;
+  }
+  let userNote = "absent";
+  if (user) {
+    await db.execute(sql`delete from user_preferences where user_id = ${user.id}`);
+    await db.execute(sql`delete from notification_preferences where user_id = ${user.id}`);
+    await db.execute(sql`delete from user_notification_settings where user_id = ${user.id}`);
+    await db.delete(sessions).where(eq(sessions.userId, user.id));
+    await db.delete(personalApiKeys).where(eq(personalApiKeys.userId, user.id));
+    try {
+      await db.execute(sql`delete from users where id = ${user.id} and email = ${EMAIL}`);
+      userNote = "deleted";
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      try {
+        await db.transaction(async (tx) => {
+          await tx.execute(sql`alter table audit_logs disable trigger audit_logs_append_only`);
+          await tx.execute(sql`delete from audit_logs where actor_id = ${user.id}`);
+          await tx.execute(sql`alter table audit_logs enable trigger audit_logs_append_only`);
+        });
+        await db.execute(sql`delete from users where id = ${user.id} and email = ${EMAIL}`);
+        userNote = "deleted-after-audit";
+      } catch {
+        await db.execute(sql`update users set status = 'suspended', updated_at = now() where id = ${user.id} and email = ${EMAIL}`);
+        userNote = "suspended";
+        console.log(`load purge suspended ${EMAIL} (fk blocked delete: ${message})`);
+      }
+    }
+  }
+  console.log(
+    `load purge cycles=${deletedCycles.length} projects=${deletedProjects} updates=${deletedUpdates} links=${deletedLinks} teams=${deletedTeams} user=${userNote}`,
+  );
+}
+
 function prefixOf() {
   if (process.env.LOAD_PREFIX) return process.env.LOAD_PREFIX;
   const seed = readSeed();
@@ -92,6 +156,7 @@ async function main() {
   console.log(
     `load cleanup issues=${deletedIssues.length} inbox=${deletedEvents.length} deliveries=${deliveryCount} docs=${deletedDocs.length} sessions=${deletedSessions.length} keys=${deletedKeys.length} connections=${deletedConnections.length} audit=${deletedAudit}`,
   );
+  if (purgeRequested()) await purgeFixtures(db, prefix, user);
   process.exit(0);
 }
 

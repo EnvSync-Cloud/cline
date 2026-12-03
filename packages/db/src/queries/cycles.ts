@@ -1,7 +1,9 @@
 import { CYCLE_MAX_WEEKS } from "@cline/config/constants";
 import { planCycleWindows } from "@cline/helpers";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
-import { getDb } from "../client.js";
+import { getDb, type Database } from "../client.js";
+
+type CycleDb = Pick<Database, "select" | "insert" | "update">;
 import { cycles, cycleDailyStats, teamCycleSettings } from "../schema/cycles.js";
 import { issues } from "../schema/issues.js";
 import { workspaceSettings } from "../schema/settings.js";
@@ -34,8 +36,8 @@ function toCycle(row: typeof cycles.$inferSelect): CycleItem {
   };
 }
 
-async function workspaceTimeZone(): Promise<string> {
-  const [row] = await getDb().select({ timezone: workspaceSettings.timezone }).from(workspaceSettings).where(eq(workspaceSettings.id, 1)).limit(1);
+async function workspaceTimeZone(db: CycleDb = getDb()): Promise<string> {
+  const [row] = await db.select({ timezone: workspaceSettings.timezone }).from(workspaceSettings).where(eq(workspaceSettings.id, 1)).limit(1);
   const zone = row?.timezone || "UTC";
   try {
     Intl.DateTimeFormat("en-US", { timeZone: zone }).format(new Date());
@@ -126,8 +128,7 @@ export async function listTeamCycles(teamId?: string): Promise<CycleItem[]> {
   return rows.map(toCycle);
 }
 
-export async function rolloverCycle(cycleId: string): Promise<number> {
-  const db = getDb();
+export async function rolloverCycle(cycleId: string, db: CycleDb = getDb()): Promise<number> {
   const [cycle] = await db.select().from(cycles).where(eq(cycles.id, cycleId)).limit(1);
   if (!cycle?.teamId) return 0;
   const [settings] = await db.select().from(teamCycleSettings).where(eq(teamCycleSettings.teamId, cycle.teamId)).limit(1);
@@ -148,9 +149,8 @@ export async function rolloverCycle(cycleId: string): Promise<number> {
 }
 
 /** Creates the active cycle plus the configured upcoming count. Idempotent for the same window start. */
-export async function ensureUpcomingCycles(teamId?: string): Promise<number> {
-  const db = getDb();
-  const timeZone = await workspaceTimeZone();
+export async function ensureUpcomingCycles(teamId?: string, db: CycleDb = getDb()): Promise<number> {
+  const timeZone = await workspaceTimeZone(db);
   const teamRows = teamId
     ? await db.select({ id: teams.id, parentTeamId: teams.parentTeamId, inherit: teams.inherit }).from(teams).where(eq(teams.id, teamId))
     : await db.select({ id: teams.id, parentTeamId: teams.parentTeamId, inherit: teams.inherit }).from(teams);
@@ -200,7 +200,7 @@ export async function ensureUpcomingCycles(teamId?: string): Promise<number> {
       if (cycle.status === "completed" || !cycle.endsAt || cycle.endsAt.getTime() >= now.getTime()) continue;
       await db.update(cycles).set({ status: "completed", completedAt: now }).where(and(eq(cycles.id, cycle.id), ne(cycles.status, "completed")));
       cycle.status = "completed";
-      if (settings.rolloverUnfinished) await rolloverCycle(cycle.id);
+      if (settings.rolloverUnfinished) await rolloverCycle(cycle.id, db);
     }
   }
   return created;

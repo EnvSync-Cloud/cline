@@ -2,7 +2,7 @@ import type { WorkflowState } from "@cline/config";
 import { categoryToLegacyState, displayIssueKey, ISSUE_KEY_PREFIX, LEGACY_STATE_TO_CATEGORY, parseIssueKey, WORKFLOW_STATES } from "@cline/config/constants";
 import { assertEstimate, canTransition, generateKeyBetween, normalizeViewFilter, pickStateForLegacy, pointsForEstimate, wouldParentCycle } from "@cline/helpers";
 import { and, asc, desc, eq, exists, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
-import { getDb, type Database } from "../client.js";
+import { asRows, getDb, type Database } from "../client.js";
 import { emitIssueMutation, emitMentionScan, type IssueMutationOrigin } from "../hooks.js";
 import { cycles, issueLabels, issueProjects, issues, labels, users } from "../schema/index.js";
 import { oauthApps } from "../schema/oauth.js";
@@ -21,7 +21,7 @@ import { noteUsageSoon } from "./usage.js";
 import { defaultPlacement, listWorkspace } from "./workspace.js";
 
 type QueryExecutor = Pick<Database, "select" | "insert" | "update" | "delete">;
-type Writer = Pick<Database, "select" | "update">;
+type Writer = Pick<Database, "execute">;
 
 function iso(value: Date | null): string | null {
   return value ? value.toISOString() : null;
@@ -375,20 +375,141 @@ async function teamScale(teamId: string | null | undefined): Promise<"none" | "p
   return team?.estimateScale ?? "points";
 }
 
+/**
+ * Last statement of a team-move transaction. One round trip bumps `teams.issue_seq`
+ * and writes `issues.team_number`, so the hot-row lock is not held across earlier work
+ * or a follow-up update. CLN keeps team_number aligned with the global issue number.
+ */
 async function assignTeamNumber(tx: Writer, issueId: string, teamId: string, globalNumber: number): Promise<void> {
-  const [team] = await tx.select({ key: teams.key }).from(teams).where(eq(teams.id, teamId)).limit(1);
-  if (!team) return;
-  if (team.key === ISSUE_KEY_PREFIX) {
-    await tx.update(teams).set({ issueSeq: sql`GREATEST(${teams.issueSeq}, ${globalNumber})` }).where(eq(teams.id, teamId));
-    await tx.update(issues).set({ teamNumber: globalNumber }).where(eq(issues.id, issueId));
-    return;
-  }
-  const [row] = await tx
-    .update(teams)
-    .set({ issueSeq: sql`${teams.issueSeq} + 1` })
-    .where(eq(teams.id, teamId))
-    .returning({ issueSeq: teams.issueSeq });
-  await tx.update(issues).set({ teamNumber: row?.issueSeq ?? 1 }).where(eq(issues.id, issueId));
+  await tx.execute(sql`
+    WITH bumped AS (
+      UPDATE teams
+      SET issue_seq = CASE
+        WHEN key = ${ISSUE_KEY_PREFIX} THEN GREATEST(issue_seq, ${globalNumber})
+        ELSE issue_seq + 1
+      END
+      WHERE id = ${teamId}
+      RETURNING issue_seq, key
+    )
+    UPDATE issues
+    SET team_number = (
+      SELECT CASE WHEN key = ${ISSUE_KEY_PREFIX} THEN ${globalNumber} ELSE issue_seq END
+      FROM bumped
+    )
+    WHERE id = ${issueId}
+      AND EXISTS (SELECT 1 FROM bumped)
+  `);
+}
+
+type NewIssueRow = { id: string };
+
+/**
+ * One statement allocates `teams.issue_seq`, inserts the issue with `team_number`,
+ * and writes project, label, and activity rows. The team row lock is held only for
+ * that statement (until commit), not across extra round trips.
+ * CLN keeps team_number equal to the global issue number; other teams use issue_seq.
+ */
+async function insertIssueWithTeamNumber(
+  tx: Writer,
+  input: {
+    title: string;
+    description: string;
+    descriptionDocId: string;
+    state: WorkflowState;
+    activityState: WorkflowState;
+    priority: string;
+    rank: string;
+    cycleId: string | null;
+    assigneeId: string | null;
+    points: number | null;
+    estimate: string | null;
+    dueDate: string | null;
+    parentId: string | null;
+    completedAt: Date | null;
+    createdBy: string | null;
+    actorId: string | null;
+    source: string | null;
+    externalKey: string | null;
+    boardId: string | null;
+    teamId: string;
+    projectId: string | null;
+    workflowStateId: string | null;
+    labelIds: string[];
+  },
+): Promise<NewIssueRow | null> {
+  const labelCte = input.labelIds.length
+    ? sql`labeled AS (
+        INSERT INTO issue_labels (issue_id, label_id)
+        SELECT inserted.id, label_id
+        FROM inserted
+        CROSS JOIN unnest(ARRAY[${sql.join(
+          input.labelIds.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )}]) AS labels(label_id)
+        RETURNING issue_id
+      ),`
+    : sql``;
+  const created = JSON.stringify({ title: input.title, state: input.activityState });
+  const rows = asRows<NewIssueRow>(await tx.execute(sql`
+    WITH seq AS (
+      SELECT nextval(pg_get_serial_sequence('issues', 'number'))::integer AS n
+    ),
+    bumped AS (
+      UPDATE teams
+      SET issue_seq = CASE
+        WHEN key = ${ISSUE_KEY_PREFIX} THEN GREATEST(issue_seq, (SELECT n FROM seq))
+        ELSE issue_seq + 1
+      END
+      WHERE id = ${input.teamId}
+      RETURNING issue_seq, key
+    ),
+    inserted AS (
+      INSERT INTO issues (
+        number, title, description, description_doc_id, state, priority, rank,
+        cycle_id, assignee_id, points, estimate, due_date, parent_id, completed_at,
+        created_by, source, external_key, board_id, team_id, project_id, team_number, workflow_state_id
+      )
+      SELECT
+        seq.n,
+        ${input.title},
+        ${input.description},
+        ${input.descriptionDocId}::uuid,
+        ${input.state}::workflow_state,
+        ${input.priority},
+        ${input.rank},
+        ${input.cycleId}::uuid,
+        ${input.assigneeId}::uuid,
+        ${input.points},
+        ${input.estimate}::numeric,
+        ${input.dueDate}::date,
+        ${input.parentId}::uuid,
+        ${input.completedAt},
+        ${input.createdBy}::uuid,
+        ${input.source},
+        ${input.externalKey},
+        ${input.boardId}::uuid,
+        ${input.teamId}::uuid,
+        ${input.projectId}::uuid,
+        CASE WHEN bumped.key = ${ISSUE_KEY_PREFIX} THEN seq.n ELSE bumped.issue_seq END,
+        ${input.workflowStateId}::uuid
+      FROM seq
+      CROSS JOIN bumped
+      RETURNING id
+    ),
+    ${labelCte}
+    linked AS (
+      INSERT INTO issue_projects (issue_id, project_id, is_primary)
+      SELECT inserted.id, ${input.projectId}::uuid, true
+      FROM inserted
+      WHERE ${input.projectId}::uuid IS NOT NULL
+      RETURNING issue_id
+    )
+    INSERT INTO issue_activity (issue_id, actor_id, type, to_value)
+    SELECT inserted.id, ${input.actorId}::uuid, 'created', ${created}::jsonb
+    FROM inserted
+    RETURNING issue_id AS id
+  `));
+  return rows[0] ?? null;
 }
 
 export async function createIssue(input: {
@@ -437,45 +558,58 @@ export async function createIssue(input: {
       })
       .returning({ id: docs.id });
     if (!doc) throw new Error("Failed to create the issue description");
-    const [issue] = await tx
-      .insert(issues)
-      .values({
-        title: input.title,
-        descriptionDocId: doc.id,
-        state: storedState,
-        rank,
-        cycleId: input.cycleId ?? null,
-        assigneeId: input.assigneeId ?? null,
-        points: pointsForEstimate(estimate),
-        estimate: estimate == null ? null : String(estimate),
-        priority: input.priority || "none",
-        description: input.description ?? "",
-        dueDate: input.dueDate ?? null,
-        parentId: input.parentId ?? null,
-        completedAt: storedState === "Done" ? new Date() : null,
-        createdBy: input.createdBy ?? null,
-        source: input.source ?? null,
-        externalKey: input.externalKey ?? null,
-        boardId,
-        teamId,
-        projectId: input.projectId ?? null,
-        workflowStateId: workflowState?.id ?? null,
-      })
-      .returning({ id: issues.id, number: issues.number });
+    const issueValues = {
+      title: input.title,
+      descriptionDocId: doc.id,
+      state: storedState,
+      rank,
+      cycleId: input.cycleId ?? null,
+      assigneeId: input.assigneeId ?? null,
+      points: pointsForEstimate(estimate),
+      estimate: estimate == null ? null : String(estimate),
+      priority: input.priority || "none",
+      description: input.description ?? "",
+      dueDate: input.dueDate ?? null,
+      parentId: input.parentId ?? null,
+      completedAt: storedState === "Done" ? new Date() : null,
+      createdBy: input.createdBy ?? null,
+      source: input.source ?? null,
+      externalKey: input.externalKey ?? null,
+      boardId,
+      teamId,
+      projectId: input.projectId ?? null,
+      workflowStateId: workflowState?.id ?? null,
+    };
+    const issue = teamId
+      ? await insertIssueWithTeamNumber(tx, {
+          ...issueValues,
+          teamId,
+          state: storedState,
+          activityState: state,
+          actorId: input.actorId ?? input.createdBy ?? null,
+          labelIds: input.labelIds ?? [],
+        })
+      : (
+          await tx
+            .insert(issues)
+            .values(issueValues)
+            .returning({ id: issues.id, number: issues.number })
+        )[0];
     if (!issue) throw new Error("Failed to create the issue");
-    if (teamId) await assignTeamNumber(tx, issue.id, teamId, issue.number);
-    if (input.projectId) {
-      await tx.insert(issueProjects).values({ issueId: issue.id, projectId: input.projectId, isPrimary: true });
+    if (!teamId) {
+      if (input.projectId) {
+        await tx.insert(issueProjects).values({ issueId: issue.id, projectId: input.projectId, isPrimary: true });
+      }
+      if (input.labelIds && input.labelIds.length > 0) {
+        await tx.insert(issueLabels).values(input.labelIds.map((labelId) => ({ issueId: issue.id, labelId })));
+      }
+      await recordIssueActivity(tx, {
+        issueId: issue.id,
+        actorId: input.actorId ?? input.createdBy,
+        type: "created",
+        toValue: { title: input.title, state },
+      });
     }
-    if (input.labelIds && input.labelIds.length > 0) {
-      await tx.insert(issueLabels).values(input.labelIds.map((labelId) => ({ issueId: issue.id, labelId })));
-    }
-    await recordIssueActivity(tx, {
-      issueId: issue.id,
-      actorId: input.actorId ?? input.createdBy,
-      type: "created",
-      toValue: { title: input.title, state },
-    });
     return issue.id;
   });
   await notifyIssue(issueId);
@@ -564,6 +698,8 @@ export async function updateIssue(input: {
   if (input.boardId !== undefined) patch.boardId = input.boardId;
   if (input.teamId !== undefined && input.teamId !== existing.teamId) {
     patch.teamId = input.teamId;
+    // Clear first so the unique (team_id, team_number) index cannot collide before the new number is allocated.
+    patch.teamNumber = null;
     events.push({ type: "team", fromValue: { id: existing.teamId }, toValue: { id: input.teamId } });
   }
   if (input.projectId !== undefined && input.projectId !== existing.projectId) {
@@ -573,10 +709,6 @@ export async function updateIssue(input: {
   }
   await db.transaction(async (tx) => {
     await tx.update(issues).set(patch).where(eq(issues.id, input.id));
-    if (input.teamId !== undefined && input.teamId !== existing.teamId) {
-      if (input.teamId) await assignTeamNumber(tx, input.id, input.teamId, existing.number);
-      else await tx.update(issues).set({ teamNumber: null }).where(eq(issues.id, input.id));
-    }
     if (input.projectId !== undefined && input.projectId !== existing.projectId) {
       if (existing.projectId) {
         await tx.delete(issueProjects).where(and(eq(issueProjects.issueId, input.id), eq(issueProjects.projectId, existing.projectId), eq(issueProjects.isPrimary, true)));
@@ -595,6 +727,7 @@ export async function updateIssue(input: {
     for (const event of events) {
       await recordIssueActivity(tx, { issueId: input.id, actorId: input.actorId, type: event.type, fromValue: event.fromValue, toValue: event.toValue });
     }
+    if (input.teamId && input.teamId !== existing.teamId) await assignTeamNumber(tx, input.id, input.teamId, existing.number);
   });
   if (events.length > 0 || input.teamId !== undefined) await notifyIssue(input.id);
   const loaded = await getIssueById(input.id);

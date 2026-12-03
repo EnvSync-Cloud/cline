@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
-import { getDb } from "../client.js";
+import { getDb, type Database } from "../client.js";
+
+type Exec = Pick<Database, "execute">;
 
 export async function bumpProjectStats(projectIds: string[], kind: "completed" | "started"): Promise<void> {
   const ids = [...new Set(projectIds.filter(Boolean))];
@@ -32,8 +34,8 @@ export async function bumpCycleStats(cycleId: string | null, kind: "scope" | "st
   `);
 }
 
-export async function reconcileCycleStats(): Promise<void> {
-  await getDb().execute(sql`
+export async function reconcileCycleStats(db: Exec = getDb()): Promise<void> {
+  await db.execute(sql`
     INSERT INTO cycle_daily_stats (cycle_id, day, scope, started, completed)
     SELECT c.id, current_date,
       count(i.id)::int,
@@ -52,8 +54,8 @@ export async function reconcileCycleStats(): Promise<void> {
   `);
 }
 
-export async function reconcileDailyStats(): Promise<void> {
-  await getDb().execute(sql`
+export async function reconcileDailyStats(db: Exec = getDb()): Promise<void> {
+  await db.execute(sql`
     INSERT INTO project_daily_stats (project_id, day, scope_count, started_count, completed_count)
     SELECT project_id, current_date,
       count(DISTINCT issue_id)::int,

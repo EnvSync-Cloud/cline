@@ -79,6 +79,10 @@ function byRank<T extends { rank: string }>(items: T[]): T[] {
   return items.slice().sort((left, right) => (left.rank < right.rank ? -1 : left.rank > right.rank ? 1 : 0));
 }
 
+function byName<T extends { title?: string; name?: string }>(items: T[], key: "title" | "name"): T[] {
+  return items.slice().sort((left, right) => (left[key] ?? "").localeCompare(right[key] ?? "", undefined, { numeric: true, sensitivity: "base" }));
+}
+
 function rankAtEnd(items: { rank: string }[]) {
   const ordered = byRank(items);
   return generateKeyBetween(ordered.at(-1)?.rank ?? null, null);
@@ -92,11 +96,17 @@ function rankAfter<T extends { id: string; rank: string }>(items: T[], targetId:
 }
 
 function docSiblings(list: DocRecord[], folderId: string | null, parentId: string | null) {
-  return byRank(list.filter((doc) => (doc.folderId ?? null) === folderId && (doc.parentId ?? null) === parentId));
+  return byName(
+    list.filter((doc) => (doc.folderId ?? null) === folderId && (doc.parentId ?? null) === parentId),
+    "title",
+  );
 }
 
 function folderSiblings(list: FolderRecord[], parentId: string | null) {
-  return byRank(list.filter((folder) => (folder.parentId ?? null) === parentId));
+  return byName(
+    list.filter((folder) => (folder.parentId ?? null) === parentId),
+    "name",
+  );
 }
 
 function idList(items: { id: string }[]) {

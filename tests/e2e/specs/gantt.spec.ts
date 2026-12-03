@@ -1,6 +1,11 @@
 import { api, createIssue, expect, openPage, teamFor, test, trashIssue, uniqueTitle, type Issue } from "../fixtures";
 import type { Page } from "@playwright/test";
 
+/** Row labels and bars are both buttons whose names start with the issue key. */
+function scheduledBar(page: Page, key: string) {
+  return page.getByTestId("gantt-bar").and(page.getByRole("button", { name: new RegExp(`^${key} `) }));
+}
+
 async function useLayout(page: Page, mode: "Board" | "Gantt") {
   const radio = page.getByRole("radiogroup", { name: "Layout" }).getByRole("radio", { name: mode });
   if ((await radio.getAttribute("aria-checked")) === "true") return;
@@ -54,7 +59,7 @@ test.describe("gantt", () => {
   test("scheduled issue renders as a bar", async ({ page, request }) => {
     const team = await teamFor(request, "gantt");
     await openPage(page, `/teams/${team.key}/issues`);
-    await expect(page.getByRole("button", { name: new RegExp(`^${issue.key} `) })).toBeVisible();
+    await expect(scheduledBar(page, issue.key)).toBeVisible();
   });
 
   test("groups rows and shows counts", async ({ page, request }) => {
@@ -89,7 +94,7 @@ test.describe("gantt", () => {
     const due = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
     await api(request, "PATCH", `/api/v1/issues/${issue.id}`, { dueDate: due });
     await openPage(page, `/teams/${team.key}/issues`);
-    await expect(page.getByRole("button", { name: new RegExp(`^${issue.key} `) })).toBeVisible();
+    await expect(scheduledBar(page, issue.key)).toBeVisible();
   });
 
   test("switches back to Board", async ({ page, request }) => {

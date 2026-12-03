@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const SESSION_COOKIE = "cline_session";
 
-const PUBLIC_PREFIXES = ["/login", "/suspended", "/join", "/api/auth/login", "/api/auth/callback", "/api/auth/invite", "/api/auth/dev", "/api/auth/logout", "/api/auth/passkeys/login", "/api/auth/whoami", "/api/auth/calendar/callback", "/api/webhooks/", "/api/internal/cron/", "/api/v1", "/api/analytics", "/api/oauth/token", "/api/oauth/revoke", "/api/oauth/introspect", "/api/oauth/register", "/.well-known/oauth-authorization-server", "/oauth/authorize", "/p/"];
+const PUBLIC_PREFIXES = ["/login", "/suspended", "/join", "/api/health", "/api/auth/login", "/api/auth/callback", "/api/auth/invite", "/api/auth/dev", "/api/auth/logout", "/api/auth/passkeys/login", "/api/auth/whoami", "/api/auth/calendar/callback", "/api/webhooks/", "/api/internal/cron/", "/api/v1", "/api/analytics", "/api/oauth/token", "/api/oauth/revoke", "/api/oauth/introspect", "/api/oauth/register", "/.well-known/oauth-authorization-server", "/oauth/authorize", "/p/"];
 
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

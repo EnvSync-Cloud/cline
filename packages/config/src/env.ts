@@ -70,7 +70,7 @@ const envSchema = z.object({
   SYNC_PORT: intWithDefault(1234),
   APP_ORIGIN: requiredString("http://localhost:3000"),
   NEXT_PUBLIC_APP_URL: requiredString("http://localhost:3000"),
-  NEXT_PUBLIC_SYNC_URL: requiredString("ws://localhost:1234"),
+  NEXT_PUBLIC_SYNC_URL: requiredString("ws://localhost:1234/ws"),
   BOOTSTRAP_ADMIN_EMAIL: optionalString,
   /** "DCR registration" feature flag. Off unless set to 1/true/on/yes. */
   FEATURE_DCR_REGISTRATION: optionalString,

@@ -1,0 +1,285 @@
+# Production stack for Dokploy. Traefik (not nginx) publishes HTTP.
+# Postgres, Redis, and RabbitMQ have no host ports and no default passwords.
+# `docker compose config` fails closed until every `:?` variable is set.
+# Percent-encode POSTGRES_PASSWORD and RABBITMQ_DEFAULT_PASS when they contain @ : / % # ?.
+# NEXT_PUBLIC_* are image build-args. Changing them requires a rebuild.
+# See .env.dokploy.example. dokploy-network is external and is not created here;
+# `docker compose config` does not require that network to exist.
+
+x-database-url: &database-url "postgres://${POSTGRES_USER:?POSTGRES_USER is required}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB is required}"
+x-amqp-url: &amqp-url "amqp://${RABBITMQ_DEFAULT_USER:?RABBITMQ_DEFAULT_USER is required}:${RABBITMQ_DEFAULT_PASS:?RABBITMQ_DEFAULT_PASS is required}@rabbitmq:5672"
+
+x-service-env: &service-env
+  NODE_ENV: production
+  DATABASE_URL: *database-url
+  DATABASE_URL_UNPOOLED: *database-url
+  REDIS_URL: redis://redis:6379
+  UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
+  UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
+  AMQP_URL: *amqp-url
+  AMQP_PREFETCH: ${AMQP_PREFETCH:-10}
+  AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is required}
+  APP_ORIGIN: ${APP_ORIGIN:?APP_ORIGIN is required}
+  NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?NEXT_PUBLIC_APP_URL is required}
+  NEXT_PUBLIC_SYNC_URL: ${NEXT_PUBLIC_SYNC_URL:?NEXT_PUBLIC_SYNC_URL is required}
+  NEXT_PUBLIC_POSTHOG_KEY: ${NEXT_PUBLIC_POSTHOG_KEY:-}
+  NEXT_PUBLIC_POSTHOG_HOST: ${NEXT_PUBLIC_POSTHOG_HOST:-https://us.i.posthog.com}
+  POSTHOG_PROJECT_ID: ${POSTHOG_PROJECT_ID:-}
+  POSTHOG_PERSONAL_API_KEY: ${POSTHOG_PERSONAL_API_KEY:-}
+  POSTHOG_API_HOST: ${POSTHOG_API_HOST:-https://us.posthog.com}
+  R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+  R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+  R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+  R2_BUCKET_NAME: ${R2_BUCKET_NAME:-cline-media}
+  R2_ENDPOINT: ${R2_ENDPOINT:-}
+  R2_PUBLIC_BASE_URL: ${R2_PUBLIC_BASE_URL:-}
+  OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+  OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+  OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+  OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:-cline@example.com}
+  GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+  GITHUB_APP_PUBLIC_URL: ${GITHUB_APP_PUBLIC_URL:-}
+  GITHUB_OAUTH_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:-}
+  GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
+  BETTERSTACK_WEBHOOK_SECRET: ${BETTERSTACK_WEBHOOK_SECRET:-}
+  DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+  AUDIT_EMAIL_TO: ${AUDIT_EMAIL_TO:-}
+  CRON_SECRET: ${CRON_SECRET:-}
+  ALLOW_PRIVATE_MCP_HOSTS: ${ALLOW_PRIVATE_MCP_HOSTS:-}
+  FEATURE_DCR_REGISTRATION: ${FEATURE_DCR_REGISTRATION:-}
+  GOOGLE_CALENDAR_CLIENT_ID: ${GOOGLE_CALENDAR_CLIENT_ID:-}
+  GOOGLE_CALENDAR_CLIENT_SECRET: ${GOOGLE_CALENDAR_CLIENT_SECRET:-}
+  NOTION_CLIENT_ID: ${NOTION_CLIENT_ID:-}
+  NOTION_CLIENT_SECRET: ${NOTION_CLIENT_SECRET:-}
+  FIGMA_CLIENT_ID: ${FIGMA_CLIENT_ID:-}
+  FIGMA_CLIENT_SECRET: ${FIGMA_CLIENT_SECRET:-}
+  GOOGLE_SHEETS_CLIENT_ID: ${GOOGLE_SHEETS_CLIENT_ID:-}
+  GOOGLE_SHEETS_CLIENT_SECRET: ${GOOGLE_SHEETS_CLIENT_SECRET:-}
+  BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+  MCP_API_KEY: ${MCP_API_KEY:-}
+  MCP_ALLOWED_IPS: ${MCP_ALLOWED_IPS:-}
+  MCP_ACTOR_EMAIL: ${MCP_ACTOR_EMAIL:-}
+
+x-public-networks: &public-networks
+  - default
+  - dokploy-network
+
+services:
+  postgres:
+    image: paradedb/paradedb:latest
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - default
+    labels:
+      - traefik.enable=false
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    networks:
+      - default
+    labels:
+      - traefik.enable=false
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?RABBITMQ_DEFAULT_USER is required}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?RABBITMQ_DEFAULT_PASS is required}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - default
+    labels:
+      - traefik.enable=false
+
+  migrate:
+    build:
+      context: .
+      dockerfile: packages/db/Dockerfile
+    restart: "no"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: *database-url
+      DATABASE_URL_UNPOOLED: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - default
+    labels:
+      - traefik.enable=false
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?NEXT_PUBLIC_APP_URL is required}
+        NEXT_PUBLIC_SYNC_URL: ${NEXT_PUBLIC_SYNC_URL:?NEXT_PUBLIC_SYNC_URL is required}
+        NEXT_PUBLIC_POSTHOG_KEY: ${NEXT_PUBLIC_POSTHOG_KEY:-}
+        NEXT_PUBLIC_POSTHOG_HOST: ${NEXT_PUBLIC_POSTHOG_HOST:-https://us.i.posthog.com}
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      # Used only when R2 is unset. The named volume keeps those files across deploys.
+      LOCAL_UPLOAD_DIR: /app/apps/web/.local-uploads
+    volumes:
+      - web_uploads:/app/apps/web/.local-uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    expose:
+      - "3000"
+    networks: *public-networks
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-web.rule=Host(`${APP_HOST:?APP_HOST is required}`)"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-web.priority=1"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-web.entrypoints=websecure"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-web.tls=true"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-web.tls.certResolver=letsencrypt"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-web.service=${TRAEFIK_ROUTER_PREFIX:-cline}-web"
+      - "traefik.http.services.${TRAEFIK_ROUTER_PREFIX:-cline}-web.loadbalancer.server.port=3000"
+
+  sync:
+    build:
+      context: .
+      dockerfile: services/sync/Dockerfile
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      SYNC_PORT: "1234"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    expose:
+      - "1234"
+    networks: *public-networks
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:1234/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      # PathPrefix(/ws) is not stripped. Hocuspocus accepts /ws and /ws/.
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.rule=Host(`${APP_HOST:?APP_HOST is required}`) && PathPrefix(`/ws`)"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.priority=100"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.entrypoints=websecure"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.tls=true"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.tls.certResolver=letsencrypt"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.service=${TRAEFIK_ROUTER_PREFIX:-cline}-ws"
+      - "traefik.http.services.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.loadbalancer.server.port=1234"
+      - "traefik.http.services.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.loadbalancer.serverstransport=${TRAEFIK_ROUTER_PREFIX:-cline}-ws"
+      - "traefik.http.serverstransports.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.forwardingtimeouts.dialtimeout=30s"
+      - "traefik.http.serverstransports.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.forwardingtimeouts.responseheadertimeout=0s"
+      - "traefik.http.serverstransports.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.forwardingtimeouts.idleconntimeout=3600s"
+
+  mcp:
+    build:
+      context: .
+      dockerfile: services/mcp/Dockerfile
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      MCP_PORT: "3001"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    expose:
+      - "3001"
+    networks: *public-networks
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-mcp.rule=Host(`${APP_HOST:?APP_HOST is required}`) && PathPrefix(`/mcp`)"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-mcp.priority=100"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-mcp.entrypoints=websecure"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-mcp.tls=true"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-mcp.tls.certResolver=letsencrypt"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-mcp.service=${TRAEFIK_ROUTER_PREFIX:-cline}-mcp"
+      - "traefik.http.services.${TRAEFIK_ROUTER_PREFIX:-cline}-mcp.loadbalancer.server.port=3001"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-oauth.rule=Host(`${APP_HOST:?APP_HOST is required}`) && PathPrefix(`/.well-known/oauth-protected-resource`)"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-oauth.priority=110"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-oauth.entrypoints=websecure"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-oauth.tls=true"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-oauth.tls.certResolver=letsencrypt"
+      - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-oauth.service=${TRAEFIK_ROUTER_PREFIX:-cline}-mcp"
+
+networks:
+  dokploy-network:
+    external: true
+
+volumes:
+  postgres_data:
+  redis_data:
+  rabbitmq_data:
+  web_uploads:

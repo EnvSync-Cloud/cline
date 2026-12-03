@@ -8,7 +8,8 @@ import { AffineSchemas, LinkedWidgetUtils, PageEditorBlockSpecs } from "@blocksu
 import { effects as registerBlocks } from "@blocksuite/blocks/effects";
 import { effects as registerPresets } from "@blocksuite/presets/effects";
 import { AffineEditorContainer } from "@blocksuite/presets";
-import { DocCollection, Schema, Text, type Doc } from "@blocksuite/store";
+import { DocCollection, Schema, Text, type BlockModel, type Doc } from "@blocksuite/store";
+import { inlineRuns, looksLikeImportedMarkdown, parseMarkdownBlocks, type InlineRun, type MarkdownBlock } from "./markdown-blocks";
 import type { BlobSource } from "@blocksuite/sync";
 import { TWEMOJI_ASSET_BASE } from "@cline/config";
 import { docChannelName } from "@cline/helpers/channels";
@@ -129,13 +130,95 @@ function excerptsOf(doc: Doc): Record<string, string> {
   return excerpts;
 }
 
+function addMarkdownBlock(doc: Doc, parentId: string, block: MarkdownBlock) {
+  if (block.kind === "divider") {
+    doc.addBlock("affine:divider", {}, parentId);
+    return;
+  }
+  if (block.kind === "code") {
+    doc.addBlock("affine:code", { text: new Text(block.text), language: block.language, wrap: false, caption: "" }, parentId);
+    return;
+  }
+  if (block.kind === "paragraph") {
+    doc.addBlock("affine:paragraph", { type: block.type, text: richTextFromRuns(block.inlines), collapsed: false }, parentId);
+  }
+}
+
+function richTextFromRuns(runs: InlineRun[]): Text {
+  if (runs.length === 0) return new Text("");
+  return new Text(
+    runs.map((run) => {
+      const attributes: Record<string, unknown> = {};
+      if (run.bold) attributes.bold = true;
+      if (run.code) attributes.code = true;
+      if (run.link) attributes.link = run.link;
+      return Object.keys(attributes).length > 0 ? { insert: run.text, attributes } : { insert: run.text };
+    }),
+  );
+}
+
+function placeMarkdown(doc: Doc, noteId: string, blocks: MarkdownBlock[]) {
+  const stack: { depth: number; id: string }[] = [];
+  for (const block of blocks) {
+    if (block.kind !== "list") {
+      stack.length = 0;
+      addMarkdownBlock(doc, noteId, block);
+      continue;
+    }
+    while (stack.length > 0 && (stack[stack.length - 1]?.depth ?? 0) >= block.depth) stack.pop();
+    const parentId = stack.length > 0 ? stack[stack.length - 1]?.id ?? noteId : noteId;
+    const id = doc.addBlock(
+      "affine:list",
+      { type: block.type, text: richTextFromRuns(block.inlines), checked: block.checked, collapsed: false, order: block.order },
+      parentId,
+    );
+    stack.push({ depth: block.depth, id });
+  }
+}
+
+function noteModel(doc: Doc): BlockModel | null {
+  return doc.getBlockByFlavour("affine:note")[0] ?? null;
+}
+
+/** Turn a single imported markdown paragraph into headings, lists, and code blocks. Runs once. */
+function expandImportedMarkdown(doc: Doc) {
+  if (doc.readonly) return;
+  const note = noteModel(doc);
+  if (!note) return;
+  const content = note.children.filter((child) => child.flavour !== "affine:surface");
+  if (content.length !== 1) return;
+  const only = content[0];
+  if (!only || only.flavour !== "affine:paragraph") return;
+  const raw = only.text?.toString() ?? "";
+  if (!looksLikeImportedMarkdown(raw)) return;
+  const blocks = parseMarkdownBlocks(raw);
+  if (blocks.length < 2) return;
+  doc.transact(() => {
+    placeMarkdown(doc, note.id, blocks);
+    doc.deleteBlock(only);
+  });
+}
+
 function seedPage(doc: Doc, text: string, done: () => void) {
   doc.load(() => {
-    if (!doc.root) {
-      const pageId = doc.addBlock("affine:page", {});
-      doc.addBlock("affine:surface", {}, pageId);
-      const noteId = doc.addBlock("affine:note", {}, pageId);
-      doc.addBlock("affine:paragraph", text.trim() ? { text: new Text(text) } : {}, noteId);
+    try {
+      if (!doc.root) {
+        const pageId = doc.addBlock("affine:page", {});
+        doc.addBlock("affine:surface", {}, pageId);
+        const noteId = doc.addBlock("affine:note", {}, pageId);
+        const markdown = text.trim();
+        if (markdown && looksLikeImportedMarkdown(markdown)) placeMarkdown(doc, noteId, parseMarkdownBlocks(markdown));
+        else doc.addBlock("affine:paragraph", { type: "text", text: new Text(markdown) }, noteId);
+      } else {
+        expandImportedMarkdown(doc);
+      }
+    } catch {
+      if (!doc.root) {
+        const pageId = doc.addBlock("affine:page", {});
+        doc.addBlock("affine:surface", {}, pageId);
+        const noteId = doc.addBlock("affine:note", {}, pageId);
+        doc.addBlock("affine:paragraph", { type: "text", text: new Text(text) }, noteId);
+      }
     }
     done();
   });

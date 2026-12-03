@@ -1,6 +1,6 @@
 import type { WorkflowState } from "@cline/config";
 import { categoryToLegacyState, displayIssueKey, ISSUE_KEY_PREFIX, LEGACY_STATE_TO_CATEGORY, parseIssueKey, WORKFLOW_STATES } from "@cline/config/constants";
-import { assertEstimate, canTransition, generateKeyBetween, normalizeViewFilter, pickStateForLegacy, pointsForEstimate, wouldParentCycle } from "@cline/helpers";
+import { assertEstimate, canMoveToState, generateKeyBetween, normalizeViewFilter, pickStateForLegacy, pointsForEstimate, wouldParentCycle } from "@cline/helpers";
 import { and, asc, desc, eq, exists, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { asRows, getDb, type Database } from "../client.js";
 import { emitIssueMutation, emitMentionScan, type IssueMutationOrigin } from "../hooks.js";
@@ -829,7 +829,7 @@ export async function transitionIssue(input: {
   }
   const fromId = existing.workflowStateId;
   const same = fromId === target.id;
-  if (!same && fromId && workflow && !canTransition(workflow.transitions, fromId, target.id)) {
+  if (!same && workflow && !canMoveToState(workflow.states, workflow.transitions, fromId, target.id)) {
     if (enforce) throw new Error(`Cannot move this issue to ${target.name}.`);
     console.warn(`Skipped illegal transition for issue ${input.id} to ${target.name}`);
     return getIssueById(input.id);

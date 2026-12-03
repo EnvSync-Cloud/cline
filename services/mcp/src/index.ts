@@ -9,6 +9,7 @@ import {
   createFolder,
   createIssue,
   createPage,
+  deletePage,
   getBoardData,
   getDocById,
   getIssueDetail,
@@ -22,7 +23,7 @@ import {
 import { constantTimeEqual } from "@cline/helpers";
 import { recordAudit } from "@cline/integrations";
 import { z } from "zod";
-import { bindActor, currentActor, resolveActor, runWithActor, type McpActor } from "./actor.js";
+import { bindActor, currentActor, requireAdmin, resolveActor, runWithActor, type McpActor } from "./actor.js";
 import { registerIssueTools } from "./issue-tools.js";
 import { registerPlanningTools } from "./planning-tools.js";
 import { registerInboxSyncTools } from "./inbox-sync-tools.js";
@@ -293,6 +294,23 @@ function createMcpServer() {
         const doc = await updateDoc({ id, title, plainText, icon, teamId, projectId, updatedBy: actor.id });
         if (!doc) return failure(new Error("Document not found"));
         return jsonText(doc);
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+
+  server.tool(
+    "delete_doc",
+    "Delete a standalone document. Issue descriptions stay with their issues. Child documents must be moved first. Admin only.",
+    { id: z.string().uuid() },
+    async ({ id }) => {
+      try {
+        const actor = requireAdmin();
+        const removed = await deletePage(id);
+        if (!removed) return failure(new Error("Document not found"));
+        await recordAudit({ actorId: actor.id, action: "doc.deleted", entityType: "doc", entityId: removed.id, metadata: { title: removed.title } });
+        return jsonText(removed);
       } catch (error) {
         return failure(error);
       }

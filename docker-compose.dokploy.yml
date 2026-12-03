@@ -226,10 +226,6 @@ services:
       - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.tls.certResolver=letsencrypt"
       - "traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.service=${TRAEFIK_ROUTER_PREFIX:-cline}-ws"
       - "traefik.http.services.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.loadbalancer.server.port=1234"
-      - "traefik.http.services.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.loadbalancer.serverstransport=${TRAEFIK_ROUTER_PREFIX:-cline}-ws"
-      - "traefik.http.serverstransports.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.forwardingtimeouts.dialtimeout=30s"
-      - "traefik.http.serverstransports.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.forwardingtimeouts.responseheadertimeout=0s"
-      - "traefik.http.serverstransports.${TRAEFIK_ROUTER_PREFIX:-cline}-ws.forwardingtimeouts.idleconntimeout=3600s"
 
   mcp:
     build:

@@ -7,11 +7,11 @@ import { useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-export type PulseImage = { alt: string; url: string };
-export type PulseFile = { name: string; url: string; size: string | null };
-export type PulseChange = { label: string; value: string };
+type PulseImage = { alt: string; url: string };
+type PulseFile = { name: string; url: string; size: string | null };
+type PulseChange = { label: string; value: string };
 
-export type ParsedPulseBody = {
+type ParsedPulseBody = {
   text: string;
   images: PulseImage[];
   files: PulseFile[];
@@ -24,7 +24,7 @@ const CHANGE_RE = /^(?:[-*]\s*)?(Target date|Start date|Status|Health|Priority)\
 const FILE_EXT = /\.(pdf|docx?|xlsx?|pptx?|csv|zip|txt|json)$/i;
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
 
-export function parsePulseBody(markdown: string): ParsedPulseBody {
+function parsePulseBody(markdown: string): ParsedPulseBody {
   const images: PulseImage[] = [];
   const files: PulseFile[] = [];
   const changes: PulseChange[] = [];

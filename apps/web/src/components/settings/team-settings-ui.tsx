@@ -22,7 +22,7 @@ export function TeamBadge({ team, size = 18 }: { team: Pick<TeamLite, "name" | "
 }
 
 /** `‹ [icon] Team name` back link to the team's settings overview. */
-export function TeamCrumb({ team }: { team: TeamLite }) {
+function TeamCrumb({ team }: { team: TeamLite }) {
   return (
     <Link href={teamBase(team.key)} className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
       <ChevronLeft className="h-3.5 w-3.5" />

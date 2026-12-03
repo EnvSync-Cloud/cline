@@ -1,7 +1,7 @@
 export type MentionMember = { id: string; name: string | null; email: string; avatarUrl: string | null };
 
 /** Mirrors `mentionUserIds` in @cline/db: a handle is the full email, the email local part, or the name without spaces. */
-export function memberKeys(member: MentionMember): string[] {
+function memberKeys(member: MentionMember): string[] {
   const email = member.email.toLowerCase();
   const local = email.split("@")[0] ?? "";
   const name = (member.name ?? "").toLowerCase().replace(/\s+/g, "");
@@ -15,12 +15,12 @@ export function mentionHandle(member: MentionMember, members: MentionMember[]): 
   return clash ? member.email : local;
 }
 
-export function resolveMention(handle: string, members: MentionMember[]): MentionMember | null {
+function resolveMention(handle: string, members: MentionMember[]): MentionMember | null {
   const key = handle.toLowerCase();
   return members.find((member) => memberKeys(member).includes(key)) ?? null;
 }
 
-export type MentionQuery = { start: number; end: number; query: string };
+type MentionQuery = { start: number; end: number; query: string };
 
 /** The `@query` the caret is currently inside, when the `@` starts the text or follows whitespace or an opening bracket. */
 export function findMentionQuery(value: string, caret: number): MentionQuery | null {
@@ -51,7 +51,7 @@ export function filterMembers(members: MentionMember[], query: string, limit = 8
 
 const MENTION_PATTERN = /(?<![\w@])@([A-Za-z0-9._%+-]+(?:@[A-Za-z0-9.-]+\.[A-Za-z]{2,})?)/g;
 
-export type MentionPart = { type: "text"; text: string } | { type: "mention"; text: string; member: MentionMember };
+type MentionPart = { type: "text"; text: string } | { type: "mention"; text: string; member: MentionMember };
 
 /** Splits text on `@handle` tokens that belong to a workspace member; unknown handles stay plain text. */
 export function splitMentions(text: string, members: MentionMember[]): MentionPart[] {

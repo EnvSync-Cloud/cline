@@ -20,11 +20,11 @@ const FILTER_FIELDS = [
 
 export type FilterField = (typeof FILTER_FIELDS)[number];
 export type FilterOp = "eq" | "neq" | "in" | "not_in" | "within" | "before" | "is";
-export type FilterClause = { field: FilterField; op: FilterOp; value: unknown };
-export type ViewFilter = { all?: FilterClause[]; any?: FilterClause[] };
+type FilterClause = { field: FilterField; op: FilterOp; value: unknown };
+type ViewFilter = { all?: FilterClause[]; any?: FilterClause[] };
 
 /** `7d` or `2w` → day count. Inlined so this client module never imports `@cline/helpers`. */
-export function windowToDays(value: unknown): number | null {
+function windowToDays(value: unknown): number | null {
   if (typeof value !== "string") return null;
   const match = /^(\d+)([dw])$/.exec(value.trim());
   if (!match?.[1] || !match[2]) return null;
@@ -104,7 +104,7 @@ function eq(actual: string | null | undefined, expected: string, op: FilterOp): 
   return op === "neq" || op === "not_in" ? !has : has;
 }
 
-export function rowMatchesClause(row: ViewListRow, clause: DraftClause | FilterClause, meId: string): boolean {
+function rowMatchesClause(row: ViewListRow, clause: DraftClause | FilterClause, meId: string): boolean {
   const raw = clause.value === "me" ? meId : clause.value;
   const op = clause.op;
 
@@ -156,14 +156,6 @@ export function rowMatchesClause(row: ViewListRow, clause: DraftClause | FilterC
 export function rowMatchesView(row: ViewListRow, view: ViewItem, clauses: DraftClause[], meId: string): boolean {
   const active = clauses.length > 0 ? clauses : implicitClauses(view);
   return active.every((clause) => !clause.value && clause.field !== "hasAssignee" ? true : rowMatchesClause(row, clause, meId));
-}
-
-export function draftEquals(a: DraftClause[], b: DraftClause[]): boolean {
-  if (a.length !== b.length) return false;
-  return a.every((clause, index) => {
-    const other = b[index];
-    return other && clause.field === other.field && clause.op === other.op && clause.value === other.value;
-  });
 }
 
 export function windowLabel(value: string): string {

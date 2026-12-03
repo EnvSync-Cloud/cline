@@ -15,21 +15,6 @@ export function ProjectGlyph({ icon, color, size = 14, className }: { icon?: str
   );
 }
 
-export function ProjectTile({ icon, color, size = 32 }: { icon?: string | null; color?: string | null; size?: number }) {
-  const tint = color || "#5e6ad2";
-  return (
-    <span className="inline-flex shrink-0 items-center justify-center rounded-md" style={{ width: size, height: size, background: `${tint}26` }}>
-      {isProjectIconToken(icon) ? (
-        <ProjectIconSvg token={icon} color={tint} size={Math.round(size * 0.55)} />
-      ) : icon ? (
-        <Emoji value={icon} className="text-lg leading-none" />
-      ) : (
-        <ProjectGlyph color={tint} size={Math.round(size * 0.55)} />
-      )}
-    </span>
-  );
-}
-
 const HEALTH_COLOR: Record<string, string> = { on_track: "#4cb782", at_risk: "#f2994a", off_track: "#eb5757" };
 export const HEALTH_LABEL: Record<string, string> = { on_track: "On track", at_risk: "At risk", off_track: "Off track", none: "No updates" };
 

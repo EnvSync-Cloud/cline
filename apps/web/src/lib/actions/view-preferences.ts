@@ -21,13 +21,6 @@ export async function setViewPreferenceAction(contextKey: string, patch: Omit<Vi
   return merged;
 }
 
-export async function getViewPreferenceAction(contextKey: string): Promise<ViewPreference | null> {
-  const user = await actor();
-  if (!isContextKey(contextKey)) return null;
-  const current = await getPreferences(user.id);
-  return readViewPrefs(current.uiState)[contextKey] ?? null;
-}
-
 /** Minimal workflow index for cross-board canonical status resolution (ids, names, categories, order). */
 export async function loadWorkflowIndexAction(): Promise<{ id: string; name: string; states: { id: string; name: string; category: string; position: number }[] }[]> {
   await actor();

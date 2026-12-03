@@ -8,7 +8,7 @@ import { installNotificationDelivery } from "./notify.js";
 
 let installed = false;
 
-export function installPhase5(): void {
+export function installInboxSync(): void {
   if (installed) return;
   installed = true;
   installNotificationDelivery();

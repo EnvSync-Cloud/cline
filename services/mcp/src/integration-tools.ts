@@ -11,7 +11,7 @@ function text(value: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(value) }] };
 }
 
-export function registerPhase9Tools(server: McpServer): void {
+export function registerIntegrationTools(server: McpServer): void {
   server.tool("list_integration_providers", "List integration providers and connection status. No secrets.", {}, async () => {
     const catalog = await providerCatalog();
     const statuses = await listProviderStatuses();

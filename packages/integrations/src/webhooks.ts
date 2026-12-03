@@ -177,7 +177,7 @@ export async function dispatchAgentEvent(event: {
   if (config.connectorId) await runConnector(config.connectorId, event.appId, event.actorId, event.issueId, payload);
 }
 
-export function installPhase7(): void {
+export function installAgentHooks(): void {
   if (installed) return;
   installed = true;
   registerAgentEvent(async (event) => {

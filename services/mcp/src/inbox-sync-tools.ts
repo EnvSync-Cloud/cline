@@ -83,7 +83,7 @@ async function resolveIssueId(issue: string): Promise<string> {
   return detail.issue.id;
 }
 
-export function registerPhase5Tools(server: McpServer) {
+export function registerInboxSyncTools(server: McpServer) {
   server.tool("list_inbox", "List the signed-in user's inbox for the Priority or Other tab.", { tab: z.enum(["priority", "other"]).optional() }, async ({ tab }) => read(() => listInbox(requireUser().id, tab === "other" ? "other" : "priority")));
   server.tool("unread_count", "Count unread inbox notifications for the signed-in user.", {}, async () => read(() => unreadCount(requireUser().id)));
   server.tool("mark_notification_read", "Mark one of your notifications read or unread.", { id: uuid, read: z.boolean().optional() }, async ({ id, read }) => write(read === false ? "notification.unread" : "notification.read", "notification", id, () => markNotificationRead(id, requireUser().id, read !== false)));

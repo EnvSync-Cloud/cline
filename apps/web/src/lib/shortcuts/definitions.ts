@@ -43,7 +43,7 @@ export type ShortcutId =
   | "inbox-done"
   | "inbox-read";
 
-export type ShortcutDefinition = {
+type ShortcutDefinition = {
   id: ShortcutId;
   group: ShortcutGroup;
   label: string;

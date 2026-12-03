@@ -57,7 +57,7 @@ export function CycleList({
   const showTeam = !team;
 
   return (
-    <section className="flex h-screen min-w-0 flex-1 flex-col">
+    <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex h-11 shrink-0 items-center gap-1.5 border-b border-white/[0.06] px-4 text-[13px]">
         {team ? (
           <>

@@ -18,8 +18,8 @@ export * from "./otel.js";
 export * from "./oidc.js";
 export * from "./fanout.js";
 export * from "./posthog.js";
-export { installPhase5 } from "./phase5.js";
-export { attemptWebhookDelivery, dispatchAgentEvent, installPhase7, runWebhookJob } from "./webhooks.js";
+export { installInboxSync } from "./inbox-sync.js";
+export { attemptWebhookDelivery, dispatchAgentEvent, installAgentHooks, runWebhookJob } from "./webhooks.js";
 export {
   __setRetryTiersForTest,
   assertWebhookTopology,
@@ -35,12 +35,12 @@ export {
   startWebhookWorker,
   webhookQueueStatus,
 } from "./rabbitmq.js";
-import { installPhase5 } from "./phase5.js";
-import { installPhase7 } from "./webhooks.js";
+import { installInboxSync } from "./inbox-sync.js";
+import { installAgentHooks } from "./webhooks.js";
 import { installIntegrationOutbound } from "./providers/install.js";
 
-installPhase5();
-installPhase7();
+installInboxSync();
+installAgentHooks();
 installIntegrationOutbound();
 
 export { getProvider, listProviders } from "./providers/registry.js";

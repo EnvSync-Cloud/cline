@@ -10,7 +10,7 @@ import { relativeTime, type Thread } from "./doc-comment-threads";
 
 const CARD = "w-[280px] rounded-xl border bg-surface-raised shadow-[0_10px_32px_rgba(0,0,0,0.5)]";
 
-export function InlineComposer({
+function InlineComposer({
   placeholder,
   autoFocus = false,
   onSubmit,

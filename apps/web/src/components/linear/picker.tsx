@@ -4,8 +4,8 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Check } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-export type PickerOption = { id: string; label: string; icon?: ReactNode; hint?: ReactNode; keywords?: string[] };
-export type PickerGroup = { heading?: string; options: PickerOption[] };
+type PickerOption = { id: string; label: string; icon?: ReactNode; hint?: ReactNode; keywords?: string[] };
+type PickerGroup = { heading?: string; options: PickerOption[] };
 
 /**
  * Linear command popover: search input with a shortcut hint at the right, grouped

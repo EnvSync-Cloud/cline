@@ -8,7 +8,7 @@ import { Check, Pipette, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useProjectRunner } from "./use-project-runner";
 
-export const PROJECT_COLORS = [
+const PROJECT_COLORS = [
   { name: "Gray", value: "#95a2b3" },
   { name: "Slate", value: "#6b7280" },
   { name: "Indigo", value: "#5e6ad2" },

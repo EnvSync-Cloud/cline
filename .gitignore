@@ -52,3 +52,8 @@ apps/web/.local-uploads/
 # k6 load-test seed (contains a PAT and session) and result dumps
 tests/load/.seed.json
 tests/load/results/
+
+# Playwright
+tests/e2e/.auth/
+test-results/
+playwright-report/

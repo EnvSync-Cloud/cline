@@ -53,7 +53,7 @@ export function isCanonicalKey(value: unknown): value is CanonicalKey {
 }
 
 /** Heuristic fallback for states that carry no category (legacy columns, imported names). */
-export function canonicalFromName(name: string | null | undefined): CanonicalKey {
+function canonicalFromName(name: string | null | undefined): CanonicalKey {
   const value = (name ?? "").toLowerCase();
   if (value.includes("cancel") || value.includes("duplicate") || value.includes("won't") || value.includes("wont")) return "canceled";
   if (value.includes("done") || value.includes("complete") || value.includes("released") || value.includes("shipped") || value.includes("closed")) return "completed";
@@ -62,7 +62,7 @@ export function canonicalFromName(name: string | null | undefined): CanonicalKey
   return "unstarted";
 }
 
-export type NormalizedStatus = {
+type NormalizedStatus = {
   canonicalKey: CanonicalKey;
   canonicalLabel: string;
   nativeStateId: string | null;
@@ -74,7 +74,7 @@ export type NormalizedStatus = {
   differs: boolean;
 };
 
-export type StatusInput = {
+type StatusInput = {
   workflowStateId?: string | null;
   workflowStateName?: string | null;
   statusName?: string | null;
@@ -100,7 +100,7 @@ export function normalizeIssueStatus(issue: StatusInput, workflowMap?: WorkflowM
   };
 }
 
-export type CanonicalTransition =
+type CanonicalTransition =
   | { ok: true; toStateId: string | null; legacyState: WorkflowState; nativeLabel: string; workflowName: string | null }
   | { ok: false; reason: string };
 

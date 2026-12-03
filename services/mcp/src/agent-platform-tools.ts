@@ -21,12 +21,12 @@ import {
   updateOAuthApp,
 } from "@cline/db";
 import { agentPatchError } from "@cline/helpers";
-import { installPhase7, recordAudit, replayDlq, webhookQueueStatus } from "@cline/integrations";
+import { installAgentHooks, recordAudit, replayDlq, webhookQueueStatus } from "@cline/integrations";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { requireAdmin, requireUser } from "./actor.js";
 
-installPhase7();
+installAgentHooks();
 
 const uuid = z.string().uuid();
 
@@ -61,7 +61,7 @@ function friendly(error: unknown): Error {
   return error instanceof Error ? error : new Error("Tool failed");
 }
 
-export function registerPhase7Tools(server: McpServer) {
+export function registerAgentPlatformTools(server: McpServer) {
   server.tool("delegate_issue", "Delegate an issue to an enabled agent app. The human assignee stays the same.", { issueId: z.string().min(1), appId: uuid }, async ({ issueId, appId }) => {
     try {
       const actor = requireUser();

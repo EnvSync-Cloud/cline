@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "overnight/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "24"
+  PNPM_VERSION: "9.15.4"
+
+jobs:
+  checks:
+    name: Typecheck, build and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build packages
+        run: pnpm build:packages
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Unit tests
+        run: pnpm test:unit
+
+  e2e:
+    name: Playwright E2E
+    needs: checks
+    # Playwright 1.55 has no ubuntu26.04 host deps; ubuntu-latest is 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: paradedb/paradedb:latest
+        env:
+          POSTGRES_USER: cline
+          POSTGRES_PASSWORD: cline
+          POSTGRES_DB: cline
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cline -d cline"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      CI: "true"
+      DATABASE_URL: postgres://cline:cline@localhost:5432/cline
+      DATABASE_URL_UNPOOLED: postgres://cline:cline@localhost:5432/cline
+      REDIS_URL: redis://localhost:6379
+      AUTH_SECRET: ci-only-auth-secret-not-for-production-use-0123456789
+      APP_ORIGIN: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: "1"
+      E2E_BASE_URL: http://localhost:3000
+      E2E_START_SERVER: "1"
+      E2E_SERVER_COMMAND: pnpm --filter web start
+      # This job only. One shared demo principal can exceed API_RATE_LIMIT (120/60s) when the suite is fast.
+      E2E_RELAX_RATE_LIMIT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:packages
+      - name: Migrate database
+        run: pnpm db:migrate
+      - name: Prepare E2E admin
+        run: node tests/e2e/support/ci-prepare.mjs
+      - name: Seed demo workspace
+        run: pnpm db:seed && pnpm db:seed:demo
+      - name: Build web app
+        run: pnpm --filter web build
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run Playwright
+        run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

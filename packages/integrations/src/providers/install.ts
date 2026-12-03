@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { getIssueById, registerIssueMutationHook } from "@cline/db";
 import { isAmqpEnabled, publishOutbound, registerOutboundHandler, type WebhookEnvelope } from "../rabbitmq.js";
-import { getProvider, listProviders } from "./registry.js";
+import { getProvider } from "./registry.js";
 import { loadCredentials, resolveExternalOnIssueClose } from "./shared.js";
 import { installDiscordOutbound, notifyDiscordIssue } from "./discord.js";
 import { runTriggerRules } from "./triggerdev.js";
@@ -73,8 +73,4 @@ export async function dispatchInbound(provider: string, event: string, payload: 
     meta: creds.meta,
     webhookSecret: creds.webhookSecret,
   });
-}
-
-export function providerSlugs(): string[] {
-  return listProviders().map((provider) => provider.slug);
 }

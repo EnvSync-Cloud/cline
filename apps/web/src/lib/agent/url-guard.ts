@@ -8,7 +8,7 @@ function blockedHostname(host: string): boolean {
 }
 
 /** Ollama may call a loopback or LAN host. Everyone else follows the MCP private-host rule. */
-export function agentAllowsPrivateHost(preset: AgentPreset): boolean {
+function agentAllowsPrivateHost(preset: AgentPreset): boolean {
   if (preset === "ollama") return true;
   if (process.env.ALLOW_PRIVATE_MCP_HOSTS === "1") return true;
   return process.env.NODE_ENV !== "production";

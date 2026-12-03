@@ -23,12 +23,22 @@ function prune(now: number) {
 }
 
 /**
+ * E2E_RELAX_RATE_LIMIT=1|true|on|yes skips the window. The Playwright E2E job is what sets it.
+ * Bracket access stays a runtime read after the Next server bundle is built.
+ */
+function e2eRateLimitRelaxed(): boolean {
+  const value = (process.env["E2E_RELAX_RATE_LIMIT"] ?? "").trim().toLowerCase();
+  return value === "1" || value === "true" || value === "on" || value === "yes";
+}
+
+/**
  * Fixed window. Redis is used when `store.available` is true.
  * The get-then-set window can overshoot by a few concurrent requests; the in-memory map is the fallback.
  */
 export async function takeRateLimit(input: { key: string; limit?: number; windowSeconds?: number; store?: RateLimitStore | null }): Promise<RateLimitResult> {
   const limit = input.limit ?? API_RATE_LIMIT;
   const windowSeconds = input.windowSeconds ?? API_RATE_WINDOW_SECONDS;
+  if (e2eRateLimitRelaxed()) return { allowed: true, limit, remaining: limit, retryAfter: 0 };
   const now = Date.now();
   const store = input.store?.available ? input.store : null;
   if (store) {

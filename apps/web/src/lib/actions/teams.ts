@@ -2,7 +2,7 @@
 
 import type { EstimateScale, TeamInherit, TeamVisibility } from "@cline/config";
 import { ESTIMATE_SCALES, TEAM_VISIBILITY } from "@cline/config";
-import { addTeamMember, archiveTeam, createTeam, moveTeam, removeTeamMember, setTeamMemberRole, updateTeam } from "@cline/db";
+import { addTeamMember, createTeam, moveTeam, removeTeamMember, setTeamMemberRole, updateTeam } from "@cline/db";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { audit, requireAdmin } from "../action-context";
@@ -84,14 +84,6 @@ export async function moveTeamAction(teamId: string, parentTeamId: string | null
   const parent = parentTeamId ? z.string().uuid().parse(parentTeamId) : null;
   await moveTeam(id, parent);
   await audit("team.moved", "team", id, { parentTeamId: parent });
-  refresh();
-}
-
-export async function archiveTeamAction(teamId: string) {
-  await requireAdmin();
-  const id = z.string().uuid().parse(teamId);
-  await archiveTeam(id);
-  await audit("team.archived", "team", id);
   refresh();
 }
 

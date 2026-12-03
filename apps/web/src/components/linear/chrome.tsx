@@ -82,10 +82,6 @@ export function GhostButton({ className, ...props }: ButtonHTMLAttributes<HTMLBu
 export const pillButtonClass =
   "inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-accent/40 px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50 [&_svg]:h-3.5 [&_svg]:w-3.5";
 
-export function PillButton({ className, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" className={cn(pillButtonClass, className)} {...props} />;
-}
-
 export function Initials({ name, url, size = 18, className }: { name: string | null | undefined; url?: string | null; size?: number; className?: string }) {
   const source = (name || "?").trim();
   const parts = source.split(/[\s@._-]+/).filter(Boolean);

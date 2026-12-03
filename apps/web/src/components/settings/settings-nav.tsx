@@ -122,7 +122,7 @@ const GROUPS: { label: string; icon: LucideIcon; admin?: boolean; items: NavItem
   },
 ];
 
-export type SettingsNavTeam = { id: string; key: string; name: string; color: string };
+type SettingsNavTeam = { id: string; key: string; name: string; color: string };
 
 export function SettingsNav({ isAdmin, teams = [] }: { isAdmin: boolean; teams?: SettingsNavTeam[] }) {
   const pathname = usePathname();

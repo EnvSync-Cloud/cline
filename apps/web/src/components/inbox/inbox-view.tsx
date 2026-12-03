@@ -2,7 +2,9 @@
 
 import { markInboxDoneAction, markInboxReadAction, snoozeInboxAction } from "@/lib/actions";
 import type { InboxItem } from "@cline/db";
-import { Button, toast } from "@cline/ui";
+import { PillTab, TopBar } from "@/components/linear/chrome";
+import { Button, cn, toast } from "@cline/ui";
+import { Inbox as InboxIcon, MailOpen } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -69,27 +71,34 @@ export function InboxView({
   }
 
   return (
-    <div className="flex h-screen min-h-0">
-      <section className="flex w-[22rem] shrink-0 flex-col border-r border-border">
-        <header className="flex h-12 items-center gap-2 border-b border-border px-3">
-          <h1 className="text-sm font-medium">Inbox</h1>
-          <Link href="/inbox?tab=priority" className={tab === "priority" ? "text-xs underline" : "text-xs text-muted-foreground"}>
+    <div className="flex h-full min-h-0 flex-1">
+      <section className="flex w-[22rem] shrink-0 flex-col border-r border-border/70">
+        <TopBar>
+          <h1 className="font-medium text-foreground">Inbox</h1>
+        </TopBar>
+        <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border/70 px-3">
+          <PillTab href="/inbox?tab=priority" active={tab === "priority"}>
             Priority
-          </Link>
-          <Link href="/inbox?tab=other" className={tab === "other" ? "text-xs underline" : "text-xs text-muted-foreground"}>
+          </PillTab>
+          <PillTab href="/inbox?tab=other" active={tab === "other"}>
             Other
-          </Link>
-        </header>
+          </PillTab>
+        </div>
         <ul className="min-h-0 flex-1 overflow-y-auto">
-          {items.length === 0 ? <li className="px-3 py-6 text-xs text-muted-foreground">Nothing in this tab.</li> : null}
+          {items.length === 0 ? (
+            <li className="flex flex-col items-center gap-2 px-6 py-16 text-center text-[13px] text-muted-foreground">
+              <InboxIcon className="h-5 w-5 opacity-60" aria-hidden />
+              <span>{tab === "priority" ? "No priority notifications" : "Nothing else in your inbox"}</span>
+            </li>
+          ) : null}
           {items.map((item) => {
             const title = item.issueKey ? `${item.issueKey} ${item.issueTitle ?? ""}` : payloadText(item.payload, "title") || item.type.replaceAll("_", " ");
             return (
               <li key={item.id}>
-                <Link href={`/inbox?tab=${tab}&id=${item.id}`} className={`flex gap-2 border-b border-border px-3 py-2 text-left text-xs hover:bg-accent ${item.id === selectedId ? "bg-accent" : ""}`}>
-                  <span className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${item.readAt ? "bg-transparent" : "bg-primary"}`} />
+                <Link href={`/inbox?tab=${tab}&id=${item.id}`} className={cn("flex gap-2.5 border-b border-border/50 px-3 py-2.5 text-left text-[12px] transition-colors hover:bg-accent/60", item.id === selectedId && "bg-accent")}>
+                  <span className={cn("mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full", item.readAt ? "bg-transparent" : "bg-primary")} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px]">{title}</span>
+                    <span className={cn("block truncate text-[13px]", item.readAt ? "text-muted-foreground" : "font-medium text-foreground")}>{title}</span>
                     <span className="block truncate text-muted-foreground">
                       {item.actorName || item.actorEmail || "Cline"} · {item.type.replaceAll("_", " ")} · {new Date(item.createdAt).toLocaleString()}
                     </span>
@@ -100,9 +109,9 @@ export function InboxView({
           })}
         </ul>
       </section>
-      <section className="min-w-0 flex-1 overflow-y-auto">
+      <section className="flex min-w-0 flex-1 flex-col overflow-y-auto">
         {selected ? (
-          <div className="flex items-center gap-2 border-b border-border px-4 py-2">
+          <div className="flex h-11 items-center gap-1 border-b border-border/70 px-3">
             <Button size="sm" variant="ghost" onClick={() => void run(() => markInboxDoneAction(selected.id))}>
               Done
             </Button>
@@ -112,7 +121,7 @@ export function InboxView({
             <Button size="sm" variant="ghost" onClick={() => void run(() => markInboxReadAction(selected.id, Boolean(selected.readAt)))}>
               {selected.readAt ? "Mark unread" : "Mark read"}
             </Button>
-            <span className="text-[11px] text-muted-foreground">j/k move · e done · u unread</span>
+            <span className="ml-auto text-[11px] text-muted-foreground">j/k move · e done · u unread</span>
           </div>
         ) : null}
         {children ? (
@@ -123,7 +132,10 @@ export function InboxView({
             <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{payloadText(selected.payload, "body") || "No extra detail."}</p>
           </article>
         ) : (
-          <p className="px-6 py-8 text-sm text-muted-foreground">Select a notification.</p>
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-[13px] text-muted-foreground">
+            <MailOpen className="h-6 w-6 opacity-50" aria-hidden />
+            <span>{items.length === 0 ? "You're all caught up" : "Select a notification to read it"}</span>
+          </div>
         )}
       </section>
     </div>

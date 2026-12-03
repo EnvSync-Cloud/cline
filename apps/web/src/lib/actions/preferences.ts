@@ -1,17 +1,7 @@
 "use server";
 
 import { notificationPrefSchema, notificationSettingsSchema, preferencesPatchSchema, profilePatchSchema } from "@cline/config";
-import {
-  findMediaById,
-  getNotificationPrefs,
-  getNotificationSettings,
-  getPreferences,
-  getProfile,
-  setNotificationPref,
-  updateNotificationSettings,
-  updatePreferences,
-  updateProfile,
-} from "@cline/db";
+import { findMediaById, setNotificationPref, updateNotificationSettings, updatePreferences, updateProfile } from "@cline/db";
 import { revalidatePath } from "next/cache";
 import { audit, actor } from "../action-context";
 
@@ -67,15 +57,4 @@ export async function updateNotificationSettingsAction(input: unknown) {
   const saved = await updateNotificationSettings(user.id, patch);
   await audit("notification_settings.updated", "user", user.id, { fields: Object.keys(patch) });
   return saved;
-}
-
-export async function loadAccountSettingsAction() {
-  const user = await viewer();
-  const [preferences, profile, notifications, settings] = await Promise.all([
-    getPreferences(user.id),
-    getProfile(user.id),
-    getNotificationPrefs(user.id),
-    getNotificationSettings(user.id),
-  ]);
-  return { preferences, profile, notifications, settings };
 }

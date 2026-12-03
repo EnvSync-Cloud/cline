@@ -73,7 +73,7 @@ import {
 /** Icons a project can use. Stored in `projects.icon` as `icon:<key>`; anything else is treated as an emoji. */
 export const PROJECT_ICON_PREFIX = "icon:";
 
-export type ProjectIconCategory = { label: string; icons: { key: string; label: string; Icon: LucideIcon }[] };
+type ProjectIconCategory = { label: string; icons: { key: string; label: string; Icon: LucideIcon }[] };
 
 function entry(key: string, label: string, Icon: LucideIcon) {
   return { key, label, Icon };
@@ -176,7 +176,7 @@ export function isProjectIconToken(value: string | null | undefined): value is s
   return Boolean(value && value.startsWith(PROJECT_ICON_PREFIX));
 }
 
-export function projectIconKey(value: string | null | undefined): string | null {
+function projectIconKey(value: string | null | undefined): string | null {
   return isProjectIconToken(value) ? value.slice(PROJECT_ICON_PREFIX.length) : null;
 }
 

@@ -2,7 +2,7 @@ import { usesAnthropicApi } from "./presets";
 import { providerHeaders, safeProviderMessage, type ResolvedAgentProvider } from "./provider";
 import { joinProviderUrl } from "./url-guard";
 
-export type AgentToolSpec = {
+type AgentToolSpec = {
   name: string;
   description: string;
   parameters: {
@@ -11,7 +11,7 @@ export type AgentToolSpec = {
   };
 };
 
-export const AGENT_TOOLS: AgentToolSpec[] = [
+const AGENT_TOOLS: AgentToolSpec[] = [
   {
     name: "search_issues",
     description: "Search issues the user can see. Filters combine with AND.",
@@ -80,7 +80,7 @@ export type TranscriptItem =
   | { role: "assistant_tools"; content: string; calls: ToolCall[] }
   | { role: "tool"; id: string; name: string; content: string };
 
-export type CompleteResult =
+type CompleteResult =
   | { kind: "ok"; text: string; toolCalls: ToolCall[] }
   | { kind: "error"; code: "unauthorized" | "network" | "provider"; message: string }
   | { kind: "tools_rejected" }
@@ -88,7 +88,7 @@ export type CompleteResult =
 
 const TEXT_CAP = 20_000;
 
-export function toolsRejected(body: string): boolean {
+function toolsRejected(body: string): boolean {
   return /tool_choice|"tools"|function[_\s-]?call|does not support tools|tools? (is|are) not supported|unknown parameter:? ['"]?tools/i.test(body);
 }
 

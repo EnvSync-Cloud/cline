@@ -4,13 +4,10 @@ import type { WorkflowState } from "@cline/config";
 import {
   addIssueResource,
   createBoard,
-  createCycle,
   createIssue,
-  createLabel,
   createProject,
   createView,
   deleteIssueTimeEntry,
-  getBoardData,
   getIssueById,
   getIssueByKey,
   getIssueDetail,
@@ -33,10 +30,6 @@ import {
 import { revalidatePath } from "next/cache";
 import { captureServerEvent } from "../analytics/server";
 import { actor, actorId, audit } from "../action-context";
-
-export async function loadBoard() {
-  return getBoardData();
-}
 
 export async function getIssueAction(idOrKey: string) {
   await actorId();
@@ -139,22 +132,6 @@ export async function setIssueLabelsAction(issueId: string, labelIds: string[]) 
   revalidatePath("/");
   revalidatePath("/issues", "layout");
   return issue;
-}
-
-export async function createCycleAction(name: string) {
-  const userId = await actorId();
-  const cycle = await createCycle({ name });
-  captureServerEvent(userId, "cycle_created", { cycleId: cycle.id, name: cycle.name, teamId: cycle.teamId });
-  revalidatePath("/");
-  return cycle;
-}
-
-export async function createLabelAction(name: string) {
-  await actorId();
-  const label = await createLabel({ name });
-  await audit("label.created", "label", label.id, { name: label.name });
-  revalidatePath("/");
-  return label;
 }
 
 export async function createBoardAction(input: { name: string; teamId?: string | null }) {

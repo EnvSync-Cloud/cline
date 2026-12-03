@@ -4,14 +4,8 @@ import { usePreferences } from "@/components/providers/preferences-provider";
 import { Emoji, EmojiPicker as GlyphPicker } from "@cline/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-export const DOC_EMOJIS = ["📄", "📝", "📌", "✅", "💡", "🚀", "🧪", "📅", "✨", "🔥", "💬", "🎯", "📁", "📂", "🗂️", "📚", "⭐", "🏠", "🔧", "🐛", "📎", "🧠", "📦", "🧭", "🎨", "🔒"];
-
 export function pageIcon(icon: string | null | undefined) {
   return icon || "📄";
-}
-
-export function folderIcon(icon: string | null | undefined) {
-  return icon || "📁";
 }
 
 export function EmojiPicker({

@@ -1,6 +1,6 @@
 "use server";
 
-import { archiveLabel, createLabel, deleteLabel, listLabels, mergeLabels, updateLabel, type LabelRecord } from "@cline/db";
+import { archiveLabel, createLabel, deleteLabel, mergeLabels, updateLabel } from "@cline/db";
 import { revalidatePath } from "next/cache";
 import { actorId, audit } from "../action-context";
 
@@ -9,11 +9,6 @@ function refresh() {
   revalidatePath("/settings/issues/labels");
   revalidatePath("/settings/projects/labels");
   revalidatePath("/issues", "layout");
-}
-
-export async function listLabelsAction(includeArchived = true): Promise<LabelRecord[]> {
-  await actorId();
-  return listLabels({ scope: "issue", includeArchived });
 }
 
 export async function createLabelRecordAction(input: { name: string; color?: string; description?: string; parentId?: string | null; scope?: "issue" | "project" }) {

@@ -3,7 +3,7 @@ import type { ProviderDefinition } from "./types.js";
 
 const NOTION_VERSION = "2022-06-28";
 
-export type NotionPreview = {
+type NotionPreview = {
   title: string;
   icon: string | null;
   lastEdited: string | null;

@@ -4,11 +4,11 @@ import { extractPlainText, parseDocChannelName, verifyWsToken } from "@cline/hel
 import { Database } from "@hocuspocus/extension-database";
 import { Redis as PresenceRedis } from "@hocuspocus/extension-redis";
 import { Server, type Extension } from "@hocuspocus/server";
-import { installPhase5, installPhase7, isAmqpEnabled, startWebhookWorker } from "@cline/integrations";
+import { installAgentHooks, installInboxSync, isAmqpEnabled, startWebhookWorker } from "@cline/integrations";
 import { Redis as IORedis } from "ioredis";
 
-installPhase5();
-installPhase7();
+installInboxSync();
+installAgentHooks();
 
 const env = getEnv();
 

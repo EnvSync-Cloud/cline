@@ -10,12 +10,12 @@ import { useState } from "react";
 import { SettingsRow, SettingsSection, settingsButtonClass, settingsInputClass, settingsPrimaryButtonClass } from "./settings-card";
 import { TeamSubpage, type TeamLite } from "./team-settings-ui";
 
-export type StatusRow = { id: string; name: string; category: WorkflowCategory; color: string; position: number; isInitial: boolean };
+type StatusRow = { id: string; name: string; category: WorkflowCategory; color: string; position: number; isInitial: boolean };
 
 const TITLES: Record<WorkflowCategory, string> = { backlog: "Backlog", unstarted: "Unstarted", started: "Started", completed: "Completed", canceled: "Canceled" };
 
 /** Linear-style status glyph per workflow category, tinted with the status colour. */
-export function StatusGlyph({ category, color }: { category: WorkflowCategory; color: string }) {
+function StatusGlyph({ category, color }: { category: WorkflowCategory; color: string }) {
   const common = { width: 14, height: 14, viewBox: "0 0 14 14", fill: "none", "aria-hidden": true } as const;
   if (category === "backlog")
     return (

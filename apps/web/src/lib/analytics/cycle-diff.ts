@@ -1,10 +1,10 @@
 import { captureServerEvent } from "./server";
 
-export type CycleSnap = { id: string; name: string; status: string; teamId: string | null };
+type CycleSnap = { id: string; name: string; status: string; teamId: string | null };
 
 type CycleEvent = { name: "cycle_created" | "cycle_started" | "cycle_completed"; props: { cycleId: string; name: string; teamId: string | null; status: string } };
 
-export function diffCycles(before: CycleSnap[], after: CycleSnap[]): CycleEvent[] {
+function diffCycles(before: CycleSnap[], after: CycleSnap[]): CycleEvent[] {
   const previous = new Map(before.map((cycle) => [cycle.id, cycle]));
   const events: CycleEvent[] = [];
   for (const cycle of after) {

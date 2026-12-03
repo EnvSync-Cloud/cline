@@ -3,7 +3,7 @@ import { recordAudit } from "../fanout.js";
 import { linkExternal, safeFetch } from "./shared.js";
 import type { ProviderDefinition } from "./types.js";
 
-export type FigmaPreview = {
+type FigmaPreview = {
   name: string;
   thumbnail: string | null;
   key: string;

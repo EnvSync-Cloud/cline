@@ -408,6 +408,8 @@ type NewIssueRow = { id: string };
  * and writes project, label, and activity rows. The team row lock is held only for
  * that statement (until commit), not across extra round trips.
  * CLN keeps team_number equal to the global issue number; other teams use issue_seq.
+ * `completedAt` is bound as an ISO string. Drizzle's postgres.js adapter replaces the
+ * timestamptz serializer with a passthrough, so a Date parameter reaches Buffer.byteLength and throws.
  */
 async function insertIssueWithTeamNumber(
   tx: Writer,
@@ -483,7 +485,7 @@ async function insertIssueWithTeamNumber(
         ${input.estimate}::numeric,
         ${input.dueDate}::date,
         ${input.parentId}::uuid,
-        ${input.completedAt},
+        ${iso(input.completedAt)}::timestamptz,
         ${input.createdBy}::uuid,
         ${input.source},
         ${input.externalKey},

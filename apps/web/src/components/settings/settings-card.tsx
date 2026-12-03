@@ -83,7 +83,7 @@ export function SettingsSwitch({ checked, onCheckedChange, label, disabled }: { 
       onClick={() => onCheckedChange(!checked)}
       className={cn(
         "relative h-[18px] w-[32px] shrink-0 rounded-full transition-colors disabled:opacity-50",
-        checked ? "bg-[#5e6ad2]" : "bg-line-strong hover:bg-line-strong",
+        checked ? "bg-[#5e6ad2]" : "bg-ink-muted/35 hover:bg-ink-muted/45",
       )}
     >
       <span className={cn("absolute top-[2px] h-[14px] w-[14px] rounded-full bg-white shadow-sm transition-all", checked ? "left-[16px]" : "left-[2px]")} />

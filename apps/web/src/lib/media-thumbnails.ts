@@ -2,8 +2,8 @@ import { uploadStoredObject, type StoredObject } from "@cline/integrations";
 import sharp from "sharp";
 
 export const THUMBNAIL_CONTENT_TYPE = "image/webp";
-export const THUMBNAIL_MAX_EDGE = 200;
-export const THUMBNAIL_QUALITY = 75;
+const THUMBNAIL_MAX_EDGE = 200;
+const THUMBNAIL_QUALITY = 75;
 
 const RASTER_IMAGE = /^image\/(png|jpe?g|gif|webp|avif|bmp|tiff)$/i;
 
@@ -22,7 +22,7 @@ export async function bufferStoredObject(stored: StoredObject): Promise<Buffer> 
 }
 
 /** Resize to a max 200px WebP. `pages: 1` keeps the first frame of animated GIF/WebP. Returns null for SVG, PDF, or corrupt bytes. */
-export async function generateMediaThumbnail(body: Buffer): Promise<Buffer | null> {
+async function generateMediaThumbnail(body: Buffer): Promise<Buffer | null> {
   try {
     return await sharp(body, { pages: 1 })
       .resize(THUMBNAIL_MAX_EDGE, THUMBNAIL_MAX_EDGE, { fit: "inside", withoutEnlargement: true })

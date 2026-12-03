@@ -1,6 +1,6 @@
 import { cn } from "@cline/ui";
 
-export type StatusKind = "backlog" | "todo" | "progress" | "done" | "canceled";
+type StatusKind = "backlog" | "todo" | "progress" | "done" | "canceled";
 
 export function statusKind(name: string): StatusKind {
   const value = name.toLowerCase();

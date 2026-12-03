@@ -15,7 +15,6 @@ import {
   createRelease,
   createView,
   createWorkflow,
-  cycleBurnup,
   deleteDeployScript,
   deleteProjectMilestone,
   deleteProjectStatus,
@@ -25,20 +24,10 @@ import {
   ensureUpcomingCycles,
   listTeamCycles,
   getIssueById,
-  getProject,
   getWorkspaceSettings,
-  getTeamCycleSettings,
   linkSubInitiative,
-  listDeployBindings,
-  listDeployRuns,
-  listDeployScripts,
-  listInitiatives,
   listMilestonesForProjects,
-  listProjectMilestones,
-  listProjectStatuses,
-  listProjectTemplates,
   listReleases,
-  listWorkflows,
   markReleaseReleased,
   removeReleaseIssue,
   resolveWorkflow,
@@ -465,37 +454,6 @@ export async function loadIssueDeliveryAction(issueId: string) {
     milestones,
     bindings,
   };
-}
-
-export async function loadWorkspaceCatalogAction() {
-  const user = await actor();
-  const [workflows, statuses, templates, scripts, bindings, runs, initiatives, releases] = await Promise.all([
-    listWorkflows(),
-    listProjectStatuses(),
-    listProjectTemplates(),
-    user.role === "admin" ? listDeployScripts() : Promise.resolve([]),
-    user.role === "admin" ? listDeployBindings() : Promise.resolve([]),
-    user.role === "admin" ? listDeployRuns() : Promise.resolve([]),
-    listInitiatives(),
-    listReleases(),
-  ]);
-  return { workflows, statuses, templates, scripts, bindings, runs, initiatives, releases };
-}
-
-export async function loadProjectExtrasAction(projectId: string) {
-  await actorId();
-  const [project, milestones] = await Promise.all([getProject(projectId), listProjectMilestones(projectId)]);
-  return { project, milestones };
-}
-
-export async function loadCycleChartAction(cycleId: string) {
-  await actorId();
-  return cycleBurnup(cycleId);
-}
-
-export async function loadTeamCycleSettingsAction(teamId: string) {
-  await actorId();
-  return getTeamCycleSettings(teamId);
 }
 
 export async function setIssueMilestoneAction(issueId: string, projectId: string, milestoneId: string | null, links: { projectId: string; milestoneId?: string | null; isPrimary?: boolean }[]) {

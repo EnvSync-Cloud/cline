@@ -19,12 +19,12 @@ function NameField({ name, isAdmin }: { name: string; isAdmin: boolean }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
   const [error, setError] = useState<string | null>(null);
-  if (!isAdmin) return <span className="truncate text-sm font-medium text-foreground">{name}</span>;
+  if (!isAdmin) return <span className="min-w-0 flex-1 truncate px-1 text-[13px] font-semibold text-foreground">{name}</span>;
   if (!editing) {
     return (
       <button
         type="button"
-        className="min-w-0 flex-1 truncate rounded px-1 text-left text-sm font-medium text-foreground hover:bg-sidebar-accent"
+        className="min-w-0 flex-1 truncate rounded px-1 py-0.5 text-left text-[13px] font-semibold text-foreground hover:bg-sidebar-accent"
         onClick={() => {
           setDraft(name);
           setError(null);
@@ -83,9 +83,9 @@ export function WorkspaceMenu({
     <span className="flex h-5 w-5 items-center justify-center rounded bg-primary text-[10px] font-semibold text-primary-foreground">{initials(name)}</span>
   );
   return (
-    <div className={cn("flex h-12 items-center gap-1 border-b border-sidebar-border", rail ? "justify-center" : "px-2")}>
+    <div data-testid="workspace-block" className={cn("flex h-[52px] shrink-0 items-center gap-1 pt-1", rail ? "justify-center" : "pl-3 pr-2")}>
       <DropdownMenu>
-        <DropdownMenuTrigger className="rounded-md p-1 hover:bg-sidebar-accent" aria-label="Workspace menu">
+        <DropdownMenuTrigger className="-ml-1 shrink-0 rounded-md p-1 hover:bg-sidebar-accent" aria-label="Workspace menu">
           {mark}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-52">
@@ -119,10 +119,10 @@ export function WorkspaceMenu({
       {rail ? null : <NameField name={name} isAdmin={isAdmin} />}
       {rail ? null : (
         <>
-          <button type="button" aria-label="Search" onClick={onSearch} className="rounded-md p-1.5 text-muted-foreground hover:bg-sidebar-accent hover:text-foreground">
+          <button type="button" aria-label="Search" onClick={onSearch} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground">
             <Search className="h-3.5 w-3.5" />
           </button>
-          <button type="button" aria-label="New issue" onClick={onCompose} className="rounded-md p-1.5 text-muted-foreground hover:bg-sidebar-accent hover:text-foreground">
+          <button type="button" aria-label="New issue" onClick={onCompose} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar-accent/40 text-foreground/80 shadow-[0_1px_1px_rgba(0,0,0,0.25)] hover:bg-sidebar-accent hover:text-foreground">
             <PenLine className="h-3.5 w-3.5" />
           </button>
         </>

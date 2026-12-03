@@ -18,7 +18,10 @@
     "db:migrate": "pnpm --filter @cline/db db:migrate",
     "db:seed": "pnpm --filter @cline/db db:seed",
     "db:seed:demo": "pnpm --filter @cline/db db:seed:demo",
-    "lint": "pnpm -r --if-present lint"
+    "lint": "pnpm -r --if-present lint",
+    "test:unit": "tsx --test \"packages/*/src/**/*.test.ts\" \"apps/web/src/**/*.test.ts\"",
+    "test:e2e": "playwright test",
+    "test": "pnpm test:unit && pnpm test:e2e"
   },
   "engines": {
     "node": ">=22"
@@ -27,5 +30,10 @@
     "overrides": {
       "@blocksuite/icons": "2.1.75"
     }
+  },
+  "devDependencies": {
+    "@playwright/test": "1.55.0",
+    "postgres": "3.4.7",
+    "tsx": "^4"
   }
 }

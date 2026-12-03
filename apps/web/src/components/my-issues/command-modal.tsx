@@ -12,7 +12,7 @@ import type { IssueRow, MyIssuesData } from "./types";
 
 export type BulkStep = "root" | "assign" | "status" | "priority" | "project" | "labels" | "estimate" | "team";
 
-export const ROOT_ACTIONS: { step: BulkStep | "unassign"; label: string; icon: ComponentType<{ className?: string }>; keys: string[] }[] = [
+const ROOT_ACTIONS: { step: BulkStep | "unassign"; label: string; icon: ComponentType<{ className?: string }>; keys: string[] }[] = [
   { step: "assign", label: "Assign to...", icon: UserPlus, keys: ["A"] },
   { step: "unassign", label: "Un-assign from me", icon: UserMinus, keys: ["I"] },
   { step: "status", label: "Change status...", icon: CircleDot, keys: ["S"] },

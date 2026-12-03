@@ -7,7 +7,7 @@ import type { ProviderDefinition } from "./types.js";
 
 const SUBDOMAIN = /^[a-z0-9-]+$/;
 
-export function zendeskBase(subdomain: string): string {
+function zendeskBase(subdomain: string): string {
   const host = subdomain.trim().toLowerCase();
   if (!SUBDOMAIN.test(host)) throw new Error("Zendesk subdomain must match ^[a-z0-9-]+$.");
   return `https://${host}.zendesk.com`;

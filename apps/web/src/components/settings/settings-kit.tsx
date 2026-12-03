@@ -11,7 +11,7 @@ export const settingsMenuClass = "rounded-[8px] border border-line-strong bg-sur
 export const settingsMenuItemClass =
   "flex h-[30px] cursor-pointer select-none items-center gap-2 rounded-[5px] px-2 text-[13px] text-ink outline-none hover:bg-line focus:bg-line data-[highlighted]:bg-line data-[disabled]:pointer-events-none data-[disabled]:opacity-40 [&_svg]:h-[14px] [&_svg]:w-[14px]";
 export const settingsMenuHintClass = "ml-auto pl-3 text-[12px] text-ink-faint";
-export const settingsMenuSeparatorClass = "-mx-1 my-1 h-px bg-line";
+const settingsMenuSeparatorClass = "-mx-1 my-1 h-px bg-line";
 export const settingsTextareaClass =
   "w-full rounded-md border border-line bg-surface-raised px-2.5 py-2 text-[13px] leading-relaxed text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 hover:border-line-strong focus:border-[#5e6ad2] focus:ring-1 focus:ring-[#5e6ad2]/40";
 export const settingsGhostButtonClass =
@@ -63,15 +63,6 @@ export function SettingsList({ children, className }: { children: ReactNode; cla
   return <div className={cn("overflow-hidden rounded-[8px] border border-line bg-surface-raised", className)}>{children}</div>;
 }
 
-export function SettingsListHeader({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  return (
-    <div className="flex h-9 items-center justify-between gap-2 border-b border-line bg-surface-raised px-3 text-[12px] font-medium text-muted-foreground">
-      <div className="flex min-w-0 items-center gap-2">{children}</div>
-      {action}
-    </div>
-  );
-}
-
 export function SettingsEmpty({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center gap-1 px-6 py-12 text-center">
@@ -91,7 +82,7 @@ export function SettingsSearch({ value, onChange, placeholder }: { value: string
   );
 }
 
-export type RowAction = { label: string; icon?: ReactNode; hint?: string; onSelect: () => void; danger?: boolean; disabled?: boolean; separator?: boolean };
+type RowAction = { label: string; icon?: ReactNode; hint?: string; onSelect: () => void; danger?: boolean; disabled?: boolean; separator?: boolean };
 
 /** Hover `...` menu, right-aligned. */
 export function RowMenu({ actions, label = "Actions", alwaysVisible }: { actions: RowAction[]; label?: string; alwaysVisible?: boolean }) {
@@ -163,7 +154,7 @@ export function ColorPicker({ value, onChange, label = "Color" }: { value: strin
   );
 }
 
-export type PillOption = { value: string; label: string; icon?: ReactNode; hint?: string };
+type PillOption = { value: string; label: string; icon?: ReactNode; hint?: string };
 
 /** Compact Linear property pill (Status / Priority / Assignee …) with a searchable popover. */
 export function PropertyPill({

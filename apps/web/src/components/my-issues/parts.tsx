@@ -2,8 +2,6 @@ import { cn } from "@cline/ui";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 
-export const INDIGO = "#5e6ad2";
-
 export function SelectBox({ checked, onChange, className }: { checked: boolean; onChange: (next: boolean, shift: boolean) => void; className?: string }) {
   return (
     <button
@@ -46,7 +44,7 @@ export function KeyCap({ children }: { children: ReactNode }) {
   return <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[5px] border border-white/[0.1] bg-white/[0.05] px-1 font-sans text-[11px] leading-none text-muted-foreground">{children}</kbd>;
 }
 
-export function initials(name: string): string {
+function initials(name: string): string {
   return (
     name
       .split(/[\s@._-]+/)

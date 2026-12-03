@@ -11,10 +11,6 @@ let identified = "";
 let lastPage = "";
 const docEditedAt = new Map<string, number>();
 
-export function analyticsConfigured(): boolean {
-  return KEY.length > 0;
-}
-
 export function initAnalytics(): void {
   if (started || typeof window === "undefined" || !KEY) return;
   started = true;

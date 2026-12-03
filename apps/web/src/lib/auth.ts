@@ -1,6 +1,6 @@
 import { authSecret, devAuthEnabled, getEnv, SESSION_COOKIE, SESSION_TTL_SECONDS, WS_TOKEN_TTL_SECONDS } from "@cline/config";
 import type { UserStatus } from "@cline/config";
-import { backfillSessionDevice, createSession, deleteSessionByToken, effectiveSessionTtlSeconds, ensureDevUser, findUserBySessionToken, touchLastSeen } from "@cline/db";
+import { backfillSessionDevice, createSession, effectiveSessionTtlSeconds, findUserBySessionToken, touchLastSeen } from "@cline/db";
 import { generateSessionToken, signWsToken } from "@cline/helpers";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -57,17 +57,6 @@ export async function issueSession(userId: string, headerStore: { get(name: stri
   return { token, maxAge };
 }
 
-export async function setSessionCookie(userId: string) {
-  const { token, maxAge } = await issueSession(userId, await headers());
-  (await cookies()).set(SESSION_COOKIE, token, { ...cookieOptions, maxAge });
-}
-
-export async function clearSessionCookie() {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (token) await deleteSessionByToken(token);
-  (await cookies()).delete(SESSION_COOKIE);
-}
-
 export async function requireUser(): Promise<{ user: SessionUser }> {
   const session = await getAccountSession();
   if (session?.user.status && session.user.status !== "active") redirect("/suspended");
@@ -76,21 +65,8 @@ export async function requireUser(): Promise<{ user: SessionUser }> {
   redirect("/login");
 }
 
-export async function requireAdmin(): Promise<{ user: SessionUser }> {
-  const session = await requireUser();
-  if (session.user.role !== "admin") throw new Error("Only an admin can do that.");
-  return session;
-}
-
 export async function issueWsToken(userId: string): Promise<string> {
   return signWsToken(userId, authSecret(getEnv()), WS_TOKEN_TTL_SECONDS);
-}
-
-export async function bootstrapDevSession() {
-  if (!devAuthEnabled()) return null;
-  const user = await ensureDevUser();
-  const { token } = await issueSession(user.id, await headers());
-  return token;
 }
 
 export { cookieOptions };

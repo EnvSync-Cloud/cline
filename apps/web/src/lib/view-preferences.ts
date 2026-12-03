@@ -11,7 +11,7 @@ export type ViewPreference = {
 
 /** Stored inside `user_preferences.ui_state.viewPrefs` keyed by context. */
 export const VIEW_PREFS_KEY = "viewPrefs";
-export const VIEW_PREFS_LIMIT = 120;
+const VIEW_PREFS_LIMIT = 120;
 export const VIEW_PREFS_STORAGE = "cline:view-prefs:v1";
 
 /** `board:<id>` | `team:<id>` | `project:<id>` | `my-issues` | `view:<id>` | `home` */

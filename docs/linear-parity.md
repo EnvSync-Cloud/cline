@@ -30,4 +30,4 @@ Marks compare this workspace with the Linear product areas called out in `PLAN.m
 | Analytics | 🟡 | PostHog: see /settings/integrations/posthog. OpenTelemetry query and the release tree are available. |
 | Customer asks | ❌ | No Linear Asks / customer request intake. |
 
-Settings routes that now have real pages are no longer phase stubs. An unknown settings URL shows an empty state.
+Settings routes that now have real pages are no longer placeholders. An unknown settings URL shows an empty state.

@@ -26,13 +26,13 @@ export function NavItem({
   onClick?: () => void;
 }) {
   const className = cn(
-    "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px]",
+    "flex h-7 w-full shrink-0 items-center gap-2 rounded-md px-2 text-left text-[13px] leading-none transition-colors",
     nested && "pl-[34px]",
     active ? "bg-sidebar-accent font-medium text-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground",
   );
   const body = (
     <>
-      {icon ? <span className="text-muted-foreground">{icon}</span> : null}
+      {icon ? <span className={cn("flex h-4 w-4 shrink-0 items-center justify-center", active ? "text-foreground" : "text-muted-foreground")}>{icon}</span> : null}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {badge && badge > 0 && badgeStyle === "count" ? <span className="rounded-full bg-primary px-1.5 text-[10px] font-medium text-primary-foreground">{badge}</span> : null}
       {badge && badge > 0 && badgeStyle === "dot" ? <span aria-label={`${badge} unread`} className="mr-1 h-1.5 w-1.5 rounded-full bg-primary" /> : null}

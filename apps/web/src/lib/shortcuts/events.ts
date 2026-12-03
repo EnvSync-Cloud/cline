@@ -11,9 +11,8 @@ export const COMPOSE_EVENT = "cline:compose";
 export const COMPOSE_GLOBAL_EVENT = "cline:compose-global";
 export const TOGGLE_SIDEBAR_EVENT = "cline:toggle-sidebar";
 export const TOGGLE_DETAILS_EVENT = "cline:toggle-details";
-export const SHORTCUT_HINT_EVENT = "cline:shortcut-hint";
 
-export type ShortcutEventDetail = { action: PickerTarget };
+type ShortcutEventDetail = { action: PickerTarget };
 
 /**
  * Opens the new-issue modal. Pages that know their own context (the board, for example) listen for the
@@ -32,10 +31,6 @@ export function openCommandMenu(): void {
 
 export function openShortcutsSheet(): void {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT));
-}
-
-export function showShortcutHint(message: string): void {
-  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(SHORTCUT_HINT_EVENT, { detail: { message } }));
 }
 
 /**

@@ -26,7 +26,7 @@ export function stopRow(event: SyntheticEvent) {
   event.stopPropagation();
 }
 
-export function HintPill({ children }: { children: ReactNode }) {
+function HintPill({ children }: { children: ReactNode }) {
   return (
     <kbd className="pointer-events-none inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center gap-0.5 rounded-[4px] border border-white/[0.08] bg-white/[0.04] px-1 font-sans text-[11px] leading-none text-ink-muted">
       {children}

@@ -3,6 +3,7 @@
 import { ChevronRight, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { IntegrationLogo } from "./integration-logo";
 import { settingsInputClass } from "./settings-card";
 
 export type CatalogCard = {
@@ -68,9 +69,7 @@ export function IntegrationsDirectory({ cards }: { cards: CatalogCard[] }) {
           <div className="overflow-hidden rounded-[8px] border border-line bg-surface-raised">
             {groups.get(category)!.map((card) => (
               <Link key={card.id} href={card.href} className="group flex min-h-[72px] items-center gap-3 border-t border-surface-hover px-4 py-3 first:border-t-0 hover:bg-white/[0.02]">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-line-strong bg-surface-hover text-[12px] font-semibold uppercase text-[#a5b4fc]">
-                  {card.label.slice(0, 1)}
-                </span>
+                <IntegrationLogo slug={card.slug} label={card.label} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="text-[13px] font-medium text-ink">{card.label}</span>

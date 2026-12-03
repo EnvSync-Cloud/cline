@@ -1,4 +1,5 @@
 import { PasskeyLogin } from "@/components/auth/passkey-login";
+import { ClineMark } from "@/components/brand/cline-mark";
 import { devAuthEnabled, getEnv } from "@cline/config";
 import { redirect } from "next/navigation";
 
@@ -17,6 +18,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const ready = Boolean(env.OIDC_ISSUER_URL && env.OIDC_CLIENT_ID && env.OIDC_CLIENT_SECRET);
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
+      <ClineMark className="mb-4 h-8 w-8" />
       <h1 className="text-lg font-medium">Sign in to Cline</h1>
       <p className="mt-2 text-sm text-muted-foreground">Access is invite-only. There is no public signup.</p>
       {error && ERRORS[error] ? <p className="mt-4 text-sm text-red-300">{ERRORS[error]}</p> : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { ClineMark } from "@/components/brand/cline-mark";
 import { resetAnalytics } from "@/lib/analytics/client";
 import { updateWorkspaceNameAction } from "@/lib/actions";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, cn } from "@cline/ui";
@@ -8,11 +9,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useSidebarPrefs } from "./sidebar-prefs";
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "") || name.slice(0, 1) || "C").toUpperCase();
-}
 
 function NameField({ name, isAdmin }: { name: string; isAdmin: boolean }) {
   const router = useRouter();
@@ -80,7 +76,7 @@ export function WorkspaceMenu({
   const mark = logoUrl ? (
     <img src={logoUrl} alt="" className="h-5 w-5 rounded object-cover" />
   ) : (
-    <span className="flex h-5 w-5 items-center justify-center rounded bg-primary text-[10px] font-semibold text-primary-foreground">{initials(name)}</span>
+    <ClineMark className="h-5 w-5" />
   );
   return (
     <div data-testid="workspace-block" className={cn("flex h-[52px] shrink-0 items-center gap-1 pt-1", rail ? "justify-center" : "pl-3 pr-2")}>

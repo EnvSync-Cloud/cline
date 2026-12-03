@@ -1,11 +1,13 @@
 import {
   DEPLOY_LANGUAGES,
   DEPLOY_TRIGGERS,
+  ESTIMATE_SCALES,
   HEALTH_VALUES,
   INITIATIVE_STATUSES,
   PROJECT_PRIORITIES,
   PROJECT_STATUS_CATEGORIES,
   RELEASE_STATUSES,
+  TEAM_VISIBILITY,
   VIEW_LAYOUTS,
   VIEW_SCOPES,
   WORKFLOW_CATEGORIES,
@@ -14,7 +16,9 @@ import {
 } from "@cline/config";
 import {
   addReleaseIssues,
+  addTeamMember,
   addWorkflowState,
+  archiveTeam,
   assertCanReadView,
   assignWorkflow,
   bindDeployScript,
@@ -22,8 +26,10 @@ import {
   createDeployScript,
   createInitiative,
   createInitiativeUpdate,
+  createBoard,
   createProject,
   createProjectFromTemplate,
+  createTeam,
   createProjectMilestone,
   createProjectStatus,
   createProjectUpdate,
@@ -53,6 +59,7 @@ import {
   listDeployScripts,
   listInitiativeUpdates,
   listInitiatives,
+  listBoards,
   listProjectMilestones,
   listProjectStatuses,
   listProjectTemplates,
@@ -61,10 +68,14 @@ import {
   listReleases,
   listRoadmapFlags,
   listTeamCycles,
+  listTeamMembers,
+  listTeamsForUser,
   listViews,
   listWorkflows,
   markReleaseReleased,
+  moveTeam,
   removeReleaseIssue,
+  removeTeamMember,
   runDeploy,
   runView,
   saveProjectTemplate,
@@ -87,6 +98,7 @@ import {
   updateProjectStatus,
   updatePublicRoadmap,
   updateRelease,
+  updateTeam,
   updateTeamCycleSettings,
   updateView,
   updateWorkflow,
@@ -145,6 +157,136 @@ async function write(action: string, entityType: string, entityId: string, work:
 }
 
 export function registerPlanningTools(server: McpServer) {
+  server.tool(
+    "create_team",
+    "Create a team. Admin only. The shortcode is 2–6 characters, starts with a letter, and uses A–Z or 0–9.",
+    {
+      name: z.string().trim().min(1).max(80),
+      key: z.string().trim().min(2).max(6),
+      color: z.string().optional(),
+      description: z.string().max(280).optional(),
+      icon: z.string().max(32).nullable().optional(),
+      visibility: z.enum(TEAM_VISIBILITY).optional(),
+      parentTeamId: uuid.nullable().optional(),
+    },
+    async (input) => {
+      try {
+        const actor = requireAdmin();
+        const team = await createTeam({ ...input, parentTeamId: input.parentTeamId ?? null, createdBy: actor.id });
+        await audited("team.created", "team", team.id, { key: team.key, visibility: input.visibility ?? "public" });
+        return jsonText(team);
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+  server.tool(
+    "get_team",
+    "Read one active team by id or shortcode.",
+    { id: uuid.optional(), key: z.string().trim().min(1).optional() },
+    async ({ id, key }) => {
+      try {
+        const actor = requireUser();
+        if (!id && !key) return failure(new Error("Pass a team id or shortcode."));
+        const rows = await listTeamsForUser({ id: actor.id, role: actor.role });
+        const shortcode = key?.trim().toUpperCase();
+        const team = rows.find((row) => (id && row.id === id) || (shortcode && row.key === shortcode));
+        if (!team) return failure(new Error("Team not found."));
+        return jsonText(team);
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+  server.tool(
+    "update_team",
+    "Update a team's name, shortcode, color, visibility, inheritance, or estimate scale. Admin only. Pass parentTeamId, or null, to move it.",
+    {
+      id: uuid,
+      name: z.string().trim().min(1).max(80).optional(),
+      key: z.string().trim().min(2).max(6).optional(),
+      color: z.string().optional(),
+      description: z.string().max(280).optional(),
+      icon: z.string().max(32).nullable().optional(),
+      visibility: z.enum(TEAM_VISIBILITY).optional(),
+      inherit: z
+        .object({
+          workflow: z.boolean().optional(),
+          labels: z.boolean().optional(),
+          cycles: z.boolean().optional(),
+          estimates: z.boolean().optional(),
+        })
+        .optional(),
+      estimateScale: z.enum(ESTIMATE_SCALES).optional(),
+      parentTeamId: uuid.nullable().optional(),
+    },
+    async (input) => {
+      try {
+        requireAdmin();
+        const { parentTeamId, ...fields } = input;
+        await updateTeam(fields);
+        if (parentTeamId !== undefined) await moveTeam(input.id, parentTeamId);
+        const changed = Object.keys(input).filter((key) => key !== "id");
+        await audited("team.updated", "team", input.id, { fields: changed });
+        return jsonText({ ok: true });
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+  server.tool("archive_team", "Retire a team. This is the delete: issues stay attached and the team leaves the sidebar. Admin only.", { id: uuid }, async ({ id }) => {
+    try {
+      requireAdmin();
+      await archiveTeam(id);
+      await audited("team.archived", "team", id);
+      return jsonText({ ok: true });
+    } catch (error) {
+      return failure(error);
+    }
+  });
+  server.tool("list_team_members", "List members of a team.", { teamId: uuid }, async ({ teamId }) => read(() => listTeamMembers(teamId)));
+  server.tool(
+    "add_team_member",
+    "Add a user to a team, or change their team role. Admin only.",
+    { teamId: uuid, userId: uuid, role: z.enum(["lead", "member"]).optional() },
+    async ({ teamId, userId, role }) => {
+      try {
+        requireAdmin();
+        const memberRole = role ?? "member";
+        await addTeamMember(teamId, userId, memberRole);
+        await audited("team.member_added", "team", teamId, { userId, role: memberRole });
+        return jsonText({ ok: true });
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+  server.tool("remove_team_member", "Remove a user from a team. Admin only.", { teamId: uuid, userId: uuid }, async ({ teamId, userId }) => {
+    try {
+      requireAdmin();
+      await removeTeamMember(teamId, userId);
+      await audited("team.member_removed", "team", teamId, { userId });
+      return jsonText({ ok: true });
+    } catch (error) {
+      return failure(error);
+    }
+  });
+  server.tool("list_boards", "List boards. A new team starts with a General board.", {}, async () => read(() => listBoards()));
+  server.tool(
+    "create_board",
+    "Create a board on a team.",
+    { name: z.string().trim().min(1).max(80), teamId: uuid.nullable().optional() },
+    async ({ name, teamId }) => {
+      try {
+        requireUser();
+        const board = await createBoard({ name, teamId: teamId ?? null });
+        await audited("board.created", "board", board.id, { name: board.name, teamId: board.teamId });
+        return jsonText(board);
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
   server.tool("list_projects", "List projects, including progress, health, and the active milestone.", { teamId: uuid.optional() }, async ({ teamId }) => read(() => listProjects(teamId)));
   server.tool("get_project", "Get one project with milestones, updates, and labels.", { id: uuid }, async ({ id }) => read(() => getProject(id)));
   server.tool(

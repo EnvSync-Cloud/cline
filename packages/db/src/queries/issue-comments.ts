@@ -133,6 +133,14 @@ export async function createIssueComment(input: {
   return created;
 }
 
+export async function updateIssueComment(id: string, body: string): Promise<IssueCommentRecord | null> {
+  const next = body.trim();
+  if (!next) throw new Error("Comment cannot be empty");
+  const rows = await getDb().update(issueComments).set({ body: next, updatedAt: new Date() }).where(eq(issueComments.id, id)).returning({ id: issueComments.id });
+  if (rows.length === 0) return null;
+  return getIssueComment(id);
+}
+
 export async function deleteIssueComment(id: string): Promise<boolean> {
   const rows = await getDb().delete(issueComments).where(eq(issueComments.id, id)).returning({ id: issueComments.id });
   return rows.length > 0;

@@ -1,5 +1,6 @@
 import PixelBlast from "@/components/backgrounds/pixel-blast";
 import { PasskeyLogin } from "@/components/auth/passkey-login";
+import { ClineMark } from "@/components/brand/cline-mark";
 import { devAuthEnabled, getEnv } from "@cline/config";
 import { redirect } from "next/navigation";
 
@@ -20,6 +21,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <div className="relative isolate min-h-screen">
       <PixelBlast className="pointer-events-none absolute inset-0 -z-10" />
       <main className="relative z-10 mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
+        <ClineMark className="mb-4 h-8 w-8" />
         <h1 className="text-lg font-medium">Sign in to Cline</h1>
         <p className="mt-2 text-sm text-muted-foreground">Access is invite-only. There is no public signup.</p>
         {error && ERRORS[error] ? <p className="mt-4 text-sm text-red-300">{ERRORS[error]}</p> : null}
@@ -31,7 +33,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="mt-6 text-sm text-muted-foreground">Set OIDC_ISSUER_URL, OIDC_CLIENT_ID, and OIDC_CLIENT_SECRET to enable single sign-on.</p>
         )}
         <PasskeyLogin />
-    </main>
+      </main>
     </div>
   );
 }

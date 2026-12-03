@@ -16,6 +16,7 @@ import {
 } from "@cline/config";
 import {
   addReleaseIssues,
+  addTeamMember,
   addWorkflowState,
   archiveTeam,
   assertCanReadView,
@@ -25,6 +26,7 @@ import {
   createDeployScript,
   createInitiative,
   createInitiativeUpdate,
+  createBoard,
   createProject,
   createProjectFromTemplate,
   createTeam,
@@ -57,6 +59,7 @@ import {
   listDeployScripts,
   listInitiativeUpdates,
   listInitiatives,
+  listBoards,
   listProjectMilestones,
   listProjectStatuses,
   listProjectTemplates,
@@ -65,12 +68,14 @@ import {
   listReleases,
   listRoadmapFlags,
   listTeamCycles,
+  listTeamMembers,
   listTeamsForUser,
   listViews,
   listWorkflows,
   markReleaseReleased,
   moveTeam,
   removeReleaseIssue,
+  removeTeamMember,
   runDeploy,
   runView,
   saveProjectTemplate,
@@ -239,6 +244,49 @@ export function registerPlanningTools(server: McpServer) {
       return failure(error);
     }
   });
+  server.tool("list_team_members", "List members of a team.", { teamId: uuid }, async ({ teamId }) => read(() => listTeamMembers(teamId)));
+  server.tool(
+    "add_team_member",
+    "Add a user to a team, or change their team role. Admin only.",
+    { teamId: uuid, userId: uuid, role: z.enum(["lead", "member"]).optional() },
+    async ({ teamId, userId, role }) => {
+      try {
+        requireAdmin();
+        const memberRole = role ?? "member";
+        await addTeamMember(teamId, userId, memberRole);
+        await audited("team.member_added", "team", teamId, { userId, role: memberRole });
+        return jsonText({ ok: true });
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+  server.tool("remove_team_member", "Remove a user from a team. Admin only.", { teamId: uuid, userId: uuid }, async ({ teamId, userId }) => {
+    try {
+      requireAdmin();
+      await removeTeamMember(teamId, userId);
+      await audited("team.member_removed", "team", teamId, { userId });
+      return jsonText({ ok: true });
+    } catch (error) {
+      return failure(error);
+    }
+  });
+  server.tool("list_boards", "List boards. A new team starts with a General board.", {}, async () => read(() => listBoards()));
+  server.tool(
+    "create_board",
+    "Create a board on a team.",
+    { name: z.string().trim().min(1).max(80), teamId: uuid.nullable().optional() },
+    async ({ name, teamId }) => {
+      try {
+        requireUser();
+        const board = await createBoard({ name, teamId: teamId ?? null });
+        await audited("board.created", "board", board.id, { name: board.name, teamId: board.teamId });
+        return jsonText(board);
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
   server.tool("list_projects", "List projects, including progress, health, and the active milestone.", { teamId: uuid.optional() }, async ({ teamId }) => read(() => listProjects(teamId)));
   server.tool("get_project", "Get one project with milestones, updates, and labels.", { id: uuid }, async ({ id }) => read(() => getProject(id)));
   server.tool(

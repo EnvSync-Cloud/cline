@@ -6,6 +6,7 @@ import { displayIssueKey, getEnv, WORKFLOW_STATES, type WorkflowState } from "@c
 import {
   authenticateOAuthAccessToken,
   authenticatePersonalApiKey,
+  createFolder,
   createIssue,
   createPage,
   getBoardData,
@@ -244,23 +245,70 @@ function createMcpServer() {
     }
   });
 
-  server.tool("create_doc", "Create a standalone document.", { title: z.string().min(1) }, async ({ title }) => {
-    try {
-      return jsonText(await createPage({ title }));
-    } catch (error) {
-      return failure(error);
-    }
-  });
+  server.tool(
+    "create_doc",
+    "Create a document. Pass teamId or projectId to file it with that team or project.",
+    {
+      title: z.string().min(1),
+      teamId: z.string().uuid().nullable().optional(),
+      projectId: z.string().uuid().nullable().optional(),
+      folderId: z.string().uuid().nullable().optional(),
+      parentId: z.string().uuid().nullable().optional(),
+      icon: z.string().max(32).nullable().optional(),
+    },
+    async ({ title, teamId, projectId, folderId, parentId, icon }) => {
+      try {
+        const actor = currentActor();
+        const doc = await createPage({
+          title,
+          createdBy: actor.id,
+          teamId: teamId ?? null,
+          projectId: projectId ?? null,
+          folderId: folderId ?? null,
+          parentId: parentId ?? null,
+          icon: icon ?? null,
+        });
+        await recordAudit({ actorId: actor.id, action: "doc.created", entityType: "doc", entityId: doc.id, metadata: { title: doc.title } });
+        return jsonText(doc);
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
 
   server.tool(
     "update_doc",
-    "Update a document title and/or replace its extracted plain text.",
-    { id: z.string().uuid(), title: z.string().min(1).optional(), plainText: z.string().optional() },
-    async ({ id, title, plainText }) => {
+    "Update a document title, plain text, icon, team, or project.",
+    {
+      id: z.string().uuid(),
+      title: z.string().min(1).optional(),
+      plainText: z.string().optional(),
+      icon: z.string().max(32).nullable().optional(),
+      teamId: z.string().uuid().nullable().optional(),
+      projectId: z.string().uuid().nullable().optional(),
+    },
+    async ({ id, title, plainText, icon, teamId, projectId }) => {
       try {
-        const doc = await updateDoc({ id, title, plainText });
+        const actor = currentActor();
+        const doc = await updateDoc({ id, title, plainText, icon, teamId, projectId, updatedBy: actor.id });
         if (!doc) return failure(new Error("Document not found"));
         return jsonText(doc);
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+
+  server.tool(
+    "create_folder",
+    "Create a document folder.",
+    { name: z.string().trim().min(1).max(80), parentId: z.string().uuid().nullable().optional() },
+    async ({ name, parentId }) => {
+      try {
+        const actor = currentActor();
+        const folder = await createFolder({ name, parentId: parentId ?? null, createdBy: actor.id });
+        await recordAudit({ actorId: actor.id, action: "folder.created", entityType: "folder", entityId: folder.id, metadata: { name: folder.name } });
+        return jsonText(folder);
       } catch (error) {
         return failure(error);
       }

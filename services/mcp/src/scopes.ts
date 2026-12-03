@@ -10,6 +10,8 @@ export const ADMIN_TOOLS = new Set([
   "create_team",
   "update_team",
   "archive_team",
+  "add_team_member",
+  "remove_team_member",
   "create_custom_emoji",
   "delete_custom_emoji",
   "save_repo",

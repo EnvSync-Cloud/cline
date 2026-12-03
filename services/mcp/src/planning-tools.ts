@@ -6,6 +6,7 @@ import {
   PROJECT_PRIORITIES,
   PROJECT_STATUS_CATEGORIES,
   RELEASE_STATUSES,
+  TEAM_VISIBILITY,
   VIEW_LAYOUTS,
   VIEW_SCOPES,
   WORKFLOW_CATEGORIES,
@@ -24,6 +25,7 @@ import {
   createInitiativeUpdate,
   createProject,
   createProjectFromTemplate,
+  createTeam,
   createProjectMilestone,
   createProjectStatus,
   createProjectUpdate,
@@ -145,6 +147,29 @@ async function write(action: string, entityType: string, entityId: string, work:
 }
 
 export function registerPlanningTools(server: McpServer) {
+  server.tool(
+    "create_team",
+    "Create a team. Admin only. The shortcode is 2–6 characters, starts with a letter, and uses A–Z or 0–9.",
+    {
+      name: z.string().trim().min(1).max(80),
+      key: z.string().trim().min(2).max(6),
+      color: z.string().optional(),
+      description: z.string().max(280).optional(),
+      icon: z.string().max(32).nullable().optional(),
+      visibility: z.enum(TEAM_VISIBILITY).optional(),
+      parentTeamId: uuid.nullable().optional(),
+    },
+    async (input) => {
+      try {
+        const actor = requireAdmin();
+        const team = await createTeam({ ...input, parentTeamId: input.parentTeamId ?? null, createdBy: actor.id });
+        await audited("team.created", "team", team.id, { key: team.key, visibility: input.visibility ?? "public" });
+        return jsonText(team);
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
   server.tool("list_projects", "List projects, including progress, health, and the active milestone.", { teamId: uuid.optional() }, async ({ teamId }) => read(() => listProjects(teamId)));
   server.tool("get_project", "Get one project with milestones, updates, and labels.", { id: uuid }, async ({ id }) => read(() => getProject(id)));
   server.tool(

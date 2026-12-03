@@ -7,6 +7,7 @@ const READ_TOOLS = new Set(["run_hogql_query", "agent_chat_context"]);
 /** Admin-only tools. Checked before the name heuristic so `list_deploy_scripts` stays admin. */
 export const ADMIN_TOOLS = new Set([
   "set_team_estimate_scale",
+  "create_team",
   "create_custom_emoji",
   "delete_custom_emoji",
   "save_repo",

@@ -10,7 +10,7 @@ export type OtelSpanRow = {
   durationMs: number;
 };
 
-export type OtelFlavor = "jaeger" | "tempo" | "signoz";
+export type OtelFlavor = "jaeger" | "tempo" | "signoz" | "clickstack";
 
 export type OtelOverview = {
   configured: boolean;
@@ -42,8 +42,37 @@ export function serviceNames(body: unknown, flavor: OtelFlavor): string[] | null
   return stringsOf(record.data);
 }
 
+export type ClickstackSource = { id: string; name: string; kind: string; table: string };
+
+/** ClickStack (HyperDX) `GET /api/v2/sources`. */
+export function clickstackSources(body: unknown): ClickstackSource[] | null {
+  if (!body || typeof body !== "object") return null;
+  const data = (body as { data?: unknown }).data;
+  if (!Array.isArray(data) || data.length === 0) return null;
+  const sources: ClickstackSource[] = [];
+  for (const item of data) {
+    if (!item || typeof item !== "object" || !("id" in item)) return null;
+    const row = item as { id?: unknown; name?: unknown; kind?: unknown; from?: { tableName?: unknown } };
+    if (typeof row.id !== "string" || !row.id) return null;
+    sources.push({
+      id: row.id,
+      name: typeof row.name === "string" ? row.name : "",
+      kind: typeof row.kind === "string" ? row.kind.toLowerCase() : "",
+      table: typeof row.from?.tableName === "string" ? row.from.tableName.toLowerCase() : "",
+    });
+  }
+  return sources;
+}
+
+export function clickstackTraceSources(sources: ClickstackSource[]): ClickstackSource[] {
+  const traces = sources.filter((source) => source.kind === "trace" || source.kind === "traces" || source.table.includes("trace") || source.name.toLowerCase() === "traces");
+  return traces.length > 0 ? traces : sources;
+}
+
 /** Returns null when the body is not a known service list. */
 export function servicesFromBody(body: unknown): { flavor: OtelFlavor; services: string[] } | null {
+  const sources = clickstackSources(body);
+  if (sources) return { flavor: "clickstack", services: clickstackTraceSources(sources).map((source) => source.name).filter(Boolean) };
   if (!body || typeof body !== "object") return null;
   const record = body as Record<string, unknown>;
   const data = stringsOf(record.data);
@@ -67,9 +96,33 @@ function microsToMs(value: unknown): number {
   return Math.round(numberOf(value) / 1000);
 }
 
+function clickstackSpans(body: unknown): OtelSpanRow[] {
+  if (!body || typeof body !== "object") return [];
+  const data = (body as { data?: unknown }).data;
+  if (!Array.isArray(data)) return [];
+  return data.flatMap((item, index) => {
+    if (!item || typeof item !== "object") return [];
+    const row = item as Record<string, unknown>;
+    const traceId = String(row.TraceId ?? row.traceId ?? "");
+    if (!traceId) return [];
+    const timestamp = row.Timestamp ?? row.timestamp;
+    const startMs = typeof timestamp === "string" ? Date.parse(timestamp) : numberOf(timestamp);
+    const duration = numberOf(row.Duration ?? row.duration);
+    return [{
+      traceId,
+      spanId: String(row.SpanId ?? row.spanId ?? index),
+      service: String(row.ServiceName ?? row.serviceName ?? ""),
+      operation: String(row.SpanName ?? row.spanName ?? row.name ?? "span"),
+      startMs: Number.isFinite(startMs) ? startMs : 0,
+      durationMs: Math.round(duration / 1_000_000),
+    }];
+  });
+}
+
 export function spansFromBody(body: unknown, flavor: OtelFlavor): OtelSpanRow[] {
   if (!body || typeof body !== "object") return [];
   const record = body as Record<string, unknown>;
+  if (flavor === "clickstack") return clickstackSpans(body).filter((row) => row.traceId);
   if (flavor === "tempo" && Array.isArray(record.traces)) {
     return record.traces.flatMap((item, index) => {
       if (!item || typeof item !== "object") return [];
@@ -136,6 +189,51 @@ export function otelRequestHeaders(raw: string | null | undefined): Record<strin
   return headers;
 }
 
+async function queryClickstack(input: {
+  baseUrl: string;
+  headers: Record<string, string>;
+  fetchImpl: FetchLike;
+  sources: ClickstackSource[];
+  service: string;
+  limit: string;
+}): Promise<OtelOverview> {
+  const end = new Date();
+  const start = new Date(end.getTime() - 24 * 60 * 60 * 1000);
+  const maxResults = Number(input.limit);
+  const where = input.service ? `ServiceName:"${input.service.replaceAll("\\", "\\\\").replaceAll("\"", "\\\"")}"` : "";
+  const spans: OtelSpanRow[] = [];
+  const names = new Set<string>();
+  let lastStatus = 0;
+  for (const source of input.sources) {
+    const result = await readJson(input.fetchImpl, joinUrl(input.baseUrl, "/api/v2/search"), input.headers, {
+      method: "POST",
+      json: {
+        sourceId: source.id,
+        startTime: start.toISOString(),
+        endTime: end.toISOString(),
+        where,
+        whereLanguage: "lucene",
+        select: "Timestamp,TraceId,SpanId,SpanName,ServiceName,Duration",
+        maxResults,
+      },
+    });
+    lastStatus = result.status;
+    if (result.status === 401 || result.status === 403) {
+      return { configured: true, baseUrl: input.baseUrl, flavor: "clickstack", services: [], spans: [], error: "The trace backend rejected the auth header." };
+    }
+    if (result.status < 200 || result.status >= 300) continue;
+    for (const span of spansFromBody(result.body, "clickstack")) {
+      if (span.service) names.add(span.service);
+      spans.push(span);
+    }
+  }
+  if (spans.length === 0 && lastStatus >= 400) {
+    return { configured: true, baseUrl: input.baseUrl, flavor: "clickstack", services: [...names], spans: [], error: `Trace search returned ${lastStatus}.` };
+  }
+  const ranked = spans.sort((left, right) => right.startMs - left.startMs).slice(0, maxResults);
+  return { configured: true, baseUrl: input.baseUrl, flavor: "clickstack", services: [...names].sort(), spans: ranked, error: null };
+}
+
 function safeError(error: unknown): string {
   const message = error instanceof Error ? error.message : "Trace query failed";
   return message.replace(/Bearer\s+\S+/gi, "Bearer [redacted]").replace(/authorization[^\n]*/gi, "authorization [redacted]").slice(0, 300);
@@ -151,8 +249,13 @@ function joinUrl(base: string, path: string, query?: Record<string, string>): st
   return url.toString();
 }
 
-async function readJson(fetchImpl: FetchLike, url: string, headers: Record<string, string>): Promise<{ status: number; body: unknown }> {
-  const response = await fetchImpl(url, { method: "GET", headers, signal: AbortSignal.timeout(8000) });
+async function readJson(fetchImpl: FetchLike, url: string, headers: Record<string, string>, init?: { method?: "GET" | "POST"; json?: unknown }): Promise<{ status: number; body: unknown }> {
+  const response = await fetchImpl(url, {
+    method: init?.method ?? "GET",
+    headers: init?.json ? { ...headers, "content-type": "application/json" } : headers,
+    body: init?.json ? JSON.stringify(init.json) : undefined,
+    signal: AbortSignal.timeout(8000),
+  });
   const text = await response.text();
   if (!text.trim()) return { status: response.status, body: null };
   try {
@@ -183,6 +286,17 @@ export async function probeOtel(input: {
   let services: string[] = [];
   let lastStatus = 0;
   let lastError = "";
+  try {
+    const sources = await readJson(fetchImpl, joinUrl(input.baseUrl, "/api/v2/sources"), headers);
+    lastStatus = sources.status;
+    if (sources.status === 401 || sources.status === 403) {
+      return { configured: true, baseUrl: input.baseUrl, flavor: "clickstack", services: [], spans: [], error: "The trace backend rejected the auth header." };
+    }
+    const listed = sources.status >= 200 && sources.status < 300 ? clickstackSources(sources.body) : null;
+    if (listed) return queryClickstack({ baseUrl: input.baseUrl, headers, fetchImpl, sources: clickstackTraceSources(listed), service, limit });
+  } catch (error) {
+    lastError = safeError(error);
+  }
   for (const candidate of SERVICE_PATHS) {
     try {
       const result = await readJson(fetchImpl, joinUrl(input.baseUrl, candidate.path), headers);

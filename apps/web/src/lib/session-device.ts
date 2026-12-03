@@ -37,7 +37,7 @@ export function sessionDeviceTitle(device: { deviceLabel?: string | null; userAg
   return "Unknown browser";
 }
 
-export type SessionDeviceInfo = {
+type SessionDeviceInfo = {
   userAgent: string | null;
   ip: string | null;
   deviceLabel: string | null;

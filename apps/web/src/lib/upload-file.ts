@@ -1,8 +1,8 @@
 import type { MediaOwnerType } from "@cline/config";
 
-export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
-export type UploadedMedia = { id: string; url: string };
+type UploadedMedia = { id: string; url: string };
 
 /** Uploads a file through the same-origin upload API (presign, then PUT) and returns a same-origin URL. */
 export async function uploadMediaFile(file: File, owner: { ownerType: MediaOwnerType; ownerId: string }): Promise<UploadedMedia> {

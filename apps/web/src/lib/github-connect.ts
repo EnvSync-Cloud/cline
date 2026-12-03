@@ -1,7 +1,7 @@
 import { GITHUB_STATE_COOKIE, type GithubStateKind } from "@cline/integrations";
 import { NextResponse } from "next/server";
 
-export const GITHUB_SETTINGS_PATH = "/settings/integrations/github";
+const GITHUB_SETTINGS_PATH = "/settings/integrations/github";
 
 const stateCookie = {
   httpOnly: true,

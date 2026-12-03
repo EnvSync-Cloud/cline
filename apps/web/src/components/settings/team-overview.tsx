@@ -9,7 +9,7 @@ import { useState } from "react";
 import { SettingsRow, SettingsSection, settingsButtonClass, settingsDangerButtonClass } from "./settings-card";
 import { TeamNavRow, teamBase, type TeamLite } from "./team-settings-ui";
 
-export type TeamOverviewData = {
+type TeamOverviewData = {
   subtitle: string;
   memberCount: number;
   hierarchy: string;

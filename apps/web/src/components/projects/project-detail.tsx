@@ -16,12 +16,10 @@ import { MentionText } from "@/components/mentions/mention-text";
 import { ProjectUpdateButton } from "./project-update-dialog";
 import { useProjectRunner } from "./use-project-runner";
 
-export type ProjectTeamOption = { id: string; name: string; key: string; color: string; icon: string | null; issueCount: number };
+type ProjectTeamOption = { id: string; name: string; key: string; color: string; icon: string | null; issueCount: number };
 export type ProjectMemberOption = { id: string; name: string | null; email: string; avatarUrl: string | null; teamIds: string[] };
 export type ProjectActivityEvent = { id: string; actorId: string | null; action: string; entityId: string | null; metadata: Record<string, unknown>; createdAt: string };
-export type ProjectDocLink = { id: string; title: string; icon: string | null; updatedAt: string };
-
-export type MilestoneStatsMap = MilestoneStats;
+type ProjectDocLink = { id: string; title: string; icon: string | null; updatedAt: string };
 
 const PRIORITY_ORDER = ["none", "urgent", "high", "medium", "low"];
 
@@ -511,7 +509,7 @@ function DatesPill({ project, onSave }: { project: ProjectDetail; onSave: (patch
   );
 }
 
-export function Collapsible({ title, children, className, right }: { title: string; children: ReactNode; className?: string; right?: ReactNode }) {
+function Collapsible({ title, children, className, right }: { title: string; children: ReactNode; className?: string; right?: ReactNode }) {
   const [open, setOpen] = useState(true);
   return (
     <div className={className}>

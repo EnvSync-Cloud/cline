@@ -5,7 +5,7 @@ import { oauthSpec } from "./oauth.js";
 import { getProvider, listProviders } from "./registry.js";
 import type { ProviderDefinition } from "./types.js";
 
-export function newWebhookSecret(): string {
+function newWebhookSecret(): string {
   return randomBytes(32).toString("hex");
 }
 
@@ -13,7 +13,7 @@ export function webhookUrl(slug: string): string {
   return `${getEnv().APP_ORIGIN}/api/webhooks/${slug}`;
 }
 
-export function splitFields(provider: ProviderDefinition, fields: Record<string, string>): { secrets: Record<string, string>; meta: Record<string, string> } {
+function splitFields(provider: ProviderDefinition, fields: Record<string, string>): { secrets: Record<string, string>; meta: Record<string, string> } {
   const secrets: Record<string, string> = {};
   const meta: Record<string, string> = {};
   for (const field of provider.fields) {

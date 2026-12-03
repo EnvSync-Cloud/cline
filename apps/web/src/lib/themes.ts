@@ -15,7 +15,7 @@ export type ThemeSwatches = {
   accent: string;
 };
 
-export type ThemeDefinition = {
+type ThemeDefinition = {
   id: ThemeId;
   name: string;
   description: string;

@@ -5,7 +5,7 @@ import { useId, useMemo, useState } from "react";
 import { cn } from "@cline/ui";
 import { dayOf, enumerateDays, isWeekend, shortDay, weekdayOf, type CycleStatus, type DayPoint } from "./cycle-utils";
 
-export const SCOPE_COLOR = "hsl(var(--ink-muted))";
+const SCOPE_COLOR = "hsl(var(--ink-muted))";
 export const STARTED_COLOR = "#f2c94c";
 export const COMPLETED_COLOR = "#5e6ad2";
 const IDEAL_COLOR = "#7c84f0";

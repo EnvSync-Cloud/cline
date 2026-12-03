@@ -92,9 +92,13 @@ export function agentPatchError(scopes: readonly string[] | null | undefined, pa
 export function mentionedAppIds(body: string, apps: { id: string; name: string }[]): string[] {
   const ordered = [...apps].filter((app) => app.name.trim()).sort((left, right) => right.name.length - left.name.length);
   const hits: string[] = [];
+  // Longest names first, and a matched mention is removed so "@Bot Pro" does not also ping "Bot".
+  let remaining = body;
   for (const app of ordered) {
-    const pattern = new RegExp(`(^|\\s)@${escapeRegex(app.name)}(?=$|\\s|[.,!?;:])`, "i");
-    if (pattern.test(body)) hits.push(app.id);
+    const source = `(^|\\s)@${escapeRegex(app.name)}(?=$|\\s|[.,!?;:])`;
+    if (!new RegExp(source, "i").test(remaining)) continue;
+    hits.push(app.id);
+    remaining = remaining.replace(new RegExp(source, "gi"), "$1");
   }
   return hits;
 }

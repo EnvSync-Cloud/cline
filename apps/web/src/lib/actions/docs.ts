@@ -11,8 +11,6 @@ import {
   moveFolder,
   publishDocSnapshot,
   renameFolder,
-  reorderDoc,
-  reorderFolder,
   resolveDocComment,
   setDocPermission,
   setDocRestricted,
@@ -63,18 +61,6 @@ export async function createFolderAction(name: string, parentId?: string | null)
   await audit("folder.created", "folder", folder.id, { name: folder.name });
   revalidatePath("/docs");
   return folder;
-}
-
-export async function reorderDocAction(id: string, beforeId: string | null, afterId: string | null) {
-  await requireDocRole(id, "editor");
-  await reorderDoc(id, beforeId, afterId);
-  revalidatePath("/docs");
-}
-
-export async function reorderFolderAction(id: string, beforeId: string | null, afterId: string | null) {
-  await actorId();
-  await reorderFolder(id, beforeId, afterId);
-  revalidatePath("/docs");
 }
 
 export async function moveDocAction(input: { id: string; folderId: string | null; parentId: string | null; rank: string }) {

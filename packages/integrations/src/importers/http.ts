@@ -4,7 +4,7 @@ export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
 const ATTEMPTS = 5;
 
-export function retryAfterMs(header: string | null, attempt: number): number {
+function retryAfterMs(header: string | null, attempt: number): number {
   const trimmed = header?.trim() ?? "";
   if (/^\d+$/.test(trimmed)) return Math.min(Number(trimmed) * 1000, 8_000);
   const when = Date.parse(trimmed);

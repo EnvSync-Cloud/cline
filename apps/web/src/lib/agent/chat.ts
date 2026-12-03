@@ -9,7 +9,7 @@ const SYSTEM = [
   "If a tool returns nothing, say so. You cannot change issues or post updates; offer a draft the person can copy.",
 ].join(" ");
 
-export type ChatTurn = { role: "user" | "assistant"; content: string };
+type ChatTurn = { role: "user" | "assistant"; content: string };
 
 async function contextBlock(viewer: AgentViewer) {
   try {

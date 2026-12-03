@@ -24,7 +24,7 @@ export type GanttIssue = {
 };
 
 export type GanttGroupBy = "status" | "assignee" | "none";
-export type GanttZoom = "week" | "month";
+type GanttZoom = "week" | "month";
 
 type Props = {
   issues: GanttIssue[];

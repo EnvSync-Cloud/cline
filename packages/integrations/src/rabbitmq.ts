@@ -33,7 +33,7 @@ export type WebhookEnvelope = {
   route?: OutboundRoute | string;
 };
 
-export type PublishResult = { ok: true; id: string } | { ok: false; reason: string };
+type PublishResult = { ok: true; id: string } | { ok: false; reason: string };
 
 type AmqpConnection = {
   createChannel(): Promise<AmqpChannel>;

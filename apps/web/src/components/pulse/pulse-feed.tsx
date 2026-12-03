@@ -19,8 +19,8 @@ import { Bell, Check, ChevronDown, Layers, MessageCircle, MoreHorizontal } from 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-export type PulseSchedule = "daily" | "weekly" | "never";
-export type PulseTab = "for-me" | "popular" | "recent";
+type PulseSchedule = "daily" | "weekly" | "never";
+type PulseTab = "for-me" | "popular" | "recent";
 
 export type PulseFeedItem = {
   id: string;
@@ -39,7 +39,7 @@ export type PulseFeedItem = {
   leadId: string | null;
 };
 
-export type PulseFilterOption = { id: string; name: string; key?: string; teamIds?: string[] };
+type PulseFilterOption = { id: string; name: string; key?: string; teamIds?: string[] };
 
 const STORAGE_KEY = "cline.pulse.schedule";
 const SCHEDULES: { id: PulseSchedule; label: string }[] = [

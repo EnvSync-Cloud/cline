@@ -18,7 +18,7 @@ export function dayNumber(day: string): number {
   return Math.floor(Date.UTC(y, m - 1, d) / 86_400_000);
 }
 
-export function dayFromNumber(value: number): string {
+function dayFromNumber(value: number): string {
   return new Date(value * 86_400_000).toISOString().slice(0, 10);
 }
 

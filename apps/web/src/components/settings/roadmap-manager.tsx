@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { SettingsRow, SettingsSection, SettingsSwitch, settingsButtonClass, settingsInputClass, settingsPrimaryButtonClass } from "./settings-card";
 import { SettingsShell, settingsTextareaClass } from "./settings-kit";
 
-export type RoadmapProjectOption = {
+type RoadmapProjectOption = {
   id: string;
   name: string;
   icon: string | null;

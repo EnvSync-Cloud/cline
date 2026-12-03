@@ -5,7 +5,7 @@ import { encryptSecret } from "@cline/helpers";
 
 type Viewer = { id: string; role: "admin" | "member" };
 
-export async function loadConnector(id: string, user: Viewer, purpose: "call" | "test") {
+async function loadConnector(id: string, user: Viewer, purpose: "call" | "test") {
   const row = await getConnectorSecret(id);
   if (!row) throw new Error("Connector not found");
   if (row.scope === "user" && row.ownerId !== user.id && user.role !== "admin") throw new Error("Connector not found");

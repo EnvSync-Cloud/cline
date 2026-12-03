@@ -1,7 +1,7 @@
 "use server";
 
 import { customEmojiCreateSchema } from "@cline/config";
-import { createCustomEmoji, deleteCustomEmoji, listCustomEmojis } from "@cline/db";
+import { createCustomEmoji, deleteCustomEmoji } from "@cline/db";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { audit, requireAdmin } from "../action-context";
@@ -25,9 +25,4 @@ export async function deleteCustomEmojiAction(id: string) {
   revalidatePath("/", "layout");
   revalidatePath("/settings/features/emojis");
   return emoji;
-}
-
-export async function listCustomEmojisAction() {
-  await requireAdmin();
-  return listCustomEmojis();
 }

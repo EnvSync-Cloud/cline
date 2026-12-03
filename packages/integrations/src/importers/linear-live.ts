@@ -4,8 +4,8 @@ import { requestJson, type FetchLike } from "./http.js";
 const ENDPOINT = "https://api.linear.app/graphql";
 const MAX_PAGES = 20;
 
-export type LinearLiveCredentials = { apiKey: string };
-export type LiveDeps = { fetchImpl?: FetchLike; sleep?: (ms: number) => Promise<void> };
+type LinearLiveCredentials = { apiKey: string };
+type LiveDeps = { fetchImpl?: FetchLike; sleep?: (ms: number) => Promise<void> };
 
 const TEAMS = `query($after: String) { teams(first: 50, after: $after) { nodes { id name key } pageInfo { hasNextPage endCursor } } }`;
 const PROJECTS = `query($after: String) { projects(first: 50, after: $after) { nodes { id name description state targetDate teams { nodes { id } } projectMilestones { nodes { id name targetDate } } } pageInfo { hasNextPage endCursor } } }`;
@@ -49,7 +49,7 @@ export function shapeLinearIssue(raw: unknown): Record<string, unknown> {
   };
 }
 
-export function shapeLinearProject(raw: unknown): Record<string, unknown> {
+function shapeLinearProject(raw: unknown): Record<string, unknown> {
   const node = asRecord(raw) ?? {};
   const milestones = asRecord(node.projectMilestones);
   return {

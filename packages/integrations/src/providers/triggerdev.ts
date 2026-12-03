@@ -4,7 +4,7 @@ import { createIssueFromExternal } from "./issue-notes.js";
 import { safeFetch, verifyHmac } from "./shared.js";
 import type { ProviderDefinition } from "./types.js";
 
-export type TriggerRule = { event: "issue.created" | "issue.completed" | "issue.assigned"; taskId: string; filter?: string };
+type TriggerRule = { event: "issue.created" | "issue.completed" | "issue.assigned"; taskId: string; filter?: string };
 
 const EVENTS = new Set(["issue.created", "issue.completed", "issue.assigned"]);
 

@@ -1,6 +1,6 @@
-export const BLOCK_SELECTION_EVENT = "cline-block-selection";
+const BLOCK_SELECTION_EVENT = "cline-block-selection";
 
-export type BlockSelectionDetail = {
+type BlockSelectionDetail = {
   docId: string;
   blockId: string;
   excerpt: string;

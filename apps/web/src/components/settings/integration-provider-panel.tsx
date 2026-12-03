@@ -23,7 +23,7 @@ type Webhook = {
   userProvidedSecret?: boolean;
 } | null;
 
-export type ProviderPanelProps = {
+type ProviderPanelProps = {
   slug: string;
   label: string;
   description: string;

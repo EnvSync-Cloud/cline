@@ -7,7 +7,6 @@ import {
   OPEN_PALETTE_EVENT,
   OPEN_SHORTCUTS_EVENT,
   SHORTCUT_EVENT,
-  SHORTCUT_HINT_EVENT,
   TOGGLE_DETAILS_EVENT,
   TOGGLE_SIDEBAR_EVENT,
   requestCompose,
@@ -122,18 +121,15 @@ export function ShortcutsProvider({ actorName }: { actorName: string }) {
     const open = () => setPalette(true);
     const openSheet = () => setSheet(true);
     const openComposer = () => setComposer(true);
-    const onHint = (event: Event) => flash((event as CustomEvent<{ message: string }>).detail?.message ?? null, 1800);
     window.addEventListener(OPEN_PALETTE_EVENT, open);
     window.addEventListener(OPEN_SHORTCUTS_EVENT, openSheet);
     window.addEventListener(COMPOSE_GLOBAL_EVENT, openComposer);
-    window.addEventListener(SHORTCUT_HINT_EVENT, onHint);
     return () => {
       window.removeEventListener(OPEN_PALETTE_EVENT, open);
       window.removeEventListener(OPEN_SHORTCUTS_EVENT, openSheet);
       window.removeEventListener(COMPOSE_GLOBAL_EVENT, openComposer);
-      window.removeEventListener(SHORTCUT_HINT_EVENT, onHint);
     };
-  }, [flash]);
+  }, []);
 
   // The keyboard-focused list row belongs to one page; drop it when the route changes.
   useEffect(() => {

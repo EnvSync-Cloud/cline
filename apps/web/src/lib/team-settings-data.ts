@@ -2,7 +2,7 @@ import { getSession } from "@/lib/auth";
 import { getTeamByKey, type TeamRecord } from "@cline/db";
 import type { TeamLite } from "@/components/settings/team-settings-ui";
 
-export type TeamContext = { team: TeamRecord; lite: TeamLite; viewerId: string; isAdmin: boolean };
+type TeamContext = { team: TeamRecord; lite: TeamLite; viewerId: string; isAdmin: boolean };
 
 /** Resolve the `[key]` route param to an active team the viewer can administer. */
 export async function loadTeamContext(key: string): Promise<TeamContext | null> {

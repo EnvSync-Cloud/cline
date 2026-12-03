@@ -5,9 +5,9 @@ const PAGE = 50;
 const MAX_PAGES = 20;
 const FIELDS = ["summary", "description", "status", "priority", "issuetype", "labels", "assignee", "parent", "comment", "issuelinks", "attachment", "project", "customfield_10016", "customfield_10020"];
 
-export type JiraLiveCredentials = { siteUrl: string; email: string; apiToken: string };
-export type LiveDeps = { fetchImpl?: FetchLike; sleep?: (ms: number) => Promise<void> };
-export type JiraLivePayload = { projects: unknown[]; issues: unknown[] };
+type JiraLiveCredentials = { siteUrl: string; email: string; apiToken: string };
+type LiveDeps = { fetchImpl?: FetchLike; sleep?: (ms: number) => Promise<void> };
+type JiraLivePayload = { projects: unknown[]; issues: unknown[] };
 
 function authHeader(email: string, apiToken: string): string {
   return `Basic ${Buffer.from(`${email}:${apiToken}`, "utf8").toString("base64")}`;

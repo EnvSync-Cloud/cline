@@ -52,7 +52,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>;
 }
 
-export function keyLast4(apiKey: string): string | null {
+function keyLast4(apiKey: string): string | null {
   const trimmed = apiKey.trim();
   if (trimmed.length < 8) return null;
   return trimmed.slice(-4);
@@ -168,7 +168,7 @@ export async function clearAgentProviderKey(userId: string): Promise<AgentProvid
   return writeStored(userId, { ...current, apiKeyEnc: null, apiKeyLast4: null, updatedAt: new Date().toISOString() });
 }
 
-export type ProviderRequest = {
+type ProviderRequest = {
   preset: AgentPreset;
   baseUrl: string;
   model?: string;
@@ -233,7 +233,7 @@ export function safeProviderMessage(body: string): string {
     .slice(0, 240);
 }
 
-export function extractModelIds(payload: unknown): string[] {
+function extractModelIds(payload: unknown): string[] {
   const record = asRecord(payload);
   const ids: string[] = [];
   const data = record?.data;

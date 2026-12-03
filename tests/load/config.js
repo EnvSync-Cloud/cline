@@ -12,7 +12,7 @@ export const okStatuses = http.expectedStatuses({ min: 200, max: 399 }, 429);
 export const summaryTrendStats = ["avg", "min", "med", "p(90)", "p(95)", "p(99)", "max"];
 
 export const BASE_URL = (__ENV.BASE_URL || "http://localhost:3000").replace(/\/$/, "");
-export const SYNC_URL = (__ENV.SYNC_URL || "ws://localhost:1234").replace(/\/$/, "");
+export const SYNC_URL = (__ENV.SYNC_URL || "ws://localhost:1234/ws").replace(/\/$/, "");
 export const LOAD_PREFIX = __ENV.LOAD_PREFIX || "[load]";
 
 export const STATES = ["Todo", "In Progress", "Done", "Backlog"];
@@ -349,9 +349,10 @@ export function renderSummary(scenarioFile, data) {
   return out;
 }
 
-/** Hocuspocus v2 connects to the bare sync URL. The doc name is a frame prefix, and we also put it in the path. */
+/** The doc name is a Hocuspocus frame prefix. The server accepts `/` and `/ws`, not `/${docName}`. */
 export function syncSocketUrl(docName) {
-  return `${SYNC_URL}/${encodeURIComponent(docName)}`;
+  void docName;
+  return SYNC_URL;
 }
 
 export function docChannel(docId) {

@@ -356,6 +356,11 @@ async function startHttp() {
   const http = createServer(async (request, response) => {
     const url = request.url ?? "/";
     const path = url.split("?")[0] ?? "/";
+    if ((path === "/health" || path === "/health/") && request.method === "GET") {
+      response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+      response.end(JSON.stringify({ ok: true }));
+      return;
+    }
     const forwardedProto = request.headers["x-forwarded-proto"];
     const proto = (typeof forwardedProto === "string" && forwardedProto.split(",")[0]?.trim()) || "http";
     const host = request.headers.host ?? `localhost:${env.MCP_PORT}`;
@@ -418,7 +423,7 @@ async function startHttp() {
     }
   });
   http.listen(env.MCP_PORT, "0.0.0.0", () => {
-    console.error(`[mcp] HTTP listening on :${env.MCP_PORT} at /mcp`);
+    console.error(`[mcp] HTTP listening on :${env.MCP_PORT} at /mcp and /health`);
   });
 }
 

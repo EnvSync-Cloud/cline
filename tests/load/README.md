@@ -31,7 +31,7 @@ k6 is expected at `/opt/homebrew/bin/k6` (v2.4). Setup and cleanup are Node ESM 
 
 `full-suite.js` splits `MAX_VUS` about 50% board, 30% sync, 20% webhooks. Board and sync use `ramping-vus`. Webhooks use `constant-arrival-rate`.
 
-Overrides: `MAX_VUS`, `LOAD_DURATION` (replaces the stage schedule with ramp + hold + ramp-down), `BASE_URL` (default `http://localhost:3000`), `SYNC_URL` (default `ws://localhost:1234`).
+Overrides: `MAX_VUS`, `LOAD_DURATION` (replaces the stage schedule with ramp + hold + ramp-down), `BASE_URL` (default `http://localhost:3000`), `SYNC_URL` (default `ws://localhost:1234/ws`).
 
 ## Env and seed
 

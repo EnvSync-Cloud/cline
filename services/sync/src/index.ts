@@ -41,10 +41,44 @@ async function presenceExtension(): Promise<Extension | null> {
 
 const presence = await presenceExtension();
 
+// @hocuspocus/server 4.9 has no `path` option. Traefik and nginx forward `/ws`
+// without stripping it. `/` stays open for clients that dial the port directly.
+function requestPathname(url: string | undefined): string {
+  const raw = url && url.length > 0 ? url : "/";
+  const query = raw.indexOf("?");
+  let path = query === -1 ? raw : raw.slice(0, query);
+  if (!path.startsWith("/")) path = `/${path}`;
+  if (path.length > 1) path = path.replace(/\/+$/, "");
+  return path || "/";
+}
+
 const server = new Server({
   port: env.SYNC_PORT,
   address: "0.0.0.0",
   quiet: env.NODE_ENV === "production",
+  async onRequest({ request, response }) {
+    if (request.method !== "GET" || requestPathname(request.url) !== "/health") return;
+    const body = JSON.stringify({ ok: true });
+    response.writeHead(200, {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      "Content-Length": Buffer.byteLength(body),
+    });
+    response.end(body);
+    // A falsy rejection skips the default "Welcome to Hocuspocus!" body.
+    return Promise.reject();
+  },
+  async onUpgrade({ request, socket }) {
+    const path = requestPathname(request.url);
+    if (path === "/" || path === "/ws") return;
+    console.error(`[sync] rejected websocket upgrade for ${path}`);
+    const body = "Not found";
+    socket.write(
+      `HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`,
+    );
+    socket.destroy();
+    return Promise.reject();
+  },
   async onAuthenticate({ token, documentName, connectionConfig }) {
     const claims = verifyWsToken(token, authSecret(env));
     if (!claims) throw new Error("Unauthorized");

@@ -404,7 +404,7 @@ export function BlockSuiteEditor({
       if (!doc) return teardown;
 
       provider = new HocuspocusProvider({
-        url: process.env.NEXT_PUBLIC_SYNC_URL || "ws://localhost:1234",
+        url: process.env.NEXT_PUBLIC_SYNC_URL || "ws://localhost:1234/ws",
         name: docChannelName(docId),
         document: doc.spaceDoc,
         awareness: doc.awarenessStore.awareness,

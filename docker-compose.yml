@@ -1,3 +1,9 @@
+# Local development stack: published ports, nginx on :80, and cline/cline
+# defaults. Production uses docker-compose.dokploy.yml (no published data
+# ports, no default passwords, Traefik instead of nginx).
+# NEXT_PUBLIC_* build-args are inlined by `next build`. The defaults below
+# match nginx on :80. An exported .env value overrides them.
+
 services:
   postgres:
     image: paradedb/paradedb:latest
@@ -33,9 +39,16 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+        NEXT_PUBLIC_SYNC_URL: ${NEXT_PUBLIC_SYNC_URL:-ws://localhost/ws}
+        NEXT_PUBLIC_POSTHOG_KEY: ${NEXT_PUBLIC_POSTHOG_KEY:-}
+        NEXT_PUBLIC_POSTHOG_HOST: ${NEXT_PUBLIC_POSTHOG_HOST:-https://us.i.posthog.com}
     restart: unless-stopped
     environment:
       NODE_ENV: ${NODE_ENV:-development}
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
       DATABASE_URL: postgres://${POSTGRES_USER:-cline}:${POSTGRES_PASSWORD:-cline}@postgres:5432/${POSTGRES_DB:-cline}
       DATABASE_URL_UNPOOLED: postgres://${POSTGRES_USER:-cline}:${POSTGRES_PASSWORD:-cline}@postgres:5432/${POSTGRES_DB:-cline}
       UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
@@ -59,13 +72,32 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-cline@example.com}
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      GITHUB_APP_PUBLIC_URL: ${GITHUB_APP_PUBLIC_URL:-}
+      GITHUB_OAUTH_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:-}
+      GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
       BETTERSTACK_WEBHOOK_SECRET: ${BETTERSTACK_WEBHOOK_SECRET:-}
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
       AUDIT_EMAIL_TO: ${AUDIT_EMAIL_TO:-}
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      # nginx on :80 proxies /ws without stripping it. Sync is not published.
       NEXT_PUBLIC_SYNC_URL: ${NEXT_PUBLIC_SYNC_URL:-ws://localhost/ws}
+      NEXT_PUBLIC_POSTHOG_KEY: ${NEXT_PUBLIC_POSTHOG_KEY:-}
+      NEXT_PUBLIC_POSTHOG_HOST: ${NEXT_PUBLIC_POSTHOG_HOST:-https://us.i.posthog.com}
+      POSTHOG_PROJECT_ID: ${POSTHOG_PROJECT_ID:-}
+      POSTHOG_PERSONAL_API_KEY: ${POSTHOG_PERSONAL_API_KEY:-}
+      POSTHOG_API_HOST: ${POSTHOG_API_HOST:-https://us.posthog.com}
+      CRON_SECRET: ${CRON_SECRET:-}
+      ALLOW_PRIVATE_MCP_HOSTS: ${ALLOW_PRIVATE_MCP_HOSTS:-}
+      FEATURE_DCR_REGISTRATION: ${FEATURE_DCR_REGISTRATION:-}
+      LOCAL_UPLOAD_DIR: ${LOCAL_UPLOAD_DIR:-/app/apps/web/.local-uploads}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,6 +124,12 @@ services:
       SYNC_PORT: ${SYNC_PORT:-1234}
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       AMQP_URL: ${AMQP_URL:-amqp://cline:cline@rabbitmq:5672}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:1234/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     depends_on:
       postgres:
         condition: service_healthy
@@ -109,10 +147,20 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: ${NODE_ENV:-development}
-      DATABASE_URL: ${DATABASE_URL:-postgres://cline:cline@postgres:5432/cline}
+      DATABASE_URL: postgres://${POSTGRES_USER:-cline}:${POSTGRES_PASSWORD:-cline}@postgres:5432/${POSTGRES_DB:-cline}
+      DATABASE_URL_UNPOOLED: postgres://${POSTGRES_USER:-cline}:${POSTGRES_PASSWORD:-cline}@postgres:5432/${POSTGRES_DB:-cline}
+      REDIS_URL: redis://redis:6379
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      AUTH_SECRET: ${AUTH_SECRET:-}
       MCP_API_KEY: ${MCP_API_KEY:-}
       MCP_ALLOWED_IPS: ${MCP_ALLOWED_IPS:-}
       MCP_PORT: ${MCP_PORT:-3001}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     depends_on:
       postgres:
         condition: service_healthy

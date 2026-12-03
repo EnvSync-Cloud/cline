@@ -5,6 +5,7 @@ import {
   archiveLabel,
   createDocFromTemplate,
   createIssueComment,
+  updateIssueComment,
   createIssueFromTemplate,
   createLabel,
   deleteIssueTimeEntry,
@@ -89,6 +90,18 @@ export function registerIssueTools(server: McpServer) {
       const issue = await resolveIssue(input);
       const comment = await createIssueComment({ issueId: issue.id, authorId: actor.id, body: input.body });
       await audited("issue.comment_created", "issue", issue.id, { commentId: comment.id });
+      return jsonText(comment);
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  server.tool("update_issue_comment", "Replace the body of an existing issue comment.", { commentId: uuid, body: z.string().min(1) }, async ({ commentId, body }) => {
+    try {
+      requireUser();
+      const comment = await updateIssueComment(commentId, body);
+      if (!comment) return failure(new Error("Comment not found"));
+      await audited("issue.comment_updated", "issue", comment.issueId, { commentId: comment.id });
       return jsonText(comment);
     } catch (error) {
       return failure(error);

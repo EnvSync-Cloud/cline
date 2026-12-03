@@ -1,5 +1,6 @@
 "use client";
 
+import GradientASCII from "@/components/backgrounds/gradient-ascii";
 import { Initials } from "@/components/linear/chrome";
 import { HealthGlyph } from "@/components/linear/glyphs";
 import { PulseBody } from "@/components/pulse/pulse-body";
@@ -216,7 +217,8 @@ export function PulseFeed({
   const showWelcome = !confirmed;
 
   return (
-    <section className="flex min-h-screen flex-col bg-surface-base" data-testid="pulse-page">
+    <section className="relative isolate flex min-h-screen flex-col bg-surface-base" data-testid="pulse-page">
+      <GradientASCII className="pointer-events-none absolute inset-0 -z-10" />
       <header className="flex h-[44px] shrink-0 items-center justify-between border-b border-surface-hover bg-surface-base px-4">
         <h1 className="text-[13px] font-medium text-ink">Pulse</h1>
         <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>

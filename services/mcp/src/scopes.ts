@@ -8,6 +8,8 @@ const READ_TOOLS = new Set(["run_hogql_query", "agent_chat_context"]);
 export const ADMIN_TOOLS = new Set([
   "set_team_estimate_scale",
   "create_team",
+  "update_team",
+  "archive_team",
   "create_custom_emoji",
   "delete_custom_emoji",
   "save_repo",

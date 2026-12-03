@@ -18,11 +18,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const env = getEnv();
   const ready = Boolean(env.OIDC_ISSUER_URL && env.OIDC_CLIENT_ID && env.OIDC_CLIENT_SECRET);
   return (
-    <div className="relative isolate min-h-screen">
-      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
-        <PixelBlast className="h-full w-full" />
-      </div>
-      <main className="relative z-10 mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
+    <div className="relative h-dvh overflow-hidden bg-background">
+      <PixelBlast
+        className="pointer-events-none"
+        style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+        color="#8B7CFF"
+        edgeFade={0.2}
+      />
+      <main className="relative z-10 mx-auto flex h-full max-w-md flex-col justify-center px-6">
         <ClineMark className="mb-4 h-8 w-8" />
         <h1 className="text-lg font-medium">Sign in to Cline</h1>
         <p className="mt-2 text-sm text-muted-foreground">Access is invite-only. There is no public signup.</p>

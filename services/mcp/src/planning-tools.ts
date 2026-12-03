@@ -303,6 +303,8 @@ export function registerPlanningTools(server: McpServer) {
       priority: z.enum(PROJECT_PRIORITIES).optional(),
       targetDate: z.string().nullable().optional(),
       startDate: z.string().nullable().optional(),
+      icon: z.string().max(64).nullable().optional(),
+      color: z.string().max(32).nullable().optional(),
       templateId: uuid.nullable().optional(),
     },
     async (input) => {
@@ -318,7 +320,7 @@ export function registerPlanningTools(server: McpServer) {
   );
   server.tool(
     "update_project",
-    "Update a project's name, health, dates, teams, or roadmap visibility.",
+    "Update a project's name, summary, health, dates, icon, color, teams, or roadmap visibility.",
     {
       id: uuid,
       name: z.string().min(1).optional(),
@@ -328,6 +330,8 @@ export function registerPlanningTools(server: McpServer) {
       priority: z.enum(PROJECT_PRIORITIES).optional(),
       targetDate: z.string().nullable().optional(),
       startDate: z.string().nullable().optional(),
+      icon: z.string().max(64).nullable().optional(),
+      color: z.string().max(32).nullable().optional(),
       publicOnRoadmap: z.boolean().optional(),
       workflowId: uuid.nullable().optional(),
       teamIds: z.array(uuid).optional(),

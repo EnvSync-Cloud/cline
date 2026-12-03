@@ -8,6 +8,7 @@ import { cycles, issueLabels, issueProjects, issues, labels, users } from "../sc
 import { oauthApps } from "../schema/oauth.js";
 import { docs } from "../schema/docs.js";
 import { releases } from "../schema/releases.js";
+import { externalLinks } from "../schema/repos.js";
 import { boards, issueViews, projects, teams } from "../schema/workspace.js";
 import { workflowStates } from "../schema/workflows.js";
 import type { BoardData, BoardFocus, BoardIssue, BoardLabel, CycleItem } from "../view.js";
@@ -82,6 +83,7 @@ function toIssue(
     assigneeId: string | null;
     assigneeName: string | null;
     assigneeEmail: string | null;
+    assigneeAvatarUrl: string | null;
     priority: string;
     description: string;
     descriptionDocId: string | null;
@@ -125,6 +127,7 @@ function toIssue(
     assigneeId: row.assigneeId,
     assigneeName: row.assigneeName,
     assigneeEmail: row.assigneeEmail,
+    assigneeAvatarUrl: row.assigneeAvatarUrl,
     priority: row.priority || "none",
     description: row.description ?? "",
     descriptionDocId: row.descriptionDocId,
@@ -196,6 +199,7 @@ async function selectIssues(db: QueryExecutor, filter: IssueFilter = {}) {
       assigneeId: issues.assigneeId,
       assigneeName: users.name,
       assigneeEmail: users.email,
+      assigneeAvatarUrl: users.avatarUrl,
       priority: issues.priority,
       description: issues.description,
       descriptionDocId: issues.descriptionDocId,
@@ -250,7 +254,56 @@ export type BoardQuery = IssueFilter & {
   viewId?: string | null;
   scope?: string | null;
   actorId?: string | null;
+  /** Parent title, sub-issue counts, and linked PR counts for board cards. */
+  cardMeta?: boolean;
 };
+
+function childIsDone(state: string, name: string | null): boolean {
+  const label = (name || state).toLowerCase();
+  if (label.includes("cancel")) return false;
+  return state === "Done" || label.includes("done") || label.includes("complete") || label.includes("shipped");
+}
+
+/** Extra reads for board cards. Skipped unless the caller asks, so other pages stay on the base query. */
+async function attachCardMeta(db: QueryExecutor, rows: BoardIssue[]): Promise<BoardIssue[]> {
+  if (rows.length === 0) return rows;
+  const ids = rows.map((row) => row.id);
+  const titles = new Map(rows.map((row) => [row.id, row.title]));
+  const missingParents = [...new Set(rows.flatMap((row) => (row.parentId && !titles.has(row.parentId) ? [row.parentId] : [])))];
+  const [parentRows, childRows, prRows] = await Promise.all([
+    missingParents.length > 0 ? db.select({ id: issues.id, title: issues.title }).from(issues).where(inArray(issues.id, missingParents)) : Promise.resolve([]),
+    db
+      .select({ parentId: issues.parentId, state: issues.state, name: workflowStates.name })
+      .from(issues)
+      .leftJoin(workflowStates, eq(issues.workflowStateId, workflowStates.id))
+      .where(and(inArray(issues.parentId, ids), isNull(issues.trashedAt))),
+    db
+      .select({ issueId: externalLinks.issueId, total: sql<number>`count(*)::int` })
+      .from(externalLinks)
+      .where(and(inArray(externalLinks.issueId, ids), eq(externalLinks.kind, "pr")))
+      .groupBy(externalLinks.issueId),
+  ]);
+  for (const row of parentRows) titles.set(row.id, row.title);
+  const progress = new Map<string, { total: number; done: number }>();
+  for (const child of childRows) {
+    if (!child.parentId) continue;
+    const entry = progress.get(child.parentId) ?? { total: 0, done: 0 };
+    entry.total += 1;
+    if (childIsDone(child.state, child.name)) entry.done += 1;
+    progress.set(child.parentId, entry);
+  }
+  const prs = new Map(prRows.map((row) => [row.issueId, Number(row.total)]));
+  return rows.map((row) => {
+    const counts = progress.get(row.id);
+    return {
+      ...row,
+      parentTitle: row.parentId ? (titles.get(row.parentId) ?? null) : null,
+      subIssueDone: counts?.done ?? 0,
+      subIssueTotal: counts?.total ?? 0,
+      prCount: prs.get(row.id) ?? 0,
+    };
+  });
+}
 
 export async function getBoardData(query: BoardQuery = {}): Promise<BoardData> {
   const db = getDb();
@@ -281,7 +334,7 @@ export async function getBoardData(query: BoardQuery = {}): Promise<BoardData> {
       };
     }
   }
-  const [issueRows, cycleRows, labelRows, memberRows] = await Promise.all([
+  const [loadedIssues, cycleRows, labelRows, memberRows] = await Promise.all([
     selectIssues(db, filter),
     db.select().from(cycles).orderBy(desc(cycles.createdAt)),
     db
@@ -295,6 +348,7 @@ export async function getBoardData(query: BoardQuery = {}): Promise<BoardData> {
       .orderBy(asc(labels.name)),
     db.select({ id: users.id, name: users.name, email: users.email, role: users.role }).from(users).orderBy(asc(users.email)),
   ]);
+  const issueRows = query.cardMeta ? await attachCardMeta(db, loadedIssues) : loadedIssues;
   const cycleItems: CycleItem[] = cycleRows.map((cycle) => ({
     id: cycle.id,
     name: cycle.name,

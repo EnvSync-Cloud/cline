@@ -5,9 +5,6 @@ import { generateKeyBetween } from "@cline/helpers/fractional-index";
 import { BOARD_SHORTCUTS, registerShortcut } from "@cline/helpers/keyboard";
 import { COMPOSE_EVENT, openCommandMenu } from "@/lib/shortcuts/events";
 import {
-  Avatar,
-  AvatarFallback,
-  Badge,
   Button,
   Command,
   CommandEmpty,
@@ -32,25 +29,24 @@ import {
   cn,
 } from "@cline/ui";
 import type { BoardData, BoardIssue } from "@cline/db";
-import { ArrowRight, ChevronDown, Circle, CircleCheck, CircleDashed, CircleDot, FileText, Minus, Plug, Plus, Search, SignalHigh, SignalLow, SignalMedium, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronDown, GitPullRequest, ListFilter, Minus, Plus, Search, SignalHigh, SignalLow, SignalMedium, SlidersHorizontal, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { NewIssueDialog } from "@/components/issues/new-issue-dialog";
 import { IssueGanttView, type GanttGroupBy, type GanttIssue } from "@/components/issues/issue-gantt-view";
+import { StatusIcon, statusKind } from "@/components/issues/status-icon";
 import { StatusModeToggle, ViewModeSwitcher } from "@/components/issues/view-switcher";
+import { Crumb, CrumbSep, IconButton, Initials, PillTab, SubHeader, TopBar } from "@/components/linear/chrome";
+import { ProjectGlyph } from "@/components/linear/glyphs";
+import { columnInSlice, createdLabel, dueTone, type BoardSlice } from "@/components/kanban/board-model";
+import { projectAccent } from "@/components/projects/project-color";
 import { spansMultipleWorkflows } from "@/lib/canonical-status";
 import { useViewPreference } from "@/lib/use-view-preference";
 import { useWorkflowMap } from "@/lib/use-workflow-map";
 import { viewContextKey } from "@/lib/view-preferences";
 import { useDisplayName } from "@/components/providers/preferences-provider";
 import { createBoardAction, createIssueAction, createViewAction, getIssueAction, moveIssueAction, publishBoardAction } from "@/lib/actions";
-
-const STATE_ICON: Record<WorkflowState, { icon: LucideIcon; className: string }> = {
-  Backlog: { icon: CircleDashed, className: "text-zinc-400" },
-  Todo: { icon: Circle, className: "text-blue-400" },
-  "In Progress": { icon: CircleDot, className: "text-amber-400" },
-  Done: { icon: CircleCheck, className: "text-emerald-400" },
-};
+import type { ProjectItem } from "@cline/db";
 
 const PRIORITY_ICON: Record<string, { icon: LucideIcon; className: string }> = {
   urgent: { icon: TriangleAlert, className: "text-orange-400" },
@@ -60,14 +56,35 @@ const PRIORITY_ICON: Record<string, { icon: LucideIcon; className: string }> = {
   none: { icon: Minus, className: "text-muted-foreground" },
 };
 
-function personInitials(name: string | null, email: string | null): string {
-  const source = (name || email || "").trim();
-  if (!source) return "–";
-  const parts = source.split(/[\s@._-]+/).filter(Boolean);
-  return (`${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}` || source.slice(0, 1)).toUpperCase();
+function mergeSaved(saved: BoardIssue, previous: BoardIssue | undefined): BoardIssue {
+  if (!previous) return saved;
+  return {
+    ...saved,
+    parentTitle: saved.parentTitle ?? previous.parentTitle,
+    subIssueDone: saved.subIssueDone ?? previous.subIssueDone,
+    subIssueTotal: saved.subIssueTotal ?? previous.subIssueTotal,
+    prCount: saved.prCount ?? previous.prCount,
+    assigneeAvatarUrl: saved.assigneeAvatarUrl ?? previous.assigneeAvatarUrl,
+  };
+}
+
+function childProgress(issueId: string, all: BoardIssue[]): { done: number; total: number } {
+  let done = 0;
+  let total = 0;
+  for (const issue of all) {
+    if (issue.parentId !== issueId) continue;
+    total += 1;
+    if (statusKind(issue.workflowStateName ?? issue.state) === "done") done += 1;
+  }
+  return { done, total };
 }
 
 type BoardColumn = { id: string; name: string; legacy: WorkflowState; isRelease: boolean; color: string };
+
+function legacyOf(issue: BoardIssue, columns: BoardColumn[]): WorkflowState {
+  const id = columnIdFor(issue, columns);
+  return columns.find((column) => column.id === id)?.legacy ?? issue.state;
+}
 
 function columnsFor(data: BoardData): BoardColumn[] {
   if (data.workflow && data.workflow.states.length > 0) {
@@ -119,6 +136,9 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   const [published, setPublished] = useState<string | null>(null);
   const [boardDialog, setBoardDialog] = useState(false);
   const [viewDialog, setViewDialog] = useState(false);
+  const [slice, setSlice] = useState<BoardSlice>("all");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [displayOpen, setDisplayOpen] = useState(false);
   const search = useSearchParams();
   const issueParam = search.get("issue");
   const paletteParam = search.get("palette");
@@ -154,11 +174,15 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
         if (cycleFilter === "none" && issue.cycleId) return false;
         if (cycleFilter !== "all" && cycleFilter !== "none" && issue.cycleId !== cycleFilter) return false;
         if (labelFilter !== "all" && !issue.labels.some((label) => label.id === labelFilter)) return false;
-        return true;
+        return columnInSlice(legacyOf(issue, columnDefs), slice);
       }),
-    [issues, cycleFilter, labelFilter],
+    [issues, cycleFilter, labelFilter, columnDefs, slice],
   );
-  const columns = useMemo(() => groupIssues(visible, columnDefs), [visible, columnDefs]);
+  const laneColumns = useMemo(() => columnDefs.filter((column) => columnInSlice(column.legacy, slice)), [columnDefs, slice]);
+  const columns = useMemo(() => groupIssues(visible, laneColumns), [visible, laneColumns]);
+  const projectById = useMemo(() => new Map(initial.projects.map((project) => [project.id, project])), [initial.projects]);
+  const team = initial.teams.find((item) => item.id === initial.focus.teamId) ?? null;
+  const filtersOn = cycleFilter !== "all" || labelFilter !== "all";
   const ganttIssues = useMemo<GanttIssue[]>(
     () =>
       visible.map((issue) => ({
@@ -195,7 +219,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
         beforeId,
         afterId,
       });
-      if (saved) setIssues((current) => current.map((issue) => (issue.id === saved.id ? saved : issue)));
+      if (saved) setIssues((current) => current.map((issue) => (issue.id === saved.id ? mergeSaved(saved, issue) : issue)));
       router.refresh();
     } catch (cause) {
       setIssues(previous);
@@ -314,7 +338,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
     function moveInColumn(delta: number) {
       let columnId: string | null = null;
       let index = -1;
-      for (const column of columnDefs) {
+      for (const column of laneColumns) {
         const found = (columns[column.id] ?? []).findIndex((issue) => issue.id === selectedId);
         if (found >= 0) {
           columnId = column.id;
@@ -324,7 +348,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
       }
       if (!columnId) {
         if (delta < 0) return;
-        for (const column of columnDefs) {
+        for (const column of laneColumns) {
           const first = columns[column.id]?.[0];
           if (!first) continue;
           setSelectedId(first.id);
@@ -365,7 +389,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
         if (next) void setState(current.id, next.id);
       }),
     ];
-    columnDefs.slice(0, 9).forEach((column, index) => {
+    laneColumns.slice(0, 9).forEach((column, index) => {
       cleanups.push(
         registerShortcut(String(index + 1), (event) => {
           if (blocked(true) || !selectedId) return;
@@ -380,59 +404,128 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   });
 
   return (
-    <section className="flex min-h-screen flex-col">
-      <header className="flex h-12 items-center justify-between gap-3 border-b border-border px-4">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h1 className="text-sm font-medium">{initial.focus.title}</h1>
-          <FilterPill
-            label="Board"
-            value={initial.focus.boardId ?? ""}
-            options={[{ value: "", label: "All boards" }, ...initial.boards.map((board) => ({ value: board.id, label: board.name }))]}
-            onSelect={(value) => router.push(value ? `/?board=${value}` : "/")}
-            onCreate={() => setBoardDialog(true)}
-            createLabel="New board"
-          />
-          <FilterPill
-            label="Cycle"
-            value={cycleFilter}
-            options={[{ value: "all", label: "All cycles" }, { value: "none", label: "No cycle" }, ...cycles.map((cycle) => ({ value: cycle.id, label: cycle.name }))]}
-            onSelect={setCycleFilter}
-          />
-          <FilterPill
-            label="Label"
-            value={labelFilter}
-            options={[{ value: "all", label: "All labels" }, ...labels.map((label) => ({ value: label.id, label: label.name, color: label.color }))]}
-            onSelect={setLabelFilter}
-          />
+    <section className="flex min-h-0 flex-1 flex-col">
+      <TopBar
+        actions={
+          <>
+            <IconButton label="Search" onClick={openCommandMenu}>
+              <Search />
+            </IconButton>
+            <Button size="sm" onClick={() => setComposer(true)} className="h-7 gap-1 px-2.5">
+              <Plus className="h-3.5 w-3.5" />
+              New issue
+            </Button>
+          </>
+        }
+      >
+        {team && !initial.focus.viewId ? (
+          <>
+            <Crumb href={`/teams/${team.key}/home`}>
+              <TeamMark name={team.name} color={team.color} />
+              {team.name}
+            </Crumb>
+            <CrumbSep />
+            <Crumb current>Issues</Crumb>
+          </>
+        ) : (
+          <Crumb current>{initial.focus.title}</Crumb>
+        )}
+      </TopBar>
+      <SubHeader
+        actions={
+          <>
+            <Popover open={filterOpen} onOpenChange={setFilterOpen}>
+              <PopoverTrigger asChild>
+                <IconButton label="Filter" className={cn(filtersOn && "bg-accent text-foreground")}>
+                  <ListFilter />
+                </IconButton>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-72 p-2">
+                <p className="px-1 pb-1.5 text-[11px] font-medium text-muted-foreground">Filters</p>
+                <div className="flex flex-col gap-1.5">
+                  <FilterPill
+                    label="Board"
+                    value={initial.focus.boardId ?? ""}
+                    options={[{ value: "", label: "All boards" }, ...initial.boards.map((board) => ({ value: board.id, label: board.name }))]}
+                    onSelect={(value) => router.push(value ? `/?board=${value}` : "/")}
+                    onCreate={() => setBoardDialog(true)}
+                    createLabel="New board"
+                    className="w-full justify-between"
+                  />
+                  <FilterPill
+                    label="Cycle"
+                    value={cycleFilter}
+                    options={[{ value: "all", label: "All cycles" }, { value: "none", label: "No cycle" }, ...cycles.map((cycle) => ({ value: cycle.id, label: cycle.name }))]}
+                    onSelect={setCycleFilter}
+                    className="w-full justify-between"
+                  />
+                  <FilterPill
+                    label="Label"
+                    value={labelFilter}
+                    options={[{ value: "all", label: "All labels" }, ...labels.map((label) => ({ value: label.id, label: label.name, color: label.color }))]}
+                    onSelect={setLabelFilter}
+                    className="w-full justify-between"
+                  />
+                </div>
+              </PopoverContent>
+            </Popover>
+            <Popover open={displayOpen} onOpenChange={setDisplayOpen}>
+              <PopoverTrigger asChild>
+                <IconButton label="Display">
+                  <SlidersHorizontal />
+                </IconButton>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-64 p-2">
+                <p className="px-1 pb-1.5 text-[11px] font-medium text-muted-foreground">Layout</p>
+                <ViewModeSwitcher value={viewPref.viewMode} onChange={viewPref.setViewMode} modes={["board", "gantt"]} showLabels />
+                {crossBoard ? <StatusModeToggle value={viewPref.statusMode} onChange={viewPref.setStatusMode} className="mt-2" /> : null}
+                <div className="my-2 h-px bg-border" />
+                <div className="flex flex-col gap-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="justify-start"
+                    onClick={() => {
+                      void publishBoardAction().then((slug) => setPublished(`/p/${slug}`));
+                    }}
+                  >
+                    Publish
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="justify-start"
+                    onClick={() => {
+                      setDisplayOpen(false);
+                      setViewDialog(true);
+                    }}
+                  >
+                    Save view
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+          </>
+        }
+      >
+        <div className="flex items-center gap-1" role="group" aria-label="Issue views">
+          {(
+            [
+              ["active", "Active"],
+              ["backlog", "Backlog"],
+              ["all", "All issues"],
+            ] as const
+          ).map(([id, label]) => (
+            <PillTab key={id} active={slice === id} onClick={() => setSlice(id)}>
+              {label}
+            </PillTab>
+          ))}
         </div>
-        <div className="flex items-center gap-2">
-          {crossBoard ? <StatusModeToggle value={viewPref.statusMode} onChange={viewPref.setStatusMode} /> : null}
-          <ViewModeSwitcher value={viewPref.viewMode} onChange={viewPref.setViewMode} modes={["board", "gantt"]} showLabels />
-          <Button variant="ghost" size="sm" onClick={openCommandMenu}>
-            Search
-            <span className="text-muted-foreground">⌘K</span>
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              void publishBoardAction().then((slug) => setPublished(`/p/${slug}`));
-            }}
-          >
-            Publish
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => setViewDialog(true)}>
-            Save view
-          </Button>
-          <Button size="sm" onClick={() => setComposer(true)}>
-            New issue
-          </Button>
-        </div>
-      </header>
+      </SubHeader>
       {error ? <p className="border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-xs text-red-200">{error}</p> : null}
       {published ? <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground">Public snapshot: {published}</p> : null}
       {ganttMode ? (
-        <div className="flex h-[calc(100vh-3rem)] min-h-[24rem] flex-col">
+        <div className="flex min-h-0 flex-1 flex-col">
           <IssueGanttView
             issues={ganttIssues}
             workflowMap={workflowMap}
@@ -448,7 +541,8 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
           />
         </div>
       ) : (
-      <div className="min-h-0 flex-1 overflow-x-auto p-4">
+      <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-3 py-2">
+        {laneColumns.length === 0 ? <p className="px-2 py-8 text-[13px] text-muted-foreground">No statuses in this view</p> : null}
         <Kanban
           value={columns}
           onValueChange={applyColumnChange}
@@ -478,18 +572,17 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
             pendingMove.current = null;
           }}
         >
-          <DiceBoard className="grid h-full auto-rows-fr items-start gap-3" style={{ gridTemplateColumns: `repeat(${Math.max(columnDefs.length, 1)}, minmax(240px, 1fr))` }}>
-            {columnDefs.map((column, index) => {
-              const status = STATE_ICON[column.legacy];
-              const StatusIcon = status.icon;
-              const next = columnDefs[(index + 1) % columnDefs.length];
+          <DiceBoard className="grid h-full items-stretch gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(laneColumns.length, 1)}, minmax(240px, 1fr))`, minWidth: Math.max(laneColumns.length, 1) * 252 }}>
+            {laneColumns.map((column) => {
+              const fullIndex = columnDefs.findIndex((item) => item.id === column.id);
+              const next = columnDefs[(fullIndex + 1) % columnDefs.length];
               return (
-                <KanbanColumn key={column.id} value={column.id} className="min-h-[70vh] min-w-[240px] border-border/70 bg-muted/30 dark:bg-sidebar">
-                  <div className="mb-1 flex items-center justify-between px-0.5">
-                    <div className="flex items-center gap-1.5 text-xs font-medium">
-                      <StatusIcon className={cn("h-3.5 w-3.5", status.className)} style={column.color ? { color: column.color } : undefined} />
-                      <span>{column.name}</span>
-                      <Badge variant="outline">{columns[column.id]?.length ?? 0}</Badge>
+                <KanbanColumn key={column.id} value={column.id} className="h-full min-h-0 min-w-[240px] border-border/40 bg-muted/30 p-2 dark:bg-muted/20">
+                  <div className="mb-1.5 flex shrink-0 items-center justify-between px-1">
+                    <div className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium">
+                      <StatusIcon name={column.name} />
+                      <span className="truncate text-foreground/90">{column.name}</span>
+                      <span className="tabular-nums text-muted-foreground">{columns[column.id]?.length ?? 0}</span>
                     </div>
                     <button
                       type="button"
@@ -500,11 +593,13 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
                       <Plus className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                  <div className="flex flex-col gap-2">
+                  <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
                     {(columns[column.id] ?? []).map((issue) => (
                       <KanbanItem key={issue.id} value={issue.id} asHandle>
                         <IssueCard
                           issue={issue}
+                          issues={issues}
+                          projects={projectById}
                           selected={selectedId === issue.id}
                           onOpen={() => {
                             if (dragged.current) return;
@@ -527,7 +622,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
               if (!issue) return null;
               return (
                 <div className="w-[260px]">
-                  <IssueCard issue={issue} selected={selectedId === issue.id} />
+                  <IssueCard issue={issue} issues={issues} projects={projectById} selected={selectedId === issue.id} />
                 </div>
               );
             }}
@@ -610,13 +705,25 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   );
 }
 
+function TeamMark({ name, color }: { name: string; color: string }) {
+  return (
+    <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] text-[10px] font-semibold text-white" style={{ background: color || "#5e6ad2" }}>
+      {name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
 function IssueCard({
   issue,
+  issues,
+  projects,
   selected,
   onOpen,
   onAdvance,
 }: {
   issue: BoardIssue;
+  issues: BoardIssue[];
+  projects: Map<string, ProjectItem>;
   selected: boolean;
   onOpen?: () => void;
   onAdvance?: () => void;
@@ -625,49 +732,96 @@ function IssueCard({
   const assignee = issue.assigneeId ? nameOf({ name: issue.assigneeName, email: issue.assigneeEmail }) : "Unassigned";
   const priority = PRIORITY_ICON[issue.priority] ?? PRIORITY_ICON.none!;
   const PriorityIcon = priority.icon;
+  const project = issue.projectId ? projects.get(issue.projectId) : undefined;
+  const parentTitle = issue.parentTitle ?? (issue.parentId ? issues.find((item) => item.id === issue.parentId)?.title ?? null : null);
+  const progress = issue.subIssueTotal != null ? { done: issue.subIssueDone ?? 0, total: issue.subIssueTotal } : childProgress(issue.id, issues);
+  const due = dueTone(issue.dueDate);
+  const statusName = issue.workflowStateName ?? issue.state;
   return (
     <article
       data-issue-id={issue.id}
       onClick={onOpen}
       className={cn(
-        "rounded-md border bg-background px-2.5 py-2 shadow-sm",
+        "rounded-md border bg-card px-2 py-1.5",
         onOpen && "group cursor-pointer",
-        selected ? "border-primary/60 bg-accent shadow-[inset_2px_0_0_0_hsl(var(--primary))] ring-1 ring-primary/45" : "border-border hover:bg-accent/40",
+        selected ? "border-primary/25 bg-accent/70 ring-1 ring-primary/25" : "border-border/40 hover:border-border/70 hover:bg-accent/40",
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[10px] tracking-tight text-muted-foreground">{displayKey(issue)}</span>
-        {onAdvance ? (
-          <button
-            type="button"
-            aria-label="Advance status"
-            className="invisible rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground group-hover:visible"
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              onAdvance();
-            }}
-          >
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        ) : null}
-      </div>
-      <h2 className="mt-0.5 line-clamp-2 text-[13px] font-medium leading-snug">{issue.title}</h2>
-      <div className="mt-2 flex items-center gap-1.5">
-        <PriorityIcon className={cn("h-3.5 w-3.5 shrink-0", priority.className)} aria-label={`Priority ${issue.priority}`} />
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-          {issue.labels.slice(0, 3).map((label) => (
-            <span key={label.id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary px-1.5 py-0.5 text-[10px] text-secondary-foreground">
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: label.color }} />
-              <span className="truncate">{label.name}</span>
-            </span>
-          ))}
-          {issue.cycleName ? <Badge variant="outline">{issue.cycleName}</Badge> : null}
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">{displayKey(issue)}</span>
+            {parentTitle ? <span className="truncate text-[11px] text-muted-foreground/80">{parentTitle}</span> : null}
+          </div>
+          <h2 className="mt-1 flex items-start gap-1.5 text-[13px] font-medium leading-[18px] text-foreground">
+            <StatusIcon name={statusName} className="mt-0.5" />
+            <span className="line-clamp-2 min-w-0">{issue.title}</span>
+          </h2>
         </div>
-        <Avatar className="h-5 w-5" title={assignee}>
-          <AvatarFallback>{personInitials(issue.assigneeName, issue.assigneeEmail)}</AvatarFallback>
-        </Avatar>
+        <div className="flex shrink-0 items-center gap-1">
+          {onAdvance ? (
+            <button
+              type="button"
+              aria-label="Advance status"
+              className="invisible rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground group-hover:visible"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                onAdvance();
+              }}
+            >
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+          {issue.assigneeId ? (
+            <Initials name={assignee} url={issue.assigneeAvatarUrl} size={20} />
+          ) : (
+            <span title="Unassigned" aria-label="Unassigned" className="inline-flex h-5 w-5 rounded-full border border-dashed border-muted-foreground/50" />
+          )}
+        </div>
       </div>
+      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+        <PriorityIcon className={cn("h-3.5 w-3.5 shrink-0", priority.className)} aria-label={`Priority ${issue.priority}`} />
+        {issue.dueDate && due !== "none" ? (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded px-1 text-[11px] tabular-nums",
+              due === "overdue" && "bg-[#eb5757]/15 text-[#eb5757]",
+              due === "soon" && "bg-[#f2994a]/15 text-[#f2994a]",
+              due === "later" && "text-muted-foreground",
+            )}
+          >
+            <CalendarDays className="h-3 w-3" />
+            {createdLabel(issue.dueDate)}
+          </span>
+        ) : null}
+        {issue.projectName ? (
+          <span className="inline-flex max-w-[9.5rem] items-center gap-1 rounded-full bg-muted/80 px-1.5 py-px text-[11px] text-foreground/80">
+            <ProjectGlyph icon={project?.icon} color={projectAccent(project?.id ?? issue.projectId ?? issue.id, project?.color, project?.icon)} size={12} />
+            <span className="truncate">{issue.projectName}</span>
+          </span>
+        ) : null}
+        {issue.labels.slice(0, 3).map((label) => (
+          <span key={label.id} className="inline-flex max-w-[7.5rem] items-center gap-1 rounded-full border border-border/50 bg-muted/40 px-1.5 py-px text-[10px] text-foreground/80">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: label.color }} />
+            <span className="truncate">{label.name}</span>
+          </span>
+        ))}
+        {issue.labels.length > 3 ? <span className="text-[10px] tabular-nums text-muted-foreground">+{issue.labels.length - 3}</span> : null}
+        {progress.total > 0 ? (
+          <span className="text-[11px] tabular-nums text-muted-foreground" title={`${progress.done} of ${progress.total} sub-issues done`}>
+            {progress.done}/{progress.total}
+          </span>
+        ) : null}
+        {issue.prCount ? (
+          <span className="inline-flex items-center gap-0.5 text-[11px] tabular-nums text-muted-foreground" title={`${issue.prCount} linked pull ${issue.prCount === 1 ? "request" : "requests"}`}>
+            <GitPullRequest className="h-3 w-3 text-[#4cb782]" />
+            {issue.prCount}
+          </span>
+        ) : null}
+        {issue.cycleName ? <span className="max-w-[7rem] truncate text-[11px] text-muted-foreground">{issue.cycleName}</span> : null}
+      </div>
+      <p className="mt-1.5 text-[11px] text-muted-foreground/75">Created {createdLabel(issue.createdAt)}</p>
     </article>
   );
 }
@@ -679,6 +833,7 @@ function FilterPill({
   onSelect,
   onCreate,
   createLabel,
+  className,
 }: {
   label: string;
   value: string;
@@ -686,13 +841,14 @@ function FilterPill({
   onSelect: (value: string) => void;
   onCreate?: () => void;
   createLabel?: string;
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const current = options.find((option) => option.value === value);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
+        <button type="button" className={cn("inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground", className)}>
           <span className="text-muted-foreground">{label}</span>
           <span className="max-w-32 truncate text-foreground">{current?.label ?? "Any"}</span>
           <ChevronDown className="h-3 w-3" />

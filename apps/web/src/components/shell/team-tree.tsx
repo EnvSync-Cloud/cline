@@ -22,7 +22,7 @@ export function TeamTree({
 }) {
   const pathname = usePathname();
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col gap-px">
       {nodes.map((team) => {
         const expanded = open[team.id] !== false;
         return (

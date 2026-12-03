@@ -13,7 +13,7 @@ const MODE_META: Record<IssueViewMode, { label: string; icon: LucideIcon }> = {
 /** Compact Linear-style segmented view picker: List | Board | Gantt. */
 export function ViewModeSwitcher({ value, onChange, modes = ["list", "board", "gantt"], showLabels = false, className }: { value: IssueViewMode; onChange: (mode: IssueViewMode) => void; modes?: IssueViewMode[]; showLabels?: boolean; className?: string }) {
   return (
-    <div role="radiogroup" aria-label="Layout" className={cn("flex items-center rounded-md bg-white/[0.04] p-0.5", className)} data-testid="view-mode-switcher">
+    <div role="radiogroup" aria-label="Layout" className={cn("flex items-center rounded-md bg-muted p-0.5", className)} data-testid="view-mode-switcher">
       {modes.map((mode) => {
         const meta = MODE_META[mode];
         const Icon = meta.icon;
@@ -31,7 +31,7 @@ export function ViewModeSwitcher({ value, onChange, modes = ["list", "board", "g
             className={cn(
               "inline-flex h-6 items-center justify-center gap-1 rounded text-[12px] transition-colors",
               showLabels ? "px-2" : "w-6",
-              active ? "bg-white/[0.1] text-foreground" : "text-muted-foreground hover:text-foreground",
+              active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
             )}
           >
             <Icon className="h-3.5 w-3.5" />
@@ -48,7 +48,7 @@ export function StatusModeToggle({ value, onChange, className }: { value: IssueS
   return (
     <div className={cn("flex items-center gap-1.5", className)} data-testid="status-mode-toggle">
       <span className="hidden text-[12px] text-muted-foreground lg:inline">Status</span>
-      <div role="radiogroup" aria-label="Status display" className="flex items-center rounded-md bg-white/[0.04] p-0.5">
+      <div role="radiogroup" aria-label="Status display" className="flex items-center rounded-md bg-muted p-0.5">
         {(
           [
             ["unified", "Unified", "Group into Backlog · Todo · In Progress · Done · Canceled across boards"],
@@ -63,7 +63,7 @@ export function StatusModeToggle({ value, onChange, className }: { value: IssueS
             title={hint}
             data-status-mode={mode}
             onClick={() => onChange(mode)}
-            className={cn("inline-flex h-6 items-center rounded px-2 text-[12px] transition-colors", value === mode ? "bg-white/[0.1] text-foreground" : "text-muted-foreground hover:text-foreground")}
+            className={cn("inline-flex h-6 items-center rounded px-2 text-[12px] transition-colors", value === mode ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
           >
             {label}
           </button>
@@ -75,5 +75,5 @@ export function StatusModeToggle({ value, onChange, className }: { value: IssueS
 
 /** Subtle secondary badge for a board-native label inside a canonical group. */
 export function NativeStatusBadge({ label, className }: { label: string; className?: string }) {
-  return <span className={cn("inline-flex h-[18px] shrink-0 items-center rounded border border-white/[0.08] bg-white/[0.03] px-1.5 text-[11px] leading-none text-muted-foreground", className)}>{label}</span>;
+  return <span className={cn("inline-flex h-[18px] shrink-0 items-center rounded border border-border bg-muted/50 px-1.5 text-[11px] leading-none text-muted-foreground", className)}>{label}</span>;
 }

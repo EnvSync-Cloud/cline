@@ -4,7 +4,7 @@ import { MentionMembersProvider } from "@/components/mentions/mention-provider";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 import { AppShell } from "@/components/shell/app-shell";
 import { devAuthEnabled } from "@cline/config";
-import { findUserById, getPreferences, getWorkspaceSettings, listCustomEmojis, listMembers, listTeamTree, migrate, unreadCount } from "@cline/db";
+import { findUserById, getPreferences, getWorkspaceSettings, listCustomEmojis, listMembers, listOpenReviews, listTeamTree, migrate, unreadCount } from "@cline/db";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -20,6 +20,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
   let mentionMembers: { id: string; name: string | null; email: string; avatarUrl: string | null }[] = [];
   let avatarUrl: string | null = null;
   let inboxUnread = 0;
+  let reviewCount = 0;
   try {
     await migrate();
     session = await getAccountSession();
@@ -31,7 +32,9 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
       emojis = await listCustomEmojis();
       mentionMembers = (await listMembers()).filter((member) => member.status === "active").map((member) => ({ id: member.id, name: member.name, email: member.email, avatarUrl: member.avatarUrl }));
       avatarUrl = account?.avatarUrl ?? null;
-      inboxUnread = await unreadCount(session.user.id);
+      const [unread, reviews] = await Promise.all([unreadCount(session.user.id), listOpenReviews(session.user.id).catch(() => [])]);
+      inboxUnread = unread;
+      reviewCount = reviews.length;
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Database unavailable";
@@ -63,6 +66,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
           logoUrl={settings?.logoMediaId ? `/api/media/${settings.logoMediaId}` : null}
           teams={teams}
           inboxUnread={inboxUnread}
+          reviewCount={reviewCount}
         >
           {children}
         </AppShell>

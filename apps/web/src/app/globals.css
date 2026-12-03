@@ -88,6 +88,7 @@ body {
   --affine-background-primary-color: hsl(var(--background));
   --affine-background-secondary-color: hsl(var(--card));
   --affine-background-tertiary-color: hsl(var(--muted));
+  --affine-background-code-block: hsl(var(--muted));
   --affine-background-overlay-panel-color: hsl(var(--popover));
   --affine-v2-layer-background-primary: hsl(var(--background));
   --affine-v2-layer-background-secondary: hsl(var(--card));

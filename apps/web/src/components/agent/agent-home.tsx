@@ -1,5 +1,6 @@
 "use client";
 
+import GradientASCII from "@/components/backgrounds/gradient-ascii";
 import { Markdown } from "@/components/kanban/markdown";
 import { IconButton, PillTab, SubHeader, TopBar, ghostButtonClass } from "@/components/linear/chrome";
 import { ProviderDialog } from "@/components/agent/provider-dialog";
@@ -286,7 +287,8 @@ export function AgentHome({ userId, firstName, sendKey }: { userId: string; firs
   );
 
   return (
-    <div className="flex h-[calc(100dvh-1rem)] min-h-0 flex-col overflow-hidden bg-surface-base text-[13px]">
+    <div className="relative isolate flex h-[calc(100dvh-1rem)] min-h-0 flex-col overflow-hidden bg-surface-base text-[13px]">
+      <GradientASCII className="pointer-events-none absolute inset-0 -z-10" />
       <TopBar
         actions={
           <>

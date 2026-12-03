@@ -29,20 +29,6 @@ const PIN_KEY = "cline.docs.pinned.v1";
 const BANNER_KEY = "cline.docs.pin-banner-dismissed.v1";
 const GRID = "grid grid-cols-[16px_minmax(0,1fr)_220px_160px] items-center justify-items-start gap-x-3";
 
-function bucket(iso: string): string {
-  const now = new Date();
-  const date = new Date(iso);
-  const startOfDay = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
-  const days = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
-  const weekday = (now.getDay() + 6) % 7;
-  if (days <= weekday) return "This week";
-  if (days <= weekday + 7) return "Last week";
-  if (date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()) return "This month";
-  return date.toLocaleString("en-US", { month: "long", ...(date.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
-}
-
 export function DocumentsIndex({ tab, docs, teams = [] }: { tab: "recent" | "mine" | "shared"; docs: DocumentRow[]; teams?: ScopeTeam[] }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -90,17 +76,9 @@ export function DocumentsIndex({ tab, docs, teams = [] }: { tab: "recent" | "min
     setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
   }
 
-  const sorted = useMemo(() => [...docs].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)), [docs]);
-  const groups = useMemo(() => {
-    const out: { label: string; rows: DocumentRow[] }[] = [];
-    for (const doc of sorted) {
-      const label = bucket(doc.updatedAt);
-      const last = out[out.length - 1];
-      if (last?.label === label) last.rows.push(doc);
-      else out.push({ label, rows: [doc] });
-    }
-    return out;
-  }, [sorted]);
+  const sorted = useMemo(() => [...docs].sort((a, b) => (a.title || "Untitled").localeCompare(b.title || "Untitled", undefined, { numeric: true, sensitivity: "base" })), [docs]);
+  const recent = useMemo(() => [...docs].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)), [docs]);
+  const groups = useMemo(() => [{ label: "Name", rows: sorted }], [sorted]);
   const pinnedDocs = pinned.map((id) => docs.find((doc) => doc.id === id)).filter((doc): doc is DocumentRow => Boolean(doc));
 
   function resolve(doc: DocumentRow): DocumentRow {
@@ -226,7 +204,7 @@ export function DocumentsIndex({ tab, docs, teams = [] }: { tab: "recent" | "min
             <p className="font-medium">Pinned documents will show up here</p>
             <p className="text-[12px] text-muted-foreground">Keep the documents you go back to most at the top</p>
           </div>
-          <button type="button" className="h-7 rounded-md border border-border/80 px-2.5 text-[12px] hover:bg-accent" onClick={() => savePins(sorted.slice(0, 5).map((doc) => doc.id))}>
+          <button type="button" className="h-7 rounded-md border border-border/80 px-2.5 text-[12px] hover:bg-accent" onClick={() => savePins(recent.slice(0, 5).map((doc) => doc.id))}>
             Pin 5 most recent
           </button>
           <button type="button" className="h-7 rounded-md border border-border/80 px-2.5 text-[12px] hover:bg-accent" onClick={startChoosing}>

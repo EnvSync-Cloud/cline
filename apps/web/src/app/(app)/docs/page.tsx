@@ -54,8 +54,9 @@ export default async function DocsPage({ searchParams }: { searchParams: Promise
   const folder = folderId ? tree.folders.find((item) => item.id === folderId) : undefined;
   const permissions = folder ? await listFolderPermissions(folder.id) : [];
   const canOwnFolder = Boolean(folder) && (session.user.role === "admin" || permissions.some((permission) => permission.userId === session.user.id && permission.role === "owner"));
-  const childFolders = folder ? tree.folders.filter((item) => item.parentId === folder.id) : [];
-  const childPages = folder ? tree.docs.filter((doc) => doc.folderId === folder.id && !doc.parentId) : [];
+  const byName = (left: string, right: string) => left.localeCompare(right, undefined, { numeric: true, sensitivity: "base" });
+  const childFolders = folder ? tree.folders.filter((item) => item.parentId === folder.id).sort((a, b) => byName(a.name, b.name)) : [];
+  const childPages = folder ? tree.docs.filter((doc) => doc.folderId === folder.id && !doc.parentId).sort((a, b) => byName(a.title, b.title)) : [];
 
   return (
     <section className="flex min-h-full flex-col text-[13px]">

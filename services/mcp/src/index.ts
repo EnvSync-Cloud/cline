@@ -279,7 +279,7 @@ function createMcpServer() {
 
   server.tool(
     "update_doc",
-    "Update a document title, plain text, icon, team, or project.",
+    "Update a document title, plain text, icon, team, project, or folder.",
     {
       id: z.string().uuid(),
       title: z.string().min(1).optional(),
@@ -287,11 +287,13 @@ function createMcpServer() {
       icon: z.string().max(32).nullable().optional(),
       teamId: z.string().uuid().nullable().optional(),
       projectId: z.string().uuid().nullable().optional(),
+      folderId: z.string().uuid().nullable().optional(),
+      rank: z.string().min(1).max(64).optional(),
     },
-    async ({ id, title, plainText, icon, teamId, projectId }) => {
+    async ({ id, title, plainText, icon, teamId, projectId, folderId, rank }) => {
       try {
         const actor = currentActor();
-        const doc = await updateDoc({ id, title, plainText, icon, teamId, projectId, updatedBy: actor.id });
+        const doc = await updateDoc({ id, title, plainText, icon, teamId, projectId, folderId, rank, updatedBy: actor.id });
         if (!doc) return failure(new Error("Document not found"));
         return jsonText(doc);
       } catch (error) {

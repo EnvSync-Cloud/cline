@@ -288,7 +288,9 @@ export function AgentHome({ userId, firstName, sendKey }: { userId: string; firs
 
   return (
     <div className="relative isolate flex h-[calc(100dvh-1rem)] min-h-0 flex-col overflow-hidden bg-surface-base text-[13px]">
-      <GradientASCII className="pointer-events-none absolute inset-0 -z-10" />
+      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
+        <GradientASCII className="h-full w-full" />
+      </div>
       <TopBar
         actions={
           <>

@@ -218,7 +218,9 @@ export function PulseFeed({
 
   return (
     <section className="relative isolate flex min-h-screen flex-col bg-surface-base" data-testid="pulse-page">
-      <GradientASCII className="pointer-events-none absolute inset-0 -z-10" />
+      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
+        <GradientASCII className="h-full w-full" />
+      </div>
       <header className="flex h-[44px] shrink-0 items-center justify-between border-b border-surface-hover bg-surface-base px-4">
         <h1 className="text-[13px] font-medium text-ink">Pulse</h1>
         <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>

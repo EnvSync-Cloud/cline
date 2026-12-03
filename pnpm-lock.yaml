@@ -17,6 +17,9 @@ importers:
       postgres:
         specifier: 3.4.7
         version: 3.4.7
+      tsx:
+        specifier: ^4
+        version: 4.23.15
 
   apps/web:
     dependencies:

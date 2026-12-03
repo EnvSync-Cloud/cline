@@ -98,6 +98,17 @@ export async function createPage(input: {
   return toRecord(row);
 }
 
+export async function deletePage(id: string): Promise<{ id: string; title: string } | null> {
+  const existing = await getDocById(id);
+  if (!existing) return null;
+  if (existing.kind !== "page") throw new Error("Only a standalone document can be deleted.");
+  const db = getDb();
+  const children = await db.select({ id: docs.id }).from(docs).where(eq(docs.parentId, id)).limit(1);
+  if (children.length > 0) throw new Error("Move or delete child documents first.");
+  await db.delete(docs).where(eq(docs.id, id));
+  return { id: existing.id, title: existing.title };
+}
+
 export async function updateDoc(input: { id: string; title?: string; plainText?: string; icon?: string | null; teamId?: string | null; projectId?: string | null; updatedBy?: string | null }): Promise<DocRecord | null> {
   const db = getDb();
   const existing = await getDocById(input.id);

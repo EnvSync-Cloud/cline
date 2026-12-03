@@ -8,6 +8,7 @@ import {
   getWorkspaceSettings,
   listApiKeys,
   listConnectorsFor,
+  listMembers,
   listDeviceSessions,
   listMedia,
   listPasskeys,
@@ -81,6 +82,15 @@ async function loadForCall(id: string, purpose: "call" | "test") {
 }
 
 export function registerSecurityTools(server: McpServer) {
+  server.tool("list_members", "List workspace members and the teams they belong to. Omits suspension reasons. Admin only.", {}, async () => {
+    try {
+      requireAdmin();
+      const members = await listMembers();
+      return jsonText(members.map(({ suspendReason: _reason, ...member }) => member));
+    } catch (error) {
+      return failure(error);
+    }
+  });
   server.tool("list_passkeys", "List the signed-in user's passkeys. Credential material is omitted.", {}, async () => {
     try {
       return jsonText(await listPasskeys(requireUser().id));

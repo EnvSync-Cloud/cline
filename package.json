@@ -27,5 +27,9 @@
     "overrides": {
       "@blocksuite/icons": "2.1.75"
     }
+  },
+  "devDependencies": {
+    "@playwright/test": "1.55.0",
+    "postgres": "3.4.7"
   }
 }

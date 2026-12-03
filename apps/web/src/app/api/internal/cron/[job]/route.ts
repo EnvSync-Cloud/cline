@@ -1,9 +1,9 @@
 import { captureCycleDiff } from "@/lib/analytics/cycle-diff";
 import { getEnv } from "@cline/config";
 import { listTeamCycles, runCycleJob, runDigestJob, runRepoSyncJob, runStatsJob, runUsageJob } from "@cline/db";
-import { installPhase5, runWebhookJob, syncDrataFindings, syncIssuesToAirtable, syncIssuesToSheet, syncVantaFindings } from "@cline/integrations";
+import { installInboxSync, runWebhookJob, syncDrataFindings, syncIssuesToAirtable, syncIssuesToSheet, syncVantaFindings } from "@cline/integrations";
 
-installPhase5();
+installInboxSync();
 
 export const dynamic = "force-dynamic";
 

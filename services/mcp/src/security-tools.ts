@@ -80,7 +80,7 @@ async function loadForCall(id: string, purpose: "call" | "test") {
   return { row, config: { url: row.url, transport: row.transport, headers: connectorHeaders(row) } };
 }
 
-export function registerPhase6Tools(server: McpServer) {
+export function registerSecurityTools(server: McpServer) {
   server.tool("list_passkeys", "List the signed-in user's passkeys. Credential material is omitted.", {}, async () => {
     try {
       return jsonText(await listPasskeys(requireUser().id));

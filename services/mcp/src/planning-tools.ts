@@ -144,7 +144,7 @@ async function write(action: string, entityType: string, entityId: string, work:
   }
 }
 
-export function registerPhase4Tools(server: McpServer) {
+export function registerPlanningTools(server: McpServer) {
   server.tool("list_projects", "List projects, including progress, health, and the active milestone.", { teamId: uuid.optional() }, async ({ teamId }) => read(() => listProjects(teamId)));
   server.tool("get_project", "Get one project with milestones, updates, and labels.", { id: uuid }, async ({ id }) => read(() => getProject(id)));
   server.tool(

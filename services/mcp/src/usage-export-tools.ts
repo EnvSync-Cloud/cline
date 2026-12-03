@@ -21,7 +21,7 @@ async function audited(action: string, entityType: string, entityId: string, met
   await recordAudit({ actorId: actor.id, action, entityType, entityId, metadata });
 }
 
-export function registerPhase8Tools(server: McpServer) {
+export function registerUsageExportTools(server: McpServer) {
   server.tool(
     "get_usage",
     "Workspace usage series, per-user totals, limits, and logged-time rollups. Admin only.",

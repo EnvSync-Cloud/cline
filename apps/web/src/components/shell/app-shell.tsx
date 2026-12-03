@@ -62,6 +62,7 @@ export function AppShell({
   logoUrl,
   teams,
   inboxUnread,
+  reviewCount,
   children,
 }: {
   email: string;
@@ -73,6 +74,7 @@ export function AppShell({
   logoUrl: string | null;
   teams: TeamTreeNode[];
   inboxUnread: number;
+  reviewCount: number;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -216,11 +218,11 @@ export function AppShell({
             />
           )}
           <WorkspaceMenu name={workspaceName} logoUrl={logoUrl} isAdmin={role === "admin"} rail={rail} onSearch={openCommandMenu} onCompose={requestCompose} />
-          <Sidebar rail={rail} userId={userId} teams={teams} isAdmin={role === "admin"} state={sidebar} onChange={updateSidebar} inboxUnread={unread} />
-          <div className={cn("p-2", rail && "flex justify-center")}>
+          <Sidebar rail={rail} userId={userId} teams={teams} isAdmin={role === "admin"} state={sidebar} onChange={updateSidebar} inboxUnread={unread} reviewCount={reviewCount} />
+          <div className={cn("border-t border-border/40 px-2 py-1.5", rail && "flex justify-center border-0 px-0 py-2")}>
             <DropdownMenu>
-              <DropdownMenuTrigger className={cn("flex items-center gap-2 rounded-md text-left hover:bg-sidebar-accent", rail ? "p-1" : "w-full px-1.5 py-1.5")}>
-                <Avatar>
+              <DropdownMenuTrigger className={cn("flex items-center gap-2 rounded-md text-left hover:bg-sidebar-accent", rail ? "p-1" : "h-8 w-full px-1.5")}>
+                <Avatar className="h-5 w-5">
                   {avatarUrl ? <AvatarImage src={avatarUrl} alt="" /> : null}
                   <AvatarFallback>{initials(name, email)}</AvatarFallback>
                 </Avatar>

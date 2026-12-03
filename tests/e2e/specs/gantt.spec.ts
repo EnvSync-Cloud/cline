@@ -7,7 +7,9 @@ function scheduledBar(page: Page, key: string) {
 }
 
 async function useLayout(page: Page, mode: "Board" | "Gantt") {
-  const radio = page.getByRole("radiogroup", { name: "Layout" }).getByRole("radio", { name: mode });
+  const group = page.getByRole("radiogroup", { name: "Layout" });
+  if (!(await group.isVisible())) await page.getByRole("button", { name: "Display", exact: true }).click();
+  const radio = group.getByRole("radio", { name: mode });
   if ((await radio.getAttribute("aria-checked")) === "true") return;
   // The layout is saved through a server action; wait for it so the next page load sees it.
   const want = `"viewMode":"${mode.toLowerCase()}"`;

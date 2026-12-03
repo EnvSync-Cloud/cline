@@ -31,6 +31,7 @@ export default async function BoardPage({
     states,
     scope,
     actorId: session?.user.id,
+    cardMeta: true,
   });
   return <KanbanBoard initial={data} />;
 }

@@ -60,7 +60,7 @@ function isoDate(value: Date | string | null): string | null {
 }
 
 async function rollups(projectIds: string[]) {
-  const empty = { counts: new Map<string, { total: number; done: number }>(), sparks: new Map<string, number[]>(), milestones: new Map<string, string>() };
+  const empty = { counts: new Map<string, { total: number; done: number }>(), sparks: new Map<string, number[]>(), milestones: new Map<string, { name: string; targetDate: string | null }>() };
   if (projectIds.length === 0) return empty;
   const db = getDb();
   const idList = sql.join(projectIds.map((id) => sql`${id}`), sql`, `);
@@ -96,10 +96,11 @@ async function rollups(projectIds: string[]) {
   }
   const sparks = new Map<string, number[]>();
   for (const id of projectIds) sparks.set(id, fillDailySeries(grouped.get(id) ?? [], 14));
-  const milestones = new Map<string, string>();
+  const milestones = new Map<string, { name: string; targetDate: string | null }>();
   for (const row of milestoneRows) {
     if (row.completedAt || milestones.has(row.projectId)) continue;
-    milestones.set(row.projectId, row.name);
+    const target = row.targetDate ? String(row.targetDate).slice(0, 10) : null;
+    milestones.set(row.projectId, { name: row.name, targetDate: target });
   }
   return { counts, sparks, milestones };
 }
@@ -167,7 +168,8 @@ export async function listProjects(teamId?: string | null): Promise<ProjectItem[
       issueCount: count.total,
       doneCount: count.done,
       percentComplete: count.total === 0 ? 0 : Math.round((count.done / count.total) * 100),
-      activeMilestone: tally.milestones.get(row.id) ?? null,
+      activeMilestone: tally.milestones.get(row.id)?.name ?? null,
+      activeMilestoneDate: tally.milestones.get(row.id)?.targetDate ?? null,
       sparkline: tally.sparks.get(row.id) ?? fillDailySeries([], 14),
       publicOnRoadmap: row.publicOnRoadmap,
     };

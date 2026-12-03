@@ -60,6 +60,7 @@ export function Sidebar({
   state,
   onChange,
   inboxUnread = 0,
+  reviewCount = 0,
 }: {
   rail: boolean;
   userId: string;
@@ -68,10 +69,11 @@ export function Sidebar({
   state: SidebarState;
   onChange: (state: SidebarState) => void;
   inboxUnread?: number;
+  reviewCount?: number;
 }) {
   const pathname = usePathname();
   const { prefs, openCustomize } = useSidebarPrefs();
-  const badgeOf = (id: string) => (id === "inbox" ? inboxUnread : 0);
+  const badgeOf = (id: string) => (id === "inbox" ? inboxUnread : id === "reviews" ? reviewCount : 0);
   const shown = (id: string) => isItemShown(prefs.visibility[id] ?? "always", badgeOf(id));
   const renderItem = (id: string) => {
     const item = SIDEBAR_ITEM_BY_ID[id];
@@ -149,7 +151,7 @@ export function Sidebar({
 
 function Section({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
   return (
-    <button type="button" onClick={onToggle} aria-expanded={open} className="group mt-3.5 flex h-7 w-full items-center gap-1 rounded-md px-2 text-left text-[12px] font-medium text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground">
+    <button type="button" onClick={onToggle} aria-expanded={open} className="group mt-2 flex h-7 w-full items-center gap-1 rounded-md px-2 text-left text-[12px] font-medium text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground">
       {label}
       <ChevronDown className={cn("h-3 w-3 opacity-70 transition-transform", !open && "-rotate-90")} />
     </button>
@@ -160,7 +162,7 @@ function Rail({ href, label, active, icon, badge = 0 }: { href: string; label: s
   return (
     <Link href={href} aria-label={badge > 0 ? `${label}, ${badge} unread` : label} className={cn("relative flex h-8 w-8 items-center justify-center rounded-md", active ? "bg-sidebar-accent text-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent")}>
       {icon}
-      {badge > 0 ? <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-primary" /> : null}
+      {badge > 0 ? <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-muted-foreground" /> : null}
     </Link>
   );
 }

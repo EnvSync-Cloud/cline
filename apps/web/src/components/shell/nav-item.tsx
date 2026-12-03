@@ -34,8 +34,8 @@ export function NavItem({
     <>
       {icon ? <span className={cn("flex h-4 w-4 shrink-0 items-center justify-center", active ? "text-foreground" : "text-muted-foreground")}>{icon}</span> : null}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {badge && badge > 0 && badgeStyle === "count" ? <span className="rounded-full bg-primary px-1.5 text-[10px] font-medium text-primary-foreground">{badge}</span> : null}
-      {badge && badge > 0 && badgeStyle === "dot" ? <span aria-label={`${badge} unread`} className="mr-1 h-1.5 w-1.5 rounded-full bg-primary" /> : null}
+      {badge && badge > 0 && badgeStyle === "count" ? <span className="min-w-4 rounded bg-muted px-1 text-center text-[10px] font-medium tabular-nums leading-4 text-muted-foreground">{badge}</span> : null}
+      {badge && badge > 0 && badgeStyle === "dot" ? <span aria-label={`${badge} unread`} className="mr-1 h-1.5 w-1.5 rounded-full bg-muted-foreground" /> : null}
       {count !== undefined ? <span className="text-[11px] tabular-nums text-muted-foreground">{count}</span> : null}
     </>
   );

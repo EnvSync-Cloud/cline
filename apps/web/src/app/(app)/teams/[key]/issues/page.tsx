@@ -12,6 +12,6 @@ export default async function TeamIssuesPage({ params }: { params: Promise<{ key
   const { team, allowed } = await loadVisibleTeam(key);
   if (!team) return <EmptyState title="Team not found" description="This shortcode is not an active team." />;
   if (!allowed) return <EmptyState title="Private team" description="You do not have access to this team's issues." />;
-  const data = await getBoardData({ teamId: team.id, actorId: session?.user.id });
+  const data = await getBoardData({ teamId: team.id, actorId: session?.user.id, cardMeta: true });
   return <KanbanBoard initial={data} />;
 }

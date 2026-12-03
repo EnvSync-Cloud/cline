@@ -19,6 +19,7 @@ test.describe("boards", () => {
   test("board header has layout, filters and actions", async ({ page, request }) => {
     const team = await teamFor(request, "board");
     await openPage(page, `/teams/${team.key}/issues`);
+    await page.getByRole("button", { name: "Display", exact: true }).click();
     const layout = page.getByRole("radiogroup", { name: "Layout" });
     await expect(layout.getByRole("radio", { name: "Board" })).toHaveAttribute("aria-checked", "true");
     await expect(layout.getByRole("radio", { name: "Gantt" })).toBeVisible();
@@ -104,6 +105,7 @@ test.describe("boards", () => {
       const teams = await listTeams(request);
       test.skip(slot >= teams.length, "workspace has fewer teams");
       await openPage(page, `/teams/${teams[slot]!.key}/issues`);
+      await page.getByRole("button", { name: "Display", exact: true }).click();
       await expect(page.getByRole("radiogroup", { name: "Layout" })).toBeVisible();
     });
   }

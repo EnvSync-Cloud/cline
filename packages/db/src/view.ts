@@ -18,6 +18,8 @@ export type BoardIssue = {
   assigneeId: string | null;
   assigneeName: string | null;
   assigneeEmail: string | null;
+  /** Present when the board query joins the assignee. Omitted by older callers. */
+  assigneeAvatarUrl?: string | null;
   priority: string;
   description: string;
   descriptionDocId: string | null;
@@ -47,6 +49,11 @@ export type BoardIssue = {
   delegatedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Filled by getBoardData({ cardMeta: true }). Absent otherwise. */
+  parentTitle?: string | null;
+  subIssueDone?: number;
+  subIssueTotal?: number;
+  prCount?: number;
 };
 
 export type IssueCommentRecord = {
@@ -100,6 +107,8 @@ export type ProjectItem = {
   doneCount: number;
   percentComplete: number;
   activeMilestone: string | null;
+  /** Target date of the active milestone, when one is scheduled. */
+  activeMilestoneDate: string | null;
   sparkline: number[];
   publicOnRoadmap: boolean;
 };

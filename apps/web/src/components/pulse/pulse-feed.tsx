@@ -221,7 +221,7 @@ export function PulseFeed({
       <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
         <GradientASCII className="h-full w-full" />
       </div>
-      <header className="flex h-[44px] shrink-0 items-center justify-between border-b border-surface-hover bg-surface-base px-4">
+      <header className="relative z-10 flex h-[44px] shrink-0 items-center justify-between border-b border-surface-hover bg-surface-base px-4">
         <h1 className="text-[13px] font-medium text-ink">Pulse</h1>
         <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
           <PopoverTrigger asChild>
@@ -244,7 +244,7 @@ export function PulseFeed({
         </Popover>
       </header>
 
-      <div className="flex h-[40px] shrink-0 items-center gap-1.5 border-b border-surface-hover px-4">
+      <div className="relative z-10 flex h-[40px] shrink-0 items-center gap-1.5 border-b border-surface-hover bg-surface-base px-4">
         {TABS.map((item) => (
           <button
             key={item.id}

@@ -291,30 +291,32 @@ export function AgentHome({ userId, firstName, sendKey }: { userId: string; firs
       <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
         <GradientASCII className="h-full w-full" />
       </div>
-      <TopBar
-        actions={
-          <>
-            <button type="button" className={ghostButtonClass} onClick={() => { abortRef.current?.abort(); setActiveId(null); setDraft(""); setNotice(""); }}>
-              <Plus />
-              New chat
-            </button>
-            <IconButton label="Provider settings" onClick={() => setSettingsOpen(true)}>
-              <Settings />
-            </IconButton>
-          </>
-        }
-      >
-        <IconButton label="Conversations" onClick={() => setHistoryOpen((open) => !open)}>
-          <PanelLeft />
-        </IconButton>
-        <span className="px-1 font-medium">Agent</span>
-      </TopBar>
-      <SubHeader>
-        <PillTab href="/agent" active>
-          Chat
-        </PillTab>
-        <PillTab href="/agent/delegated">Delegated</PillTab>
-      </SubHeader>
+      <div className="relative z-10 bg-surface-base">
+        <TopBar
+          actions={
+            <>
+              <button type="button" className={ghostButtonClass} onClick={() => { abortRef.current?.abort(); setActiveId(null); setDraft(""); setNotice(""); }}>
+                <Plus />
+                New chat
+              </button>
+              <IconButton label="Provider settings" onClick={() => setSettingsOpen(true)}>
+                <Settings />
+              </IconButton>
+            </>
+          }
+        >
+          <IconButton label="Conversations" onClick={() => setHistoryOpen((open) => !open)}>
+            <PanelLeft />
+          </IconButton>
+          <span className="px-1 font-medium">Agent</span>
+        </TopBar>
+        <SubHeader>
+          <PillTab href="/agent" active>
+            Chat
+          </PillTab>
+          <PillTab href="/agent/delegated">Delegated</PillTab>
+        </SubHeader>
+      </div>
       <div className="relative flex min-h-0 flex-1">
         {historyOpen ? (
           <>

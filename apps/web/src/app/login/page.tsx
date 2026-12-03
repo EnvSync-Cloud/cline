@@ -24,6 +24,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
         color="#8B7CFF"
         edgeFade={0.2}
+        hoverEffect="none"
+        enableRipples={false}
       />
       <main className="relative z-10 mx-auto flex h-full max-w-md flex-col justify-center px-6">
         <ClineMark className="mb-4 h-8 w-8" />

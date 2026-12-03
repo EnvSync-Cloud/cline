@@ -4,6 +4,7 @@ import { MessageSquarePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BlockSuiteWrapper } from "@/components/editor/blocksuite-wrapper";
 import type { EditorMention } from "@/components/editor/blocksuite-editor";
+import { Markdown } from "@/components/kanban/markdown";
 
 /** Container blocks span the whole page, so they are never a comment target. */
 const STRUCTURAL = /^affine-(page-root|note|surface|surface-void|edgeless-root|frame)$/;
@@ -29,6 +30,7 @@ export function DocCanvas({
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const [live, setLive] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [hover, setHover] = useState<HoverState | null>(null);
   const leaveTimer = useRef(0);
 
@@ -67,10 +69,24 @@ export function DocCanvas({
       }}
       onMouseLeave={scheduleLeave}
     >
-      {!live && plainText.trim() ? <article className="max-w-2xl whitespace-pre-wrap text-[15px] leading-7 text-foreground/90">{plainText}</article> : null}
-      {!live && !plainText.trim() ? <p className="text-sm text-muted-foreground">Start writing below.</p> : null}
-      <div className={live ? "mt-2" : "mt-6"}>
-        <BlockSuiteWrapper docId={docId} ownerType="doc" ownerId={docId} readOnly={readOnly} initialText={plainText} mentions={mentions} onLive={() => setLive(true)} />
+      {!editing && plainText.trim() ? (
+        <article className="max-w-3xl">
+          {!readOnly ? (
+            <button type="button" onClick={() => setEditing(true)} className="mb-3 text-[12px] text-muted-foreground hover:text-foreground">
+              Edit
+            </button>
+          ) : null}
+          <Markdown className="text-[15px] leading-7 text-foreground/90">{plainText}</Markdown>
+        </article>
+      ) : null}
+      {!editing && !plainText.trim() && !live ? <p className="text-sm text-muted-foreground">Start writing below.</p> : null}
+      <div className={editing || !plainText.trim() ? "mt-2" : "hidden"}>
+        {editing ? (
+          <button type="button" onClick={() => setEditing(false)} className="mb-3 text-[12px] text-muted-foreground hover:text-foreground">
+            Done
+          </button>
+        ) : null}
+        <BlockSuiteWrapper key={editing ? "edit" : "read"} docId={docId} ownerType="doc" ownerId={docId} readOnly={readOnly || !editing} initialText={plainText} mentions={mentions} onLive={() => setLive(true)} />
       </div>
       {canComment && hover ? (
         // The strip touches the block's right edge, so the pointer never crosses dead space on its way to the button.

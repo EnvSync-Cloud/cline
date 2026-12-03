@@ -71,6 +71,8 @@ jobs:
       E2E_BASE_URL: http://localhost:3000
       E2E_START_SERVER: "1"
       E2E_SERVER_COMMAND: pnpm --filter web start
+      # This job only. One shared demo principal can exceed API_RATE_LIMIT (120/60s) when the suite is fast.
+      E2E_RELAX_RATE_LIMIT: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

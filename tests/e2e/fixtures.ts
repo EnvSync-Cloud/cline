@@ -9,11 +9,70 @@ export function uniqueTitle(label: string): string {
   return `${PREFIX} ${label} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
+const API_TRANSIENT_RETRIES = 3;
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function errorText(error: unknown): string {
+  const parts: string[] = [];
+  let current: unknown = error;
+  for (let depth = 0; current != null && depth < 4; depth += 1) {
+    if (typeof current === "string") {
+      parts.push(current);
+      break;
+    }
+    if (current instanceof Error) {
+      parts.push(current.message);
+      const code = (current as { code?: unknown }).code;
+      if (typeof code === "string") parts.push(code);
+      current = current.cause;
+      continue;
+    }
+    parts.push(String(current));
+    break;
+  }
+  return parts.join(" ");
+}
+
+/** Socket hang up and connection reset only. Other transport failures stay fatal. */
+function transientNetworkError(error: unknown): boolean {
+  return /socket hang up|ECONNRESET|EPIPE|connection reset/i.test(errorText(error));
+}
+
+/** Retry-After may be delta-seconds or an HTTP date. Missing or invalid headers use a short backoff. */
+function retryAfterMs(header: string | undefined, attempt: number): number {
+  const trimmed = header?.trim() ?? "";
+  if (/^\d+(\.\d+)?$/.test(trimmed)) return Math.min(Number(trimmed) * 1000, 60_000);
+  const when = Date.parse(trimmed);
+  if (trimmed && Number.isFinite(when)) return Math.min(Math.max(when - Date.now(), 0), 60_000);
+  return Math.min(200 * 2 ** attempt, 2_000);
+}
+
 export async function api<T = any>(request: APIRequestContext, method: "GET" | "POST" | "PATCH" | "DELETE", path: string, data?: unknown, expected = [200, 201]): Promise<T> {
-  const response = await request.fetch(path, { method, data, headers: data === undefined ? undefined : { "content-type": "application/json" } });
-  const text = await response.text();
-  expect(expected, `${method} ${path} -> ${response.status()} ${text.slice(0, 300)}`).toContain(response.status());
-  return (text ? JSON.parse(text) : null) as T;
+  for (let attempt = 0; ; attempt += 1) {
+    let response;
+    try {
+      response = await request.fetch(path, { method, data, headers: data === undefined ? undefined : { "content-type": "application/json" } });
+    } catch (error) {
+      if (attempt < API_TRANSIENT_RETRIES && transientNetworkError(error)) {
+        await delay(retryAfterMs(undefined, attempt));
+        continue;
+      }
+      throw error;
+    }
+    // 429 is transient. A test that expects 429, and every other 4xx/5xx, is returned as-is.
+    if (response.status() === 429 && !expected.includes(429) && attempt < API_TRANSIENT_RETRIES) {
+      const retryAfter = response.headers()["retry-after"];
+      await response.text().catch(() => undefined);
+      await delay(retryAfterMs(retryAfter, attempt));
+      continue;
+    }
+    const text = await response.text();
+    expect(expected, `${method} ${path} -> ${response.status()} ${text.slice(0, 300)}`).toContain(response.status());
+    return (text ? JSON.parse(text) : null) as T;
+  }
 }
 
 let teamCache: Team[] | null = null;

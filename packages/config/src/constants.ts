@@ -163,6 +163,7 @@ export const INTEGRATION_PROVIDERS = [
   "airtable",
   "vanta",
   "drata",
+  "coderabbit",
 ] as const;
 export type IntegrationProvider = (typeof INTEGRATION_PROVIDERS)[number];
 

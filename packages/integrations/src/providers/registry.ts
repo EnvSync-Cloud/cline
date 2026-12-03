@@ -21,9 +21,10 @@ import { zendeskProvider } from "./zendesk.js";
 import { airtableProvider } from "./airtable.js";
 import { vantaProvider } from "./vanta.js";
 import { drataProvider } from "./drata.js";
+import { coderabbitProvider } from "./coderabbit.js";
 import type { ProviderDefinition } from "./types.js";
 
-const PROVIDERS: ProviderDefinition[] = [githubProvider, notionProvider, figmaProvider, gitlabProvider, googleSheetsProvider, sentryProvider, dash0Provider, warpProvider, cursorMcpProvider, datadogProvider, incidentIoProvider, sumoLogicProvider, betterStackProvider, posthogProvider, jamProvider, loomProvider, zendeskProvider, triggerdevProvider, discordProvider, airtableProvider, vantaProvider, drataProvider];
+const PROVIDERS: ProviderDefinition[] = [githubProvider, notionProvider, figmaProvider, gitlabProvider, googleSheetsProvider, sentryProvider, dash0Provider, warpProvider, cursorMcpProvider, datadogProvider, incidentIoProvider, sumoLogicProvider, betterStackProvider, posthogProvider, jamProvider, loomProvider, zendeskProvider, triggerdevProvider, discordProvider, airtableProvider, vantaProvider, drataProvider, coderabbitProvider];
 
 const bySlug = new Map(PROVIDERS.map((provider) => [provider.slug, provider]));
 const byId = new Map(PROVIDERS.map((provider) => [provider.id, provider]));

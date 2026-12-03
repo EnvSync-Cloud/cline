@@ -49,6 +49,6 @@ export async function POST(request: Request, context: { params: Promise<{ provid
     });
     if (published.ok) return NextResponse.json({ accepted: true }, { status: 202 });
   }
-  await processInboundWebhook(definition.slug, event, payload, { rawBody: raw });
+  await processInboundWebhook(definition.slug, event, payload, { rawBody: raw, headers });
   return NextResponse.json({ ok: true });
 }

@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { listProviders, verifyAirtableMac, verifyHmac, verifySvix } from "../dist/index.js";
 
-const REQUIRED = ["github", "notion", "figma", "gitlab", "google_sheets", "sentry", "dash0", "warp", "cursor_mcp", "datadog", "incident_io", "sumo_logic", "betterstack", "posthog", "jam", "loom", "zendesk", "triggerdev", "discord", "airtable", "vanta", "drata"];
+const REQUIRED = ["github", "notion", "figma", "gitlab", "google_sheets", "sentry", "dash0", "warp", "cursor_mcp", "datadog", "incident_io", "sumo_logic", "betterstack", "posthog", "jam", "loom", "zendesk", "triggerdev", "discord", "airtable", "vanta", "drata", "coderabbit"];
 const providers = listProviders();
 const ids = providers.map((provider) => provider.id);
 const missing = REQUIRED.filter((id) => !ids.includes(id));

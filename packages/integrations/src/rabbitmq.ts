@@ -303,7 +303,7 @@ async function defaultOutbound(route: OutboundRoute, envelope: WebhookEnvelope):
   console.info(`[amqp] stub outbound ${route}`, envelope.id);
 }
 
-export async function processInboundWebhook(provider: string, event: string, payload: unknown, meta?: { deliveryId?: string | null; rawBody?: string }): Promise<void> {
+export async function processInboundWebhook(provider: string, event: string, payload: unknown, meta?: { deliveryId?: string | null; rawBody?: string; headers?: Record<string, string> }): Promise<void> {
   if (provider === "github") {
     await syncGitHubEvent(event, payload, { deliveryId: meta?.deliveryId ?? null });
     return;
@@ -313,12 +313,12 @@ export async function processInboundWebhook(provider: string, event: string, pay
     return;
   }
   const { dispatchInbound } = await import("./providers/install.js");
-  await dispatchInbound(provider, event, payload, { rawBody: meta?.rawBody });
+  await dispatchInbound(provider, event, payload, { rawBody: meta?.rawBody, headers: meta?.headers });
 }
 
 async function handleEnvelope(queue: string, envelope: WebhookEnvelope): Promise<void> {
   if (queue === Q_IN || (queue === Q_RETURN && envelope.kind === "inbound")) {
-    await processInboundWebhook(envelope.provider, envelope.event, envelope.payload, { deliveryId: envelope.deliveryId, rawBody: envelope.rawBody });
+    await processInboundWebhook(envelope.provider, envelope.event, envelope.payload, { deliveryId: envelope.deliveryId, rawBody: envelope.rawBody, headers: envelope.headers });
     return;
   }
   const route = (envelope.route ?? queue.replace(/^out\./, "")) as OutboundRoute;

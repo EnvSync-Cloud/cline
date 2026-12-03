@@ -46,7 +46,7 @@ export async function connectProvider(providerId: IntegrationProvider, fields: R
   const previous = await getProviderConnection(provider.id);
   const storedMeta: Record<string, unknown> = { ...meta };
   if (previous?.meta.rules !== undefined) storedMeta.rules = previous.meta.rules;
-  const pasted = provider.webhook?.userProvidedSecret ? (fields.webhookSigningSecret ?? secrets.webhookSigningSecret ?? "").trim() : "";
+  const pasted = (fields.webhookSigningSecret ?? secrets.webhookSigningSecret ?? "").trim();
   if (provider.webhook?.userProvidedSecret && !pasted) throw new Error("Paste the vendor webhook signing secret.");
   const webhookSecret = provider.webhook ? (pasted || newWebhookSecret()) : null;
   await upsertProviderConnection({

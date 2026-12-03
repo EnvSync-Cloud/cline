@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { looksLikeImportedMarkdown, parseMarkdownBlocks } from "./markdown-blocks.ts";
+import { looksLikeImportedMarkdown, parseMarkdownBlocks } from "./markdown-blocks";
 
 const source = `* **Status:** Draft
 

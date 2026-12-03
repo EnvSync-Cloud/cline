@@ -10,6 +10,7 @@ import { effects as registerPresets } from "@blocksuite/presets/effects";
 import { AffineEditorContainer } from "@blocksuite/presets";
 import { DocCollection, Schema, Text, type BlockModel, type Doc } from "@blocksuite/store";
 import { inlineRuns, looksLikeImportedMarkdown, parseMarkdownBlocks, type InlineRun, type MarkdownBlock } from "./markdown-blocks";
+import { MermaidPreviews, readDiagrams, type DiagramBlock } from "./mermaid-previews";
 import type { BlobSource } from "@blocksuite/sync";
 import { TWEMOJI_ASSET_BASE } from "@cline/config";
 import { docChannelName } from "@cline/helpers/channels";
@@ -345,6 +346,8 @@ export function BlockSuiteEditor({
   ownerIdRef.current = ownerId;
   mentionsRef.current = mentions;
   const [banner, setBanner] = useState<string | null>(null);
+  const [diagrams, setDiagrams] = useState<DiagramBlock[]>([]);
+  const [diagramRoot, setDiagramRoot] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     const root = hostRef.current;
@@ -358,6 +361,7 @@ export function BlockSuiteEditor({
     let editor: AffineEditorContainer | null = null;
     let stopWatching: (() => void) | null = null;
     let stopEdit: (() => void) | null = null;
+    let stopDiagrams: (() => void) | null = null;
 
     // BlockSuite addresses blobs by the SHA-256 of their bytes and later asks for them by that same id,
     // so the server stores each blob under a key derived from the id (`blobs/<id>`) and serves it back
@@ -436,6 +440,13 @@ export function BlockSuiteEditor({
         mounted = true;
         setBanner(null);
         stopWatching = watchSelection(element, docId, doc);
+        const publishDiagrams = () => {
+          if (!disposed) setDiagrams(readDiagrams(doc));
+        };
+        publishDiagrams();
+        doc.spaceDoc.on("update", publishDiagrams);
+        stopDiagrams = () => doc.spaceDoc.off("update", publishDiagrams);
+        setDiagramRoot(root);
         const text = plainText(doc);
         if (text || synced) onLiveRef.current?.();
       } catch (error) {
@@ -452,6 +463,10 @@ export function BlockSuiteEditor({
       stopEdit = null;
       stopWatching?.();
       stopWatching = null;
+      stopDiagrams?.();
+      stopDiagrams = null;
+      setDiagrams([]);
+      setDiagramRoot(null);
       const element = editor;
       editor = null;
       try {
@@ -574,6 +589,7 @@ export function BlockSuiteEditor({
     <div className="relative">
       {banner ? <p className="mb-3 rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">{banner}</p> : null}
       <div ref={hostRef} />
+      {diagramRoot && diagrams.length > 0 ? <MermaidPreviews root={diagramRoot} diagrams={diagrams} /> : null}
     </div>
   );
 }

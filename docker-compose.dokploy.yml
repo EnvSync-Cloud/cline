@@ -11,6 +11,8 @@ x-amqp-url: &amqp-url "amqp://${RABBITMQ_DEFAULT_USER:?RABBITMQ_DEFAULT_USER is 
 
 x-service-env: &service-env
   NODE_ENV: production
+  # web, sync, and mcp must not migrate. The migrate service applies SQL.
+  RUN_MIGRATIONS_ON_BOOT: "false"
   DATABASE_URL: *database-url
   DATABASE_URL_UNPOOLED: *database-url
   REDIS_URL: redis://redis:6379

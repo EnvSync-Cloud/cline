@@ -1,3 +1,4 @@
+import { flagEnabled } from "@cline/config";
 import postgres from "postgres";
 import { migration0001 } from "./sql/0001_init.js";
 import { migration0002 } from "./sql/0002_search.js";
@@ -49,10 +50,46 @@ const MIGRATIONS = [
 
 let skippedSearch = false;
 
-export async function migrate(): Promise<void> {
+/** One in-flight or successful run per process. A failure clears this so a later call can retry. */
+let inflight: Promise<void> | null = null;
+
+/** True only when RUN_MIGRATIONS_ON_BOOT is 1, true, on, or yes. Unset stays off. */
+export function bootMigrationsEnabled(env: { RUN_MIGRATIONS_ON_BOOT?: string | undefined } = process.env): boolean {
+  return flagEnabled(env.RUN_MIGRATIONS_ON_BOOT);
+}
+
+/**
+ * Apply pending SQL. Repeat calls in the same process share the first successful run.
+ * The migrate CLI and seed scripts call this directly. web, sync, and mcp use migrateOnBoot().
+ */
+export function migrate(): Promise<void> {
+  if (!inflight) {
+    inflight = applyMigrations().catch((error: unknown) => {
+      inflight = null;
+      throw error;
+    });
+  }
+  return inflight;
+}
+
+/** Process-start hook. No-ops unless RUN_MIGRATIONS_ON_BOOT is set. */
+export function migrateOnBoot(): Promise<void> {
+  if (!bootMigrationsEnabled()) return Promise.resolve();
+  return migrate();
+}
+
+async function applyMigrations(): Promise<void> {
   const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
-  const sql = postgres(url, { max: 1, prepare: false });
+  const sql = postgres(url, {
+    max: 1,
+    prepare: false,
+    onnotice(notice) {
+      // Expected on every run. CREATE TABLE IF NOT EXISTS still emits it when the table is there.
+      if ((notice.message ?? "").includes('relation "schema_migrations" already exists, skipping')) return;
+      console.log(notice);
+    },
+  });
   try {
     await sql`create table if not exists schema_migrations (
       id text primary key,

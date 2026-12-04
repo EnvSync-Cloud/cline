@@ -4,7 +4,7 @@ import { MentionMembersProvider } from "@/components/mentions/mention-provider";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 import { AppShell } from "@/components/shell/app-shell";
 import { devAuthEnabled } from "@cline/config";
-import { findUserById, getPreferences, getWorkspaceSettings, listCustomEmojis, listMembers, listOpenReviews, listTeamTree, migrate, unreadCount } from "@cline/db";
+import { findUserById, getPreferences, getWorkspaceSettings, listCustomEmojis, listMembers, listOpenReviews, listTeamTree, unreadCount } from "@cline/db";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -22,7 +22,6 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
   let inboxUnread = 0;
   let reviewCount = 0;
   try {
-    await migrate();
     session = await getAccountSession();
     if (session && session.user.status === "active") {
       const account = await findUserById(session.user.id);

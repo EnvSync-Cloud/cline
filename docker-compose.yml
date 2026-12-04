@@ -51,6 +51,8 @@ services:
       PORT: "3000"
       DATABASE_URL: postgres://${POSTGRES_USER:-cline}:${POSTGRES_PASSWORD:-cline}@postgres:5432/${POSTGRES_DB:-cline}
       DATABASE_URL_UNPOOLED: postgres://${POSTGRES_USER:-cline}:${POSTGRES_PASSWORD:-cline}@postgres:5432/${POSTGRES_DB:-cline}
+      # This file has no migrate service. Apply SQL once when the process starts.
+      RUN_MIGRATIONS_ON_BOOT: "true"
       UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
       UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
       REDIS_URL: redis://redis:6379
@@ -117,6 +119,8 @@ services:
       NODE_ENV: ${NODE_ENV:-development}
       DATABASE_URL: postgres://${POSTGRES_USER:-cline}:${POSTGRES_PASSWORD:-cline}@postgres:5432/${POSTGRES_DB:-cline}
       DATABASE_URL_UNPOOLED: postgres://${POSTGRES_USER:-cline}:${POSTGRES_PASSWORD:-cline}@postgres:5432/${POSTGRES_DB:-cline}
+      # This file has no migrate service. Apply SQL once when the process starts.
+      RUN_MIGRATIONS_ON_BOOT: "true"
       REDIS_URL: redis://redis:6379
       UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
       UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
@@ -149,6 +153,8 @@ services:
       NODE_ENV: ${NODE_ENV:-development}
       DATABASE_URL: postgres://${POSTGRES_USER:-cline}:${POSTGRES_PASSWORD:-cline}@postgres:5432/${POSTGRES_DB:-cline}
       DATABASE_URL_UNPOOLED: postgres://${POSTGRES_USER:-cline}:${POSTGRES_PASSWORD:-cline}@postgres:5432/${POSTGRES_DB:-cline}
+      # This file has no migrate service. Apply SQL once when the process starts.
+      RUN_MIGRATIONS_ON_BOOT: "true"
       REDIS_URL: redis://redis:6379
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       AUTH_SECRET: ${AUTH_SECRET:-}

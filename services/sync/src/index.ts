@@ -1,5 +1,5 @@
 import { getEnv, authSecret } from "@cline/config";
-import { effectiveDocRole, findUserById, getDocById, loadYjsSnapshot, migrate, saveYjsSnapshot } from "@cline/db";
+import { effectiveDocRole, findUserById, getDocById, loadYjsSnapshot, migrateOnBoot, saveYjsSnapshot } from "@cline/db";
 import { extractPlainText, parseDocChannelName, verifyWsToken } from "@cline/helpers";
 import { Database } from "@hocuspocus/extension-database";
 import { Redis as PresenceRedis } from "@hocuspocus/extension-redis";
@@ -12,7 +12,7 @@ installAgentHooks();
 
 const env = getEnv();
 
-await migrate();
+await migrateOnBoot();
 
 async function presenceExtension(): Promise<Extension | null> {
   if (!env.REDIS_URL) return null;

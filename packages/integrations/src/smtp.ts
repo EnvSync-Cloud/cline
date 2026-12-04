@@ -2,6 +2,13 @@ import { getEnv } from "@cline/config";
 import type { AuditEvent } from "@cline/helpers";
 import nodemailer from "nodemailer";
 
+/** Fail a stuck SMTP handshake instead of blocking the caller on nodemailer's defaults. */
+export const SMTP_TIMEOUTS = {
+  connectionTimeout: 5_000,
+  greetingTimeout: 5_000,
+  socketTimeout: 10_000,
+} as const;
+
 function transport() {
   const env = getEnv();
   if (!env.SMTP_HOST) return null;
@@ -10,6 +17,7 @@ function transport() {
     port: env.SMTP_PORT,
     secure: env.SMTP_PORT === 465,
     auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD } : undefined,
+    ...SMTP_TIMEOUTS,
   });
 }
 

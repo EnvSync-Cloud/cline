@@ -164,15 +164,16 @@ async function finishLogin(request: Request) {
     if (invite) {
       await consumeInvite(invite.id);
       await addUserToTeams(user.id, invite.teamIds ?? []);
-      await recordAudit({ actorId: user.id, action: "invite.accepted", entityType: "invite", entityId: invite.id, metadata: { email: profile.email } });
+      // The audit row is awaited. Discord and email must not delay the session cookie.
+      await recordAudit({ actorId: user.id, action: "invite.accepted", entityType: "invite", entityId: invite.id, metadata: { email: profile.email } }, { background: true });
     }
     if (gate === "invite_link" && inviteLinkToken && !existing) {
       await redeemInviteLink(inviteLinkToken, user.id, profile.email);
       await addUserToTeams(user.id, linkTeams);
-      await recordAudit({ actorId: user.id, action: "invite_link.redeemed", entityType: "invite_link", entityId: user.id, metadata: { email: profile.email } });
+      await recordAudit({ actorId: user.id, action: "invite_link.redeemed", entityType: "invite_link", entityId: user.id, metadata: { email: profile.email } }, { background: true });
     }
     const issued = await issueSession(user.id, request.headers);
-    await recordAudit({ actorId: user.id, action: "auth.login", entityType: "user", entityId: user.id, metadata: { email: user.email } });
+    await recordAudit({ actorId: user.id, action: "auth.login", entityType: "user", entityId: user.id, metadata: { email: user.email } }, { background: true });
     captureServerEvent(user.id, "auth_login", { method: "oidc" });
     void noteUsage("logins", user.id).catch(() => undefined);
     const nextPath = safeReturnPath(jar.get(RETURN_COOKIE)?.value) ?? "/";

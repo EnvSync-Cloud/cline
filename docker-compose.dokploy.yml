@@ -174,11 +174,12 @@ services:
     expose:
       - "3000"
     networks: *public-networks
+    # /api/health runs select 1 (3s cap). Unhealthy does not restart the container.
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 3
       start_period: 40s
     labels:
       - traefik.enable=true

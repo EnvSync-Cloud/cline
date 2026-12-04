@@ -124,7 +124,7 @@ nginx listens on port 80.
 
 ParadeDB is published on `5432`. Redis is on `6379` (`redis://redis:6379` inside Compose, `redis://localhost:6379` from the host). Upstash REST credentials override that TCP URL when they are set. The app keeps working when Redis is down. RabbitMQ is on `5672` (management UI on `15672`) for the webhook bus when `AMQP_URL` is set.
 
-Production deploys use `docker-compose.dokploy.yml` with `.env.dokploy.example`. That file does not publish database ports, does not ship `cline/cline` passwords, and lets Dokploy's Traefik route `/`, `/ws`, and `/mcp`. `GET /api/health` (web), `GET /health` (sync and mcp) are the liveness checks. A one-shot `migrate` service applies SQL before web, sync, and mcp start. The web process also migrates from `instrumentation.ts`.
+Production deploys use `docker-compose.dokploy.yml` with `.env.dokploy.example`. That file does not publish database ports, does not ship `cline/cline` passwords, and lets Dokploy's Traefik route `/`, `/ws`, and `/mcp`. `GET /api/health` (web), `GET /health` (sync and mcp) are the liveness checks. A one-shot `migrate` service applies SQL before web, sync, and mcp start (`depends_on: service_completed_successfully`). Those processes migrate on boot only when `RUN_MIGRATIONS_ON_BOOT` is set. Production compose sets it to `false`. Local Compose sets it to `true` because that file has no migrate service. `pnpm dev` does not migrate; run `pnpm db:migrate`.
 
 ## moon
 

@@ -15,7 +15,7 @@ import {
   getIssueDetail,
   listDocsForMcp,
   listTeamTree,
-  migrate,
+  migrateOnBoot,
   updateDoc,
   updateIssue,
   noteUsage,
@@ -495,7 +495,7 @@ async function startHttp() {
   });
 }
 
-await migrate();
+await migrateOnBoot();
 
 if (process.argv.includes("--stdio")) {
   try {

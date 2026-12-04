@@ -58,6 +58,11 @@
       "types": "./dist/relations.d.ts",
       "import": "./dist/relations.js",
       "default": "./dist/relations.js"
+    },
+    "./markdown-blocks": {
+      "types": "./dist/markdown-blocks.d.ts",
+      "import": "./dist/markdown-blocks.js",
+      "default": "./dist/markdown-blocks.js"
     }
   },
   "types": "./dist/index.d.ts",

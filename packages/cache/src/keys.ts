@@ -22,6 +22,10 @@ export function inboxChannel(userId: string): string {
   return `inbox:${userId}`;
 }
 
+export function workspaceChannel(): string {
+  return "cline:workspace";
+}
+
 /** `scope` isolates permission-sensitive result sets (pass the user id). */
 export function searchResultKey(query: string, scope = "all"): string {
   const normalized = query.trim().toLowerCase().replace(/\s+/g, " ");

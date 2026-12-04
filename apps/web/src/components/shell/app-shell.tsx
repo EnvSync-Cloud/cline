@@ -22,6 +22,7 @@ import { Keyboard, LogOut } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { CustomizeSidebarDialog } from "./customize-sidebar-dialog";
+import { WorkspaceLive } from "./workspace-live";
 import { SidebarPrefsProvider } from "./sidebar-prefs";
 import { Sidebar, readSidebarState, writeSidebarState, type SidebarState } from "./sidebar";
 import { WorkspaceMenu } from "./workspace-menu";
@@ -199,6 +200,7 @@ export function AppShell({
   return (
     <SidebarPrefsProvider>
     <TooltipProvider delayDuration={300}>
+      <WorkspaceLive />
       <div className={cn("flex text-foreground", isSettings ? "min-h-screen bg-background" : "h-screen overflow-hidden bg-sidebar")}>
         {isSettings || sidebarHidden ? null : (
         <aside

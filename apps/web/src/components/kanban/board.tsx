@@ -144,6 +144,8 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
   const paletteParam = search.get("palette");
   const composeParam = search.get("compose");
   const dragged = useRef(false);
+  const boardScrollRef = useRef<HTMLDivElement>(null);
+  const stopEdgeScroll = useRef<(() => void) | null>(null);
   const issuesRef = useRef(issues);
   issuesRef.current = issues;
   const [releasePrompt, setReleasePrompt] = useState<{ id: string; columnId: string; beforeId: string | null; afterId: string | null; previous: BoardIssue[] } | null>(null);
@@ -541,7 +543,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
           />
         </div>
       ) : (
-      <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-3 py-2">
+      <div ref={boardScrollRef} className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-3 py-2">
         {laneColumns.length === 0 ? <p className="px-2 py-8 text-[13px] text-muted-foreground">No statuses in this view</p> : null}
         <Kanban
           value={columns}
@@ -549,8 +551,41 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
           getItemValue={(issue) => issue.id}
           onDragStart={() => {
             dragged.current = true;
+            const pointer = { x: 0, y: 0 };
+            const track = (event: PointerEvent) => {
+              pointer.x = event.clientX;
+              pointer.y = event.clientY;
+            };
+            let frame = 0;
+            const tick = () => {
+              if (pointer.x === 0 && pointer.y === 0) {
+                frame = window.requestAnimationFrame(tick);
+                return;
+              }
+              const scroller = boardScrollRef.current;
+              if (scroller) {
+                const rect = scroller.getBoundingClientRect();
+                if (pointer.x < rect.left + 88) scroller.scrollLeft -= 18;
+                else if (pointer.x > rect.right - 88) scroller.scrollLeft += 18;
+              }
+              const column = document.elementsFromPoint(pointer.x, pointer.y).map((node) => (node instanceof HTMLElement ? node.closest("[data-column-scroll]") : null)).find((node): node is HTMLElement => node instanceof HTMLElement);
+              if (column) {
+                const rect = column.getBoundingClientRect();
+                if (pointer.y > 0 && pointer.y < rect.top + 56) column.scrollTop -= 14;
+                else if (pointer.y > rect.bottom - 56) column.scrollTop += 14;
+              }
+              frame = window.requestAnimationFrame(tick);
+            };
+            frame = window.requestAnimationFrame(tick);
+            window.addEventListener("pointermove", track);
+            stopEdgeScroll.current = () => {
+              window.cancelAnimationFrame(frame);
+              window.removeEventListener("pointermove", track);
+            };
           }}
           onDragEnd={() => {
+            stopEdgeScroll.current?.();
+            stopEdgeScroll.current = null;
             const pending = pendingMove.current;
             pendingMove.current = null;
             window.setTimeout(() => {
@@ -567,6 +602,8 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
             void persistMove(pending.id, pending.columnId, pending.beforeId, pending.afterId, issuesRef.current, pending.previous);
           }}
           onDragCancel={() => {
+            stopEdgeScroll.current?.();
+            stopEdgeScroll.current = null;
             dragged.current = false;
             if (pendingMove.current) setIssues(pendingMove.current.previous);
             pendingMove.current = null;
@@ -593,7 +630,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
                       <Plus className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                  <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+                  <div data-column-scroll className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
                     {(columns[column.id] ?? []).map((issue) => (
                       <KanbanItem key={issue.id} value={issue.id} asHandle>
                         <IssueCard

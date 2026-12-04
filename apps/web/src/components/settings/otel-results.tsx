@@ -9,6 +9,10 @@ function when(ms: number): string {
   if (!ms) return "";
   const date = new Date(ms);
   if (Number.isNaN(date.getTime())) return "";
+  const delta = Date.now() - date.getTime();
+  if (delta >= 0 && delta < 60_000) return "just now";
+  if (delta >= 0 && delta < 3_600_000) return `${Math.floor(delta / 60_000)}m ago`;
+  if (delta >= 0 && delta < 86_400_000) return `${Math.floor(delta / 3_600_000)}h ago`;
   return date.toISOString().slice(0, 16).replace("T", " ");
 }
 
@@ -71,29 +75,43 @@ export function OtelResults() {
         </div>
       </div>
       <div>
-        <h2 className="mb-2 px-0.5 text-[13px] font-medium text-foreground">Recent traces</h2>
+        <div className="mb-2 flex items-center justify-between px-0.5">
+          <h2 className="text-[13px] font-medium text-foreground">Recent traces</h2>
+          <span className="text-[12px] text-muted-foreground">{loading ? "Loading…" : `${spans.length} spans`}</span>
+        </div>
         <div className="overflow-hidden rounded-[8px] border border-line bg-surface-raised">
           {error ? <p className="px-4 py-3 text-[13px] text-red-300">{error}</p> : null}
           <table className="w-full text-left text-[13px]">
-            <thead className="text-[12px] text-muted-foreground">
+            <thead className="sticky top-0 bg-surface-raised text-[12px] text-muted-foreground">
               <tr>
                 <th className="px-4 py-2 font-medium">Service</th>
                 <th className="px-4 py-2 font-medium">Operation</th>
                 <th className="px-4 py-2 font-medium">When</th>
-                <th className="px-4 py-2 text-right font-medium">Duration</th>
+                <th className="px-4 py-2 font-medium">Duration</th>
               </tr>
             </thead>
             <tbody>
               {spans.length === 0 ? (
-                <tr><td className="px-4 py-3 text-muted-foreground" colSpan={4}>{loading ? "Loading traces…" : "No recent spans."}</td></tr>
-              ) : spans.map((span) => (
-                <tr key={`${span.traceId}-${span.spanId}`} className="border-t border-line">
-                  <td className="px-4 py-2">{span.service || "—"}</td>
-                  <td className="px-4 py-2">{span.operation}</td>
-                  <td className="px-4 py-2 text-muted-foreground">{when(span.startMs)}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{span.durationMs ? `${span.durationMs} ms` : "—"}</td>
-                </tr>
-              ))}
+                <tr><td className="px-4 py-8 text-center text-muted-foreground" colSpan={4}>{loading ? "Loading traces…" : "No recent spans for this filter."}</td></tr>
+              ) : spans.map((span) => {
+                const max = Math.max(1, ...spans.map((item) => item.durationMs || 0));
+                const width = span.durationMs ? Math.max(6, Math.round((span.durationMs / max) * 100)) : 0;
+                return (
+                  <tr key={`${span.traceId}-${span.spanId}`} className="border-t border-line hover:bg-white/[0.03]">
+                    <td className="px-4 py-2 text-foreground/90">{span.service || "—"}</td>
+                    <td className="max-w-[280px] truncate px-4 py-2 font-mono text-[12px]" title={span.operation}>{span.operation}</td>
+                    <td className="whitespace-nowrap px-4 py-2 text-muted-foreground">{when(span.startMs)}</td>
+                    <td className="px-4 py-2">
+                      <div className="flex items-center gap-2">
+                        <span className="h-1.5 w-24 overflow-hidden rounded-full bg-white/[0.06]">
+                          <span className="block h-full rounded-full bg-[#8b96f0]" style={{ width: `${width}%` }} />
+                        </span>
+                        <span className="w-14 text-right tabular-nums text-muted-foreground">{span.durationMs ? `${span.durationMs} ms` : "—"}</span>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

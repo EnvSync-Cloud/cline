@@ -1,5 +1,8 @@
 import type { AuditEvent } from "@cline/helpers";
 
+/** Bound every Discord webhook POST so a stuck socket cannot pin a request. */
+export const DISCORD_FETCH_TIMEOUT_MS = 5_000;
+
 export async function sendProjectEvent(
   webhookUrl: string,
   event: { project: string; kind: string; from?: string | null; to?: string | null; health?: string | null; body?: string | null; url?: string | null },
@@ -9,6 +12,7 @@ export async function sendProjectEvent(
   const response = await fetch(webhookUrl, {
     method: "POST",
     headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(DISCORD_FETCH_TIMEOUT_MS),
     body: JSON.stringify({
       embeds: [
         {
@@ -34,6 +38,7 @@ export async function sendAuditToDiscord(event: AuditEvent): Promise<void> {
   const response = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(DISCORD_FETCH_TIMEOUT_MS),
     body: JSON.stringify({ content }),
   });
   if (!response.ok) {

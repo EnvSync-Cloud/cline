@@ -81,6 +81,8 @@ export function migrateOnBoot(): Promise<void> {
 async function applyMigrations(): Promise<void> {
   const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
+  // No statement_timeout. Pooled queries use DB_STATEMENT_TIMEOUT_MS (default 30s).
+  // A migration has to be allowed to run longer than a request.
   const sql = postgres(url, {
     max: 1,
     prepare: false,

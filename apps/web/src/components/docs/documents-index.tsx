@@ -2,7 +2,7 @@
 
 import { createDocAction, updateDocScopeAction } from "@/lib/actions";
 import { Emoji, cn, toast } from "@cline/ui";
-import { ChevronDown, FileText, ListFilter, MoreHorizontal, Pin, Plus, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, FileText, MoreHorizontal, Pin, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -38,6 +38,7 @@ export function DocumentsIndex({ tab, docs, teams = [] }: { tab: "recent" | "min
   const [selected, setSelected] = useState<string[]>([]);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [scopes, setScopes] = useState<Record<string, Pick<DocumentRow, "teamId" | "teamName" | "teamColor" | "teamKey" | "projectId" | "projectName" | "projectColor" | "projectIcon">>>({});
+  const [filter, setFilter] = useState("");
 
   useEffect(() => {
     try {
@@ -76,9 +77,30 @@ export function DocumentsIndex({ tab, docs, teams = [] }: { tab: "recent" | "min
     setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
   }
 
-  const sorted = useMemo(() => [...docs].sort((a, b) => (a.title || "Untitled").localeCompare(b.title || "Untitled", undefined, { numeric: true, sensitivity: "base" })), [docs]);
-  const recent = useMemo(() => [...docs].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)), [docs]);
-  const groups = useMemo(() => [{ label: "Name", rows: sorted }], [sorted]);
+  const visibleDocs = useMemo(() => {
+    const needle = filter.trim().toLowerCase();
+    if (!needle) return docs;
+    return docs.filter((doc) => `${doc.title} ${doc.projectName ?? ""} ${doc.teamName ?? ""}`.toLowerCase().includes(needle));
+  }, [docs, filter]);
+  const sorted = useMemo(() => [...visibleDocs].sort((a, b) => (a.title || "Untitled").localeCompare(b.title || "Untitled", undefined, { numeric: true, sensitivity: "base" })), [visibleDocs]);
+  const recent = useMemo(() => [...visibleDocs].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)), [visibleDocs]);
+  const groups = useMemo(() => {
+    if (tab !== "recent") return [{ label: "Name", rows: sorted }];
+    const order = ["Today", "Yesterday", "Previous 7 days", "Older"];
+    const buckets = new Map<string, DocumentRow[]>();
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    for (const doc of recent) {
+      const edited = new Date(doc.updatedAt);
+      const day = new Date(edited.getFullYear(), edited.getMonth(), edited.getDate());
+      const diff = Math.round((start.getTime() - day.getTime()) / 86_400_000);
+      const label = diff <= 0 ? "Today" : diff === 1 ? "Yesterday" : diff < 7 ? "Previous 7 days" : "Older";
+      const rows = buckets.get(label) ?? [];
+      rows.push(doc);
+      buckets.set(label, rows);
+    }
+    return order.filter((label) => buckets.has(label)).map((label) => ({ label, rows: buckets.get(label) ?? [] }));
+  }, [recent, sorted, tab]);
   const pinnedDocs = pinned.map((id) => docs.find((doc) => doc.id === id)).filter((doc): doc is DocumentRow => Boolean(doc));
 
   function resolve(doc: DocumentRow): DocumentRow {
@@ -135,14 +157,16 @@ export function DocumentsIndex({ tab, docs, teams = [] }: { tab: "recent" | "min
       </TopBar>
       <SubHeader
         actions={
-          <>
-            <IconButton label="Filter">
-              <ListFilter />
-            </IconButton>
-            <IconButton label="Display options">
-              <SlidersHorizontal />
-            </IconButton>
-          </>
+          <label className="flex h-7 items-center gap-1.5 rounded-md border border-white/[0.08] px-2 text-muted-foreground">
+            <Search className="h-3.5 w-3.5" />
+            <input
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+              placeholder="Find a document"
+              aria-label="Find a document"
+              className="w-40 bg-transparent text-[12px] text-foreground outline-none placeholder:text-muted-foreground"
+            />
+          </label>
         }
       >
         <PillTab href="/docs" active={tab === "recent"}>
@@ -230,7 +254,7 @@ export function DocumentsIndex({ tab, docs, teams = [] }: { tab: "recent" | "min
             <span>Visibility</span>
             <span>Last activity</span>
           </div>
-          {docs.length === 0 ? <p className="px-10 py-10 text-muted-foreground">{tab === "shared" ? "No documents have been shared with you" : "No documents"}</p> : null}
+          {visibleDocs.length === 0 ? <p className="px-10 py-10 text-muted-foreground">{filter.trim() ? "No documents match" : tab === "shared" ? "No documents have been shared with you" : "No documents"}</p> : null}
           {groups.map((group) => (
             <div key={group.label}>
               <button

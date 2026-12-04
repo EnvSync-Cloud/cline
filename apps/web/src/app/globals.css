@@ -107,6 +107,35 @@ body {
   display: none;
 }
 
+.cline-editor .affine-page-viewport {
+  overflow-x: auto;
+}
+
+.cline-editor affine-code,
+.cline-editor .affine-code-block-container {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.cline-editor {
+  --affine-font-base: 16px;
+  --affine-font-h1: 1.75rem;
+  --affine-font-h2: 1.375rem;
+  --affine-font-h3: 1.125rem;
+  --affine-line-height: 1.65;
+}
+
+.cline-editor .affine-drag-handle-container {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.cline-editor .affine-drag-handle-container:hover,
+.cline-editor .affine-drag-handle-container:focus-within {
+  opacity: 1;
+}
+
 /* Keyboard-focused issue row (J / K, arrows). Layered so it works over hover and selected backgrounds. */
 [data-issue-row][data-kbd-focus="true"] {
   background-image: linear-gradient(rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.05));

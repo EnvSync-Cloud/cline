@@ -1,4 +1,18 @@
+import { getPubSub, workspaceChannel } from "@cline/cache";
+
 export type IssueMutationOrigin = "user" | "github";
+
+export type WorkspaceEvent = { type: "issue.updated" | "doc.deleted" | "doc.moved" | "doc.updated"; id: string };
+
+/** Tell open web clients that a document or issue changed. Redis is optional. */
+export async function publishWorkspace(event: WorkspaceEvent): Promise<void> {
+  try {
+    const pubsub = await getPubSub();
+    await pubsub.publish(workspaceChannel(), JSON.stringify(event));
+  } catch {
+    // A missing Redis keeps writes working. Clients refresh on the next event.
+  }
+}
 
 type IssueHook = (issueId: string, origin: IssueMutationOrigin) => Promise<void>;
 type ProjectHook = (event: { projectId: string; type: "project.status_changed" | "project.update_created"; actorId?: string | null }) => Promise<void>;
@@ -21,6 +35,7 @@ export function registerDeliveryFlusher(fn: Flusher): void {
 }
 
 export async function emitIssueMutation(issueId: string, origin: IssueMutationOrigin): Promise<void> {
+  void publishWorkspace({ type: "issue.updated", id: issueId });
   for (const hook of issueHooks) {
     try {
       await hook(issueId, origin);

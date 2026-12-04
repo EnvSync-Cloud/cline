@@ -2,7 +2,7 @@
 
 import type { AnalyticsStatus } from "@/lib/analytics/events";
 import { DailyBars, cn } from "@cline/ui";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const TEMPLATES = [
   {
@@ -143,6 +143,12 @@ export function AnalyticsPanel({ status }: { status: AnalyticsStatus }) {
     }
   }
 
+  useEffect(() => {
+    void run();
+    // Open the page on the default query instead of an empty canvas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function toggleSort(index: number) {
     setSort((current) => {
       if (!current || current.index !== index) return { index, dir: "asc" };
@@ -158,13 +164,14 @@ export function AnalyticsPanel({ status }: { status: AnalyticsStatus }) {
           {status.queryConfigured ? "Connected" : "Setup required"}
         </span>
       </header>
-      <div className="flex flex-col gap-4 p-4">
+      <div className="grid min-h-0 flex-1 gap-4 p-4 lg:grid-cols-[minmax(300px,400px)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-3">
         <section className="rounded-lg border border-white/[0.06] bg-surface-base p-3">
           <h2 className="text-[13px] font-medium text-foreground">PostHog</h2>
-          <dl className="mt-3 grid grid-cols-[108px_minmax(0,1fr)] gap-y-1 text-[12px]">
-            <dt className="text-muted-foreground">Ingest host</dt>
+          <dl className="mt-3 grid grid-cols-[88px_minmax(0,1fr)] gap-y-1 text-[12px]">
+            <dt className="text-muted-foreground">Ingest</dt>
             <dd className="truncate font-mono text-foreground/90">{status.host}</dd>
-            <dt className="text-muted-foreground">API host</dt>
+            <dt className="text-muted-foreground">API</dt>
             <dd className="truncate font-mono text-foreground/90">{status.apiHost}</dd>
             <dt className="text-muted-foreground">Project</dt>
             <dd className="truncate font-mono text-foreground/90">{status.projectId ?? "Not set"}</dd>
@@ -212,10 +219,14 @@ export function AnalyticsPanel({ status }: { status: AnalyticsStatus }) {
             </button>
           </div>
         </section>
+        </div>
 
+        <div className="flex min-h-[420px] flex-col gap-3 rounded-lg border border-white/[0.06] bg-surface-base p-3">
         {error ? <p className="text-[13px] text-red-300">{error}</p> : null}
         {table && table.configured === false ? <p className="text-[13px] text-muted-foreground">PostHog queries need {table.setup?.missing?.join(", ") || "POSTHOG_PROJECT_ID and POSTHOG_PERSONAL_API_KEY"}.</p> : null}
 
+        {!table && !error && !running ? <p className="m-auto max-w-sm text-center text-[13px] text-muted-foreground">Run a query to chart activity here.</p> : null}
+        {running && !table ? <p className="m-auto text-[13px] text-muted-foreground">Running query…</p> : null}
         {table?.configured && columns.length === 0 && rows.length === 0 ? <p className="text-[13px] text-muted-foreground">No rows</p> : null}
         {table?.configured && (columns.length > 0 || rows.length > 0) ? (
           <>
@@ -274,6 +285,7 @@ export function AnalyticsPanel({ status }: { status: AnalyticsStatus }) {
             </div>
           </>
         ) : null}
+        </div>
       </div>
     </div>
   );

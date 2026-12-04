@@ -10,7 +10,8 @@ import { effects as registerPresets } from "@blocksuite/presets/effects";
 import { AffineEditorContainer } from "@blocksuite/presets";
 import { DocCollection, Schema, Text, type BlockModel, type Doc } from "@blocksuite/store";
 import { inlineRuns, looksLikeImportedMarkdown, parseMarkdownBlocks, type InlineRun, type MarkdownBlock } from "./markdown-blocks";
-import { MermaidPreviews, readDiagrams, type DiagramBlock } from "./mermaid-previews";
+import { RichBlockPreviews, readDiagrams, readTables, type DiagramBlock, type TableBlock } from "./mermaid-previews";
+import { saveDocSnapshotAction } from "@/lib/actions/docs";
 import type { BlobSource } from "@blocksuite/sync";
 import { TWEMOJI_ASSET_BASE } from "@cline/config";
 import { docChannelName } from "@cline/helpers/channels";
@@ -142,6 +143,11 @@ function addMarkdownBlock(doc: Doc, parentId: string, block: MarkdownBlock) {
   }
   if (block.kind === "paragraph") {
     doc.addBlock("affine:paragraph", { type: block.type, text: richTextFromRuns(block.inlines), collapsed: false }, parentId);
+    return;
+  }
+  if (block.kind === "table") {
+    const source = block.rows.map((row) => `| ${row.join(" | ")} |`).join("\n");
+    doc.addBlock("affine:code", { text: new Text(source), language: "md-table", wrap: false, caption: "" }, parentId);
   }
 }
 
@@ -182,36 +188,40 @@ function noteModel(doc: Doc): BlockModel | null {
 }
 
 /** Turn a single imported markdown paragraph into headings, lists, and code blocks. Runs once. */
-function expandImportedMarkdown(doc: Doc) {
-  if (doc.readonly) return;
+function expandImportedMarkdown(doc: Doc): boolean {
+  if (doc.readonly) return false;
   const note = noteModel(doc);
-  if (!note) return;
+  if (!note) return false;
   const content = note.children.filter((child) => child.flavour !== "affine:surface");
-  if (content.length !== 1) return;
+  if (content.length !== 1) return false;
   const only = content[0];
-  if (!only || only.flavour !== "affine:paragraph") return;
+  if (!only || only.flavour !== "affine:paragraph") return false;
   const raw = only.text?.toString() ?? "";
-  if (!looksLikeImportedMarkdown(raw)) return;
+  if (!looksLikeImportedMarkdown(raw)) return false;
   const blocks = parseMarkdownBlocks(raw);
-  if (blocks.length < 2) return;
+  if (blocks.length < 2) return false;
   doc.transact(() => {
     placeMarkdown(doc, note.id, blocks);
     doc.deleteBlock(only);
   });
+  return true;
 }
 
-function seedPage(doc: Doc, text: string, done: () => void) {
+function seedPage(doc: Doc, text: string, done: (converted: boolean) => void) {
   doc.load(() => {
+    let converted = false;
     try {
       if (!doc.root) {
         const pageId = doc.addBlock("affine:page", {});
         doc.addBlock("affine:surface", {}, pageId);
         const noteId = doc.addBlock("affine:note", {}, pageId);
         const markdown = text.trim();
-        if (markdown && looksLikeImportedMarkdown(markdown)) placeMarkdown(doc, noteId, parseMarkdownBlocks(markdown));
-        else doc.addBlock("affine:paragraph", { type: "text", text: new Text(markdown) }, noteId);
+        if (markdown && looksLikeImportedMarkdown(markdown)) {
+          placeMarkdown(doc, noteId, parseMarkdownBlocks(markdown));
+          converted = true;
+        } else doc.addBlock("affine:paragraph", { type: "text", text: new Text(markdown) }, noteId);
       } else {
-        expandImportedMarkdown(doc);
+        converted = expandImportedMarkdown(doc);
       }
     } catch {
       if (!doc.root) {
@@ -221,8 +231,24 @@ function seedPage(doc: Doc, text: string, done: () => void) {
         doc.addBlock("affine:paragraph", { type: "text", text: new Text(text) }, noteId);
       }
     }
-    done();
+    done(converted);
   });
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const size = 0x8000;
+  for (let index = 0; index < bytes.length; index += size) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + size));
+  }
+  return btoa(binary);
+}
+
+function persistConverted(docId: string, doc: Doc) {
+  const encode = (DocCollection.Y as { encodeStateAsUpdate?: (doc: unknown) => Uint8Array }).encodeStateAsUpdate;
+  if (!encode) return;
+  const bytes = encode(doc.spaceDoc);
+  void saveDocSnapshotAction(docId, bytesToBase64(bytes)).catch(() => undefined);
 }
 
 export type EditorMention = { id: string; label: string; kind: "person" | "doc" | "issue" };
@@ -347,6 +373,7 @@ export function BlockSuiteEditor({
   mentionsRef.current = mentions;
   const [banner, setBanner] = useState<string | null>(null);
   const [diagrams, setDiagrams] = useState<DiagramBlock[]>([]);
+  const [tables, setTables] = useState<TableBlock[]>([]);
   const [diagramRoot, setDiagramRoot] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -441,7 +468,9 @@ export function BlockSuiteEditor({
         setBanner(null);
         stopWatching = watchSelection(element, docId, doc);
         const publishDiagrams = () => {
-          if (!disposed) setDiagrams(readDiagrams(doc));
+          if (disposed) return;
+          setDiagrams(readDiagrams(doc));
+          setTables(readTables(doc));
         };
         publishDiagrams();
         doc.spaceDoc.on("update", publishDiagrams);
@@ -466,6 +495,7 @@ export function BlockSuiteEditor({
       stopDiagrams?.();
       stopDiagrams = null;
       setDiagrams([]);
+      setTables([]);
       setDiagramRoot(null);
       const element = editor;
       editor = null;
@@ -519,7 +549,10 @@ export function BlockSuiteEditor({
           window.clearTimeout(timer);
           queueMicrotask(() => {
             if (disposed || mounted) return;
-            seedPage(doc, initialTextRef.current, () => finishMount(doc));
+            seedPage(doc, initialTextRef.current, (converted) => {
+              finishMount(doc);
+              if (converted && !readOnly) persistConverted(docId, doc);
+            });
           });
         },
         onStatus(data) {
@@ -589,7 +622,7 @@ export function BlockSuiteEditor({
     <div className="relative">
       {banner ? <p className="mb-3 rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">{banner}</p> : null}
       <div ref={hostRef} />
-      {diagramRoot && diagrams.length > 0 ? <MermaidPreviews root={diagramRoot} diagrams={diagrams} /> : null}
+      {diagramRoot && (diagrams.length > 0 || tables.length > 0) ? <RichBlockPreviews root={diagramRoot} diagrams={diagrams} tables={tables} /> : null}
     </div>
   );
 }

@@ -33,3 +33,15 @@ test("markdown becomes separate blocks", () => {
   assert.ok(linked);
   assert.equal(blocks.at(-1)?.kind, "code");
 });
+
+test("pipe tables become table blocks", () => {
+  const blocks = parseMarkdownBlocks("| Field | Value |\n| --- | --- |\n| Legal name | EnvSync |\n");
+  assert.equal(blocks.length, 1);
+  assert.equal(blocks[0]?.kind, "table");
+  if (blocks[0]?.kind === "table") {
+    assert.deepEqual(blocks[0].rows, [
+      ["Field", "Value"],
+      ["Legal name", "EnvSync"],
+    ]);
+  }
+});

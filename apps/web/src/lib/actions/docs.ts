@@ -18,9 +18,11 @@ import {
   setFolderPermission,
   setFolderRestricted,
   unpublishDoc,
+  saveYjsSnapshot,
   updateDoc,
   type DocRecord,
 } from "@cline/db";
+import { extractPlainText } from "@cline/helpers";
 import { revalidatePath } from "next/cache";
 import { captureServerEvent } from "../analytics/server";
 import { getSession } from "../auth";
@@ -61,6 +63,14 @@ export async function createFolderAction(name: string, parentId?: string | null)
   await audit("folder.created", "folder", folder.id, { name: folder.name });
   revalidatePath("/docs");
   return folder;
+}
+
+export async function saveDocSnapshotAction(docId: string, stateBase64: string) {
+  await requireDocRole(docId, "editor");
+  const bytes = Buffer.from(stateBase64, "base64");
+  if (bytes.byteLength === 0 || bytes.byteLength > 8_000_000) throw new Error("Snapshot is empty or too large");
+  const state = new Uint8Array(bytes);
+  await saveYjsSnapshot(docId, state, extractPlainText(state));
 }
 
 export async function moveDocAction(input: { id: string; folderId: string | null; parentId: string | null; rank: string }) {

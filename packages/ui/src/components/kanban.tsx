@@ -671,6 +671,7 @@ function Kanban<T>(props: KanbanProps<T>) {
             strategy: MeasuringStrategy.Always,
           },
         }}
+        autoScroll={{ acceleration: 14, threshold: { x: 0.14, y: 0.18 } }}
         onDragStart={onDragStart}
         onDragOver={onDragOver}
         onDragEnd={onDragEnd}

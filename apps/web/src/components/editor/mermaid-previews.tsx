@@ -1,6 +1,7 @@
 "use client";
 
 import { Diagram } from "@/components/markdown/diagram";
+import { parsePipeTable } from "./markdown-blocks";
 import type { Doc } from "@blocksuite/store";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -14,6 +15,7 @@ type BlockNode = {
 };
 
 export type DiagramBlock = { id: string; source: string };
+export type TableBlock = { id: string; rows: string[][] };
 
 const DIAGRAM_START = /^(?:flowchart|graph|sequenceDiagram|erDiagram|classDiagram|stateDiagram(?:-v2)?|gantt|pie|mindmap|gitGraph|journey|quadrantChart|timeline|sankey-beta|xychart-beta|block-beta)\b/;
 
@@ -34,38 +36,123 @@ export function readDiagrams(doc: Doc): DiagramBlock[] {
   walk(doc.root as unknown as BlockNode, (node) => {
     if (node.flavour !== "affine:code") return;
     const source = node.text?.toString() ?? "";
+    if ((node.language ?? "").toLowerCase() === "md-table") return;
     if (!isDiagramSource(node.language, source)) return;
     found.push({ id: node.id, source });
   });
   return found;
 }
 
-export function MermaidPreviews({ root, diagrams }: { root: HTMLElement; diagrams: DiagramBlock[] }) {
-  const [hosts, setHosts] = useState<{ id: string; source: string; host: HTMLElement }[]>([]);
+export function readTables(doc: Doc): TableBlock[] {
+  const found: TableBlock[] = [];
+  walk(doc.root as unknown as BlockNode, (node) => {
+    if (node.flavour !== "affine:code") return;
+    const source = node.text?.toString() ?? "";
+    const language = (node.language ?? "").toLowerCase();
+    if (language !== "md-table" && isDiagramSource(node.language, source)) return;
+    const rows = parsePipeTable(source);
+    if (!rows) return;
+    found.push({ id: node.id, rows });
+  });
+  return found;
+}
+
+function HtmlTable({ rows }: { rows: string[][] }) {
+  const [head, ...body] = rows;
+  return (
+    <div className="max-w-full overflow-x-auto rounded-lg border border-white/[0.08]">
+      <table className="w-max min-w-full border-collapse text-left text-[14px] leading-6">
+        {head ? (
+          <thead>
+            <tr>
+              {head.map((cell, index) => (
+                <th key={index} className="whitespace-nowrap border-b border-white/[0.08] px-3 py-2 font-medium text-foreground">
+                  {cell}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        ) : null}
+        <tbody>
+          {body.map((row, rowIndex) => (
+            <tr key={rowIndex} className="border-b border-white/[0.06] last:border-b-0">
+              {row.map((cell, index) => (
+                <td key={index} className="whitespace-nowrap px-3 py-2 align-top text-foreground/90">
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ModeSwitch({ mode, previewLabel, onChange }: { mode: "render" | "code"; previewLabel: string; onChange: (mode: "render" | "code") => void }) {
+  return (
+    <div className="mb-2 flex justify-end">
+      <div className="inline-flex rounded-full border border-white/[0.08] p-0.5 text-[12px]">
+        {(["render", "code"] as const).map((item) => (
+          <button
+            key={item}
+            type="button"
+            aria-pressed={mode === item}
+            onClick={() => onChange(item)}
+            className={mode === item ? "rounded-full bg-white/[0.08] px-2 py-0.5 text-foreground" : "rounded-full px-2 py-0.5 text-muted-foreground hover:text-foreground"}
+          >
+            {item === "render" ? previewLabel : "Code"}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type Host = { id: string; kind: "diagram" | "table"; source: string; rows: string[][]; block: HTMLElement; host: HTMLElement };
+
+function placeHost(root: HTMLElement, id: string, block: HTMLElement): HTMLElement {
+  let host = block.parentElement?.querySelector<HTMLElement>(`:scope > [data-cline-surface="${CSS.escape(id)}"]`) ?? null;
+  if (!host) {
+    host = document.createElement("div");
+    host.dataset.clineSurface = id;
+    host.className = "my-3 max-w-full";
+    block.before(host);
+  }
+  return host;
+}
+
+export function RichBlockPreviews({ root, diagrams, tables }: { root: HTMLElement; diagrams: DiagramBlock[]; tables: TableBlock[] }) {
+  const [hosts, setHosts] = useState<Host[]>([]);
 
   useEffect(() => {
     let frame = 0;
     const place = () => {
       const seen = new Set<string>();
-      const next: { id: string; source: string; host: HTMLElement }[] = [];
+      const next: Host[] = [];
       for (const diagram of diagrams) {
         const block = root.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(diagram.id)}"]`);
         if (!block) continue;
         seen.add(diagram.id);
-        let host = block.parentElement?.querySelector<HTMLElement>(`:scope > [data-cline-diagram="${CSS.escape(diagram.id)}"]`) ?? null;
-        if (!host) {
-          host = document.createElement("div");
-          host.dataset.clineDiagram = diagram.id;
-          host.className = "my-3";
-          block.before(host);
-        }
-        next.push({ id: diagram.id, source: diagram.source, host });
+        next.push({ id: diagram.id, kind: "diagram", source: diagram.source, rows: [], block, host: placeHost(root, diagram.id, block) });
       }
-      root.querySelectorAll<HTMLElement>("[data-cline-diagram]").forEach((element) => {
-        if (!seen.has(element.dataset.clineDiagram ?? "")) element.remove();
+      for (const table of tables) {
+        if (seen.has(table.id)) continue;
+        const block = root.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(table.id)}"]`);
+        if (!block) continue;
+        seen.add(table.id);
+        next.push({ id: table.id, kind: "table", source: "", rows: table.rows, block, host: placeHost(root, table.id, block) });
+      }
+      root.querySelectorAll<HTMLElement>("[data-cline-surface]").forEach((element) => {
+        if (!seen.has(element.dataset.clineSurface ?? "")) element.remove();
       });
       setHosts((current) => {
-        if (current.length === next.length && current.every((item, index) => item.id === next[index]?.id && item.source === next[index]?.source && item.host === next[index]?.host)) return current;
+        if (
+          current.length === next.length &&
+          current.every((item, index) => item.id === next[index]?.id && item.kind === next[index]?.kind && item.host === next[index]?.host && item.source === next[index]?.source && item.rows === next[index]?.rows)
+        ) {
+          return current;
+        }
         return next;
       });
     };
@@ -78,9 +165,37 @@ export function MermaidPreviews({ root, diagrams }: { root: HTMLElement; diagram
     return () => {
       observer.disconnect();
       window.cancelAnimationFrame(frame);
-      root.querySelectorAll("[data-cline-diagram]").forEach((element) => element.remove());
+      root.querySelectorAll("[data-cline-surface]").forEach((element) => element.remove());
+      root.querySelectorAll<HTMLElement>("[data-cline-hidden-block]").forEach((element) => {
+        element.style.display = "";
+        delete element.dataset.clineHiddenBlock;
+      });
     };
-  }, [diagrams, root]);
+  }, [diagrams, tables, root]);
 
-  return hosts.map((item) => createPortal(<Diagram key={item.id} source={item.source} />, item.host));
+  return hosts.map((item) => createPortal(<Surface key={item.id} item={item} />, item.host));
+}
+
+function Surface({ item }: { item: Host }) {
+  const [mode, setMode] = useState<"render" | "code">("render");
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [item.source, item.id]);
+  const showRender = mode === "render" && !failed;
+
+  useEffect(() => {
+    item.block.dataset.clineHiddenBlock = "1";
+    item.block.style.display = showRender ? "none" : "";
+    return () => {
+      item.block.style.display = "";
+    };
+  }, [item.block, showRender]);
+
+  return (
+    <div>
+      <ModeSwitch mode={failed ? "code" : mode} previewLabel={item.kind === "table" ? "Table" : "Diagram"} onChange={setMode} />
+      {showRender && item.kind === "diagram" ? <Diagram source={item.source} onStatus={(status) => setFailed(status === "error")} /> : null}
+      {showRender && item.kind === "table" ? <HtmlTable rows={item.rows} /> : null}
+      {mode === "render" && failed ? <p className="mb-2 text-xs text-muted-foreground">The diagram did not render. The source stays editable below.</p> : null}
+    </div>
+  );
 }

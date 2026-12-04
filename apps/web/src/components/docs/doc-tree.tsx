@@ -21,6 +21,7 @@ import {
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
+  type DragOverEvent,
   type DraggableAttributes,
   type DraggableSyntheticListeners,
 } from "@dnd-kit/core";
@@ -79,10 +80,6 @@ function byRank<T extends { rank: string }>(items: T[]): T[] {
   return items.slice().sort((left, right) => (left.rank < right.rank ? -1 : left.rank > right.rank ? 1 : 0));
 }
 
-function byName<T extends { title?: string; name?: string }>(items: T[], key: "title" | "name"): T[] {
-  return items.slice().sort((left, right) => (left[key] ?? "").localeCompare(right[key] ?? "", undefined, { numeric: true, sensitivity: "base" }));
-}
-
 function rankAtEnd(items: { rank: string }[]) {
   const ordered = byRank(items);
   return generateKeyBetween(ordered.at(-1)?.rank ?? null, null);
@@ -96,17 +93,11 @@ function rankAfter<T extends { id: string; rank: string }>(items: T[], targetId:
 }
 
 function docSiblings(list: DocRecord[], folderId: string | null, parentId: string | null) {
-  return byName(
-    list.filter((doc) => (doc.folderId ?? null) === folderId && (doc.parentId ?? null) === parentId),
-    "title",
-  );
+  return byRank(list.filter((doc) => (doc.folderId ?? null) === folderId && (doc.parentId ?? null) === parentId));
 }
 
 function folderSiblings(list: FolderRecord[], parentId: string | null) {
-  return byName(
-    list.filter((folder) => (folder.parentId ?? null) === parentId),
-    "name",
-  );
+  return byRank(list.filter((folder) => (folder.parentId ?? null) === parentId));
 }
 
 function idList(items: { id: string }[]) {
@@ -305,14 +296,17 @@ function TreeRow({
   onMenu: (open: boolean) => void;
 }) {
   return (
-    <div className={cn("group flex items-center gap-0.5 rounded-md px-1", active ? "bg-accent text-accent-foreground" : "hover:bg-accent/60")}>
+    <div
+      className={cn("group flex items-center gap-0.5 rounded-md px-1", active ? "bg-accent text-accent-foreground" : "hover:bg-accent/60", handle && "cursor-grab")}
+      {...(handle?.attributes ?? {})}
+      {...(handle?.listeners ?? {})}
+    >
       <button
         type="button"
         aria-label={`Reorder ${label}`}
-        disabled={!handle}
-        className={cn("flex h-5 w-4 shrink-0 items-center justify-center text-muted-foreground", handle ? "cursor-grab opacity-0 group-hover:opacity-100" : "invisible")}
-        {...(handle?.attributes ?? {})}
-        {...(handle?.listeners ?? {})}
+        tabIndex={-1}
+        className={cn("flex h-5 w-4 shrink-0 items-center justify-center text-muted-foreground", handle ? "cursor-grab opacity-40 group-hover:opacity-100" : "invisible")}
+        onPointerDown={(event) => event.preventDefault()}
       >
         <GripVertical className="h-3 w-3" />
       </button>
@@ -322,6 +316,7 @@ function TreeRow({
           aria-label={open ? `Collapse ${label}` : `Expand ${label}`}
           aria-expanded={open}
           onClick={onToggle}
+          onPointerDown={(event) => event.stopPropagation()}
           className="flex h-5 w-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground"
         >
           <ChevronRight className={cn("h-3 w-3 transition-transform", open && "rotate-90")} />
@@ -329,9 +324,11 @@ function TreeRow({
       ) : (
         <span className="h-5 w-4 shrink-0" />
       )}
-      <EmojiPicker value={icon ?? ""} label={label} onChange={onIcon}>
-        <TypeGlyph kind={kind} icon={icon} open={open} />
-      </EmojiPicker>
+      <span onPointerDown={(event) => event.stopPropagation()}>
+        <EmojiPicker value={icon ?? ""} label={label} onChange={onIcon}>
+          <TypeGlyph kind={kind} icon={icon} open={open} />
+        </EmojiPicker>
+      </span>
       {renaming ? (
         <NameField initial={label} placeholder={kind === "folder" ? "Folder name" : "Page title"} onSubmit={onRename} onCancel={onRenameCancel} />
       ) : (
@@ -339,7 +336,7 @@ function TreeRow({
           {label}
         </Link>
       )}
-      <div className={cn("ml-auto flex items-center", menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}>
+      <div className={cn("ml-auto flex items-center", menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")} onPointerDown={(event) => event.stopPropagation()}>
         <button type="button" aria-label={createLabel} onClick={onCreate} className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground">
           <Plus className="h-3 w-3" />
         </button>
@@ -394,6 +391,7 @@ export function DocTree({ docs: initialDocs, folders: initialFolders }: { docs: 
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const busy = useRef(false);
+  const hoverTimer = useRef(0);
   const docsRef = useRef(docs);
   const foldersRef = useRef(folders);
   docsRef.current = docs;
@@ -591,7 +589,24 @@ export function DocTree({ docs: initialDocs, folders: initialFolders }: { docs: 
     setDraft({ kind: "create-folder", parentId });
   }
 
+  function onDragOver(event: DragOverEvent) {
+    window.clearTimeout(hoverTimer.current);
+    const target = parseDrag(String(event.over?.id ?? ""));
+    if (!target) return;
+    const key = target.kind === "folder" ? `folder:${target.id}` : target.kind === "into" && target.id.startsWith("page:") ? `doc:${target.id.slice("page:".length)}` : target.kind === "into" ? `folder:${target.id}` : null;
+    if (!key) return;
+    hoverTimer.current = window.setTimeout(() => {
+      setCollapsed((current) => {
+        if (!current.has(key)) return current;
+        const next = new Set(current);
+        next.delete(key);
+        return next;
+      });
+    }, 320);
+  }
+
   async function onDragEnd(event: DragEndEvent) {
+    window.clearTimeout(hoverTimer.current);
     const { active, over } = event;
     if (!over || active.id === over.id || busy.current) return;
     const from = parseDrag(String(active.id));
@@ -886,7 +901,7 @@ export function DocTree({ docs: initialDocs, folders: initialFolders }: { docs: 
       </label>
       {error ? <p className="mb-2 px-1 text-[11px] text-destructive">{error}</p> : null}
       {dragging ? (
-        <DndContext sensors={sensors} collisionDetection={treeCollision} onDragEnd={(event) => void onDragEnd(event)}>
+        <DndContext sensors={sensors} collisionDetection={treeCollision} onDragOver={onDragOver} onDragEnd={(event) => void onDragEnd(event)}>
           <RootWell>{tree}</RootWell>
         </DndContext>
       ) : (

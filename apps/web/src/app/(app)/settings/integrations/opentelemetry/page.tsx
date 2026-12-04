@@ -19,7 +19,7 @@ export default async function OpenTelemetryPage({ searchParams }: { searchParams
   const params = await searchParams;
   const status = await otelStatus().catch(() => ({ configured: false, baseUrl: "", hasAuth: false }));
   return (
-    <SettingsPage title="OpenTelemetry" description="Query a Jaeger, Tempo, SigNoz, or ClickStack HTTP API. For ClickStack, use the UI origin and a personal API key. The auth header is stored encrypted and is never shown again.">
+    <SettingsPage className="max-w-[1080px]" title="OpenTelemetry" description="Query a Jaeger, Tempo, SigNoz, or ClickStack HTTP API. For ClickStack, use the UI origin and a personal API key. The auth header is stored encrypted and is never shown again.">
       {one(params.error) ? <p className="text-[13px] text-red-300">{one(params.error)}</p> : null}
       {one(params.saved) ? <p className="text-[13px] text-muted-foreground">Trace backend saved.</p> : null}
       {!status.configured ? (

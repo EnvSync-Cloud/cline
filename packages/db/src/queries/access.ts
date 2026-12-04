@@ -241,6 +241,8 @@ export async function moveDoc(input: { id: string; folderId: string | null; pare
     .set({ folderId: input.folderId, parentId: input.parentId, rank: input.rank, updatedAt: new Date() })
     .where(eq(docs.id, input.id));
   if ((current.folderId ?? null) !== (input.folderId ?? null)) await cascadeDocFolder(input.id, input.folderId);
+  const { publishWorkspace } = await import("../hooks.js");
+  void publishWorkspace({ type: "doc.moved", id: input.id });
 }
 
 async function assertNoFolderCycle(folderId: string, parentId: string | null) {
@@ -258,6 +260,8 @@ export async function moveFolder(input: { id: string; parentId: string | null; r
   if (!input.rank) throw new Error("A rank is required");
   await assertNoFolderCycle(input.id, input.parentId);
   await getDb().update(folders).set({ parentId: input.parentId, rank: input.rank, updatedAt: new Date() }).where(eq(folders.id, input.id));
+  const { publishWorkspace } = await import("../hooks.js");
+  void publishWorkspace({ type: "doc.moved", id: input.id });
 }
 
 export async function renameFolder(id: string, name: string) {

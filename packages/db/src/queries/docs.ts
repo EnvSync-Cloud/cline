@@ -1,4 +1,5 @@
 import { docTextKey, getPubSub, getRedis } from "@cline/cache";
+import { publishWorkspace } from "../hooks.js";
 import { generateKeyBetween, replaceDocumentPlainText } from "@cline/helpers";
 import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
 import { getDb, getDbUnpooled } from "../client.js";
@@ -106,6 +107,7 @@ export async function deletePage(id: string): Promise<{ id: string; title: strin
   const children = await db.select({ id: docs.id }).from(docs).where(eq(docs.parentId, id)).limit(1);
   if (children.length > 0) throw new Error("Move or delete child documents first.");
   await db.delete(docs).where(eq(docs.id, id));
+  void publishWorkspace({ type: "doc.deleted", id });
   return { id: existing.id, title: existing.title };
 }
 
@@ -139,6 +141,8 @@ export async function updateDoc(input: { id: string; title?: string; plainText?:
     await rememberDocText(input.id, input.plainText);
     noteUsageSoon("doc_edits", input.updatedBy ?? null);
   }
+  const moved = input.folderId !== undefined || input.rank !== undefined;
+  void publishWorkspace({ type: moved ? "doc.moved" : "doc.updated", id: input.id });
   return getDocById(input.id);
 }
 

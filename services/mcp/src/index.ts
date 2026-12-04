@@ -248,19 +248,20 @@ function createMcpServer() {
 
   server.tool(
     "create_doc",
-    "Create a document. Pass teamId or projectId to file it with that team or project.",
+    "Create a document. Pass plainText to write the body into the editor (plain text or markdown). Pass teamId or projectId to file it with that team or project.",
     {
       title: z.string().min(1),
+      plainText: z.string().optional(),
       teamId: z.string().uuid().nullable().optional(),
       projectId: z.string().uuid().nullable().optional(),
       folderId: z.string().uuid().nullable().optional(),
       parentId: z.string().uuid().nullable().optional(),
       icon: z.string().max(32).nullable().optional(),
     },
-    async ({ title, teamId, projectId, folderId, parentId, icon }) => {
+    async ({ title, plainText, teamId, projectId, folderId, parentId, icon }) => {
       try {
         const actor = currentActor();
-        const doc = await createPage({
+        let doc = await createPage({
           title,
           createdBy: actor.id,
           teamId: teamId ?? null,
@@ -269,6 +270,10 @@ function createMcpServer() {
           parentId: parentId ?? null,
           icon: icon ?? null,
         });
+        if (plainText !== undefined) {
+          const updated = await updateDoc({ id: doc.id, plainText, updatedBy: actor.id });
+          if (updated) doc = updated;
+        }
         await recordAudit({ actorId: actor.id, action: "doc.created", entityType: "doc", entityId: doc.id, metadata: { title: doc.title } });
         return jsonText(doc);
       } catch (error) {
@@ -279,7 +284,7 @@ function createMcpServer() {
 
   server.tool(
     "update_doc",
-    "Update a document title, plain text, icon, team, project, or folder.",
+    "Update a document title, body, icon, team, project, or folder. plainText replaces the editor body and its Yjs snapshot.",
     {
       id: z.string().uuid(),
       title: z.string().min(1).optional(),

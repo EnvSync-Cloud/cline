@@ -2,7 +2,7 @@
 
 import { usePreferences } from "@/components/providers/preferences-provider";
 import type { DiagramStyle } from "@cline/config";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 const MERMAID = {
   darkMode: true,
@@ -58,18 +58,21 @@ function safeId(raw: string): string {
   return `cline${raw.replace(/[^a-zA-Z0-9]/g, "")}`;
 }
 
-export function Diagram({ source }: { source: string }) {
+export function Diagram({ source, onStatus }: { source: string; onStatus?: (status: "loading" | "ready" | "error") => void }) {
   const { preferences } = usePreferences();
   const reactId = useId();
   const [svg, setSvg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const style: DiagramStyle = preferences.diagramStyle;
+  const statusRef = useRef(onStatus);
+  statusRef.current = onStatus;
 
   useEffect(() => {
     let cancelled = false;
     const id = safeId(reactId);
     setSvg(null);
     setError(null);
+    statusRef.current?.("loading");
     void (async () => {
       try {
         const mermaid = (await import("mermaid")).default;
@@ -82,10 +85,16 @@ export function Diagram({ source }: { source: string }) {
           themeCSS: style === "uml" ? UML_CSS : undefined,
         });
         const rendered = await mermaid.render(id, source.trim());
-        if (!cancelled) setSvg(rendered.svg);
+        if (!cancelled) {
+          setSvg(rendered.svg);
+          statusRef.current?.("ready");
+        }
       } catch (cause) {
         document.getElementById(id)?.remove();
-        if (!cancelled) setError(cause instanceof Error ? cause.message : "Could not render the diagram.");
+        if (!cancelled) {
+          setError(cause instanceof Error ? cause.message : "Could not render the diagram.");
+          statusRef.current?.("error");
+        }
       }
     })();
     return () => {
@@ -94,12 +103,7 @@ export function Diagram({ source }: { source: string }) {
   }, [source, style, reactId]);
 
   if (error) {
-    return (
-      <div className="my-2 rounded-md border border-border bg-card/40 p-3">
-        <p className="mb-2 text-xs text-muted-foreground">{error}</p>
-        <pre className="overflow-x-auto text-xs text-foreground">{source}</pre>
-      </div>
-    );
+    return <p className="text-xs text-muted-foreground">{error}</p>;
   }
   if (!svg) return <p className="my-2 text-xs text-muted-foreground">Rendering diagram…</p>;
   return <div className="my-2 overflow-x-auto rounded-md border border-border bg-card/30 p-3 [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />;

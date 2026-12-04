@@ -186,7 +186,7 @@ export function DocChrome({
         onResolve={resolve}
       >
         <DocTitle id={docId} initial={title} icon={icon} readOnly={!canEdit} />
-        <p className="mt-2 text-sm text-muted-foreground">Last updated {updatedLabel}</p>
+        <p className="mt-1 text-[13px] text-muted-foreground">Last updated {updatedLabel}</p>
         <DocCanvas docId={docId} plainText={plainText} readOnly={!canEdit} mentions={mentions} canComment={canComment} onComment={startComment} />
       </DocMarginComments>
     </section>

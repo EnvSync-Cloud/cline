@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { HEALTH_DB_TIMEOUT_MS, healthResponse } from "./route";
+import { HEALTH_DB_TIMEOUT_MS, healthResponse } from "./health";
 
 const original = console.error;
 

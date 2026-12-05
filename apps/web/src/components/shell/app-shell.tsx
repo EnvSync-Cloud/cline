@@ -255,7 +255,7 @@ export function AppShell({
         {isSettings ? (
           <div className="flex min-w-0 flex-1 flex-col">{children}</div>
         ) : (
-          <main className={cn("my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-y-auto rounded-lg border border-border/60 bg-background shadow-[0_1px_2px_rgba(0,0,0,0.3)] [&_.min-h-screen]:min-h-full", sidebarHidden && "ml-2")}>
+          <main className={cn("my-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto rounded-lg border border-border/60 bg-background shadow-[0_1px_2px_rgba(0,0,0,0.3)] [&_.min-h-screen]:min-h-full", sidebarHidden && "ml-2")}>
             {children}
           </main>
         )}

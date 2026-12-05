@@ -34,7 +34,8 @@ function splitTableRow(line: string): string[] {
 }
 
 function isTableRule(cells: string[]): boolean {
-  return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
+  // GitHub uses three dashes. Imported notes often use `--` or `-`.
+  return cells.length > 0 && cells.every((cell) => /^:?-+:?$/.test(cell));
 }
 
 /** A GitHub-style pipe table, or null when the text is not one. */

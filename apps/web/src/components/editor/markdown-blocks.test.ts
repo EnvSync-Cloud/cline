@@ -45,3 +45,14 @@ test("pipe tables become table blocks", () => {
     ]);
   }
 });
+
+test("short separator rows are not table data", () => {
+  const blocks = parseMarkdownBlocks("| Field | Detail |\n| -- | -- |\n| **Status** | Missing |\n");
+  assert.equal(blocks[0]?.kind, "table");
+  if (blocks[0]?.kind === "table") {
+    assert.deepEqual(blocks[0].rows, [
+      ["Field", "Detail"],
+      ["**Status**", "Missing"],
+    ]);
+  }
+});

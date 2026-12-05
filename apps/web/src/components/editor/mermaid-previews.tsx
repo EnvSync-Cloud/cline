@@ -1,7 +1,7 @@
 "use client";
 
 import { Diagram } from "@/components/markdown/diagram";
-import { parsePipeTable } from "./markdown-blocks";
+import { inlineRuns, parsePipeTable } from "./markdown-blocks";
 import type { Doc } from "@blocksuite/store";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -57,29 +57,48 @@ export function readTables(doc: Doc): TableBlock[] {
   return found;
 }
 
+function TableCell({ text, header = false }: { text: string; header?: boolean }) {
+  const runs = inlineRuns(text);
+  const content =
+    runs.length === 0
+      ? text
+      : runs.map((run, index) => {
+          const body = run.code ? <code className="rounded bg-white/[0.06] px-1 py-0.5 text-[0.92em]">{run.text}</code> : run.text;
+          const marked = run.bold ? <strong className="font-semibold text-foreground">{body}</strong> : body;
+          if (!run.link) return <span key={index}>{marked}</span>;
+          return (
+            <a key={index} href={run.link} className="text-[#8b96f0] underline decoration-[#8b96f0]/40 underline-offset-2">
+              {marked}
+            </a>
+          );
+        });
+  return header ? (
+    <th className="border-b border-white/[0.08] px-3 py-2 text-left font-medium text-foreground">{content}</th>
+  ) : (
+    <td className="border-b border-white/[0.06] px-3 py-2 align-top text-foreground/90">{content}</td>
+  );
+}
+
 function HtmlTable({ rows }: { rows: string[][] }) {
   const [head, ...body] = rows;
+  const width = Math.max(head?.length ?? 0, ...body.map((row) => row.length));
   return (
     <div className="max-w-full overflow-x-auto rounded-lg border border-white/[0.08]">
-      <table className="w-max min-w-full border-collapse text-left text-[14px] leading-6">
+      <table className="w-full min-w-[28rem] border-collapse text-left text-[14px] leading-6">
         {head ? (
           <thead>
             <tr>
-              {head.map((cell, index) => (
-                <th key={index} className="whitespace-nowrap border-b border-white/[0.08] px-3 py-2 font-medium text-foreground">
-                  {cell}
-                </th>
+              {Array.from({ length: width }, (_, index) => (
+                <TableCell key={index} text={head[index] ?? ""} header />
               ))}
             </tr>
           </thead>
         ) : null}
         <tbody>
           {body.map((row, rowIndex) => (
-            <tr key={rowIndex} className="border-b border-white/[0.06] last:border-b-0">
-              {row.map((cell, index) => (
-                <td key={index} className="whitespace-nowrap px-3 py-2 align-top text-foreground/90">
-                  {cell}
-                </td>
+            <tr key={rowIndex} className="last:[&_td]:border-b-0">
+              {Array.from({ length: width }, (_, index) => (
+                <TableCell key={index} text={row[index] ?? ""} />
               ))}
             </tr>
           ))}

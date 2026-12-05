@@ -56,6 +56,7 @@ export const ADMIN_TOOLS = new Set([
   "rotate_webhook_secret",
   "set_oauth_app_enabled",
   "delete_doc",
+  "delete_folder",
   "list_members",
   "list_oauth_apps",
   "get_oauth_app",

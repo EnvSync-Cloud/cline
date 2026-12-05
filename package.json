@@ -19,7 +19,7 @@
     "db:seed": "pnpm --filter @cline/db db:seed",
     "db:seed:demo": "pnpm --filter @cline/db db:seed:demo",
     "lint": "pnpm -r --if-present lint",
-    "test:unit": "tsx --test \"packages/*/src/**/*.test.ts\" \"apps/web/src/**/*.test.ts\"",
+    "test:unit": "tsx --test \"packages/*/src/**/*.test.ts\" \"apps/web/src/**/*.test.ts\" \"services/mcp/src/**/*.test.ts\"",
     "test:e2e": "playwright test",
     "test": "pnpm test:unit && pnpm test:e2e"
   },

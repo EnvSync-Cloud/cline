@@ -6,24 +6,19 @@ import { displayIssueKey, getEnv, WORKFLOW_STATES, type WorkflowState } from "@c
 import {
   authenticateOAuthAccessToken,
   authenticatePersonalApiKey,
-  createFolder,
   createIssue,
-  createPage,
-  deletePage,
   getBoardData,
-  getDocById,
   getIssueDetail,
-  listDocsForMcp,
   listTeamTree,
   migrateOnBoot,
-  updateDoc,
   updateIssue,
   noteUsage,
 } from "@cline/db";
 import { constantTimeEqual } from "@cline/helpers";
 import { recordAudit } from "@cline/integrations";
 import { z } from "zod";
-import { bindActor, currentActor, requireAdmin, resolveActor, runWithActor, type McpActor } from "./actor.js";
+import { bindActor, currentActor, resolveActor, runWithActor, type McpActor } from "./actor.js";
+import { registerDocTools } from "./doc-tools.js";
 import { registerIssueTools } from "./issue-tools.js";
 import { registerPlanningTools } from "./planning-tools.js";
 import { registerInboxSyncTools } from "./inbox-sync-tools.js";
@@ -227,118 +222,7 @@ function createMcpServer() {
     }
   });
 
-  server.tool("list_docs", "List documents and issue descriptions.", {}, async () => {
-    try {
-      const rows = await listDocsForMcp();
-      return jsonText(rows.map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() })));
-    } catch (error) {
-      return failure(error);
-    }
-  });
-
-  server.tool("get_doc", "Read a document title and extracted plain text.", { id: z.string().uuid() }, async ({ id }) => {
-    try {
-      const doc = await getDocById(id);
-      if (!doc) return failure(new Error("Document not found"));
-      return jsonText(doc);
-    } catch (error) {
-      return failure(error);
-    }
-  });
-
-  server.tool(
-    "create_doc",
-    "Create a document. Pass plainText to write the body into the editor (plain text or markdown). Pass teamId or projectId to file it with that team or project.",
-    {
-      title: z.string().min(1),
-      plainText: z.string().optional(),
-      teamId: z.string().uuid().nullable().optional(),
-      projectId: z.string().uuid().nullable().optional(),
-      folderId: z.string().uuid().nullable().optional(),
-      parentId: z.string().uuid().nullable().optional(),
-      icon: z.string().max(32).nullable().optional(),
-    },
-    async ({ title, plainText, teamId, projectId, folderId, parentId, icon }) => {
-      try {
-        const actor = currentActor();
-        let doc = await createPage({
-          title,
-          createdBy: actor.id,
-          teamId: teamId ?? null,
-          projectId: projectId ?? null,
-          folderId: folderId ?? null,
-          parentId: parentId ?? null,
-          icon: icon ?? null,
-        });
-        if (plainText !== undefined) {
-          const updated = await updateDoc({ id: doc.id, plainText, updatedBy: actor.id });
-          if (updated) doc = updated;
-        }
-        await recordAudit({ actorId: actor.id, action: "doc.created", entityType: "doc", entityId: doc.id, metadata: { title: doc.title } });
-        return jsonText(doc);
-      } catch (error) {
-        return failure(error);
-      }
-    },
-  );
-
-  server.tool(
-    "update_doc",
-    "Update a document title, body, icon, team, project, or folder. plainText replaces the editor body and its Yjs snapshot.",
-    {
-      id: z.string().uuid(),
-      title: z.string().min(1).optional(),
-      plainText: z.string().optional(),
-      icon: z.string().max(32).nullable().optional(),
-      teamId: z.string().uuid().nullable().optional(),
-      projectId: z.string().uuid().nullable().optional(),
-      folderId: z.string().uuid().nullable().optional(),
-      rank: z.string().min(1).max(64).optional(),
-    },
-    async ({ id, title, plainText, icon, teamId, projectId, folderId, rank }) => {
-      try {
-        const actor = currentActor();
-        const doc = await updateDoc({ id, title, plainText, icon, teamId, projectId, folderId, rank, updatedBy: actor.id });
-        if (!doc) return failure(new Error("Document not found"));
-        return jsonText(doc);
-      } catch (error) {
-        return failure(error);
-      }
-    },
-  );
-
-  server.tool(
-    "delete_doc",
-    "Delete a standalone document. Issue descriptions stay with their issues. Child documents must be moved first. Admin only.",
-    { id: z.string().uuid() },
-    async ({ id }) => {
-      try {
-        const actor = requireAdmin();
-        const removed = await deletePage(id);
-        if (!removed) return failure(new Error("Document not found"));
-        await recordAudit({ actorId: actor.id, action: "doc.deleted", entityType: "doc", entityId: removed.id, metadata: { title: removed.title } });
-        return jsonText(removed);
-      } catch (error) {
-        return failure(error);
-      }
-    },
-  );
-
-  server.tool(
-    "create_folder",
-    "Create a document folder.",
-    { name: z.string().trim().min(1).max(80), parentId: z.string().uuid().nullable().optional() },
-    async ({ name, parentId }) => {
-      try {
-        const actor = currentActor();
-        const folder = await createFolder({ name, parentId: parentId ?? null, createdBy: actor.id });
-        await recordAudit({ actorId: actor.id, action: "folder.created", entityType: "folder", entityId: folder.id, metadata: { name: folder.name } });
-        return jsonText(folder);
-      } catch (error) {
-        return failure(error);
-      }
-    },
-  );
+  registerDocTools(server);
 
   registerIssueTools(server);
   registerPlanningTools(server);

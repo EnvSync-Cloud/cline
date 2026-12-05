@@ -24,6 +24,7 @@ export {
 } from "./queries/teams.js";
 export type { TeamMemberRecord, TeamRecord, TeamTreeNode } from "./queries/teams.js";
 export * from "./queries/docs.js";
+export { deleteFolder } from "./queries/folder-delete.js";
 export * from "./queries/media.js";
 export * from "./queries/access.js";
 export * from "./queries/comments.js";

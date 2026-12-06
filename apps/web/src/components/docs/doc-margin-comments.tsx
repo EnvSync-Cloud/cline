@@ -61,7 +61,7 @@ function Measured({ id, onHeight, top, children }: { id: string; onHeight: (id: 
     return () => observer.disconnect();
   }, [id, onHeight]);
   return (
-    <div ref={ref} className="absolute left-0 z-20 transition-[top] duration-150 ease-out" style={{ top }}>
+    <div ref={ref} className="pointer-events-auto absolute left-0 z-20 transition-[top] duration-150 ease-out" style={{ top }}>
       {children}
     </div>
   );
@@ -291,7 +291,7 @@ export function DocMarginComments({
       <div
         ref={columnRef}
         data-doc-column
-        className="min-w-0 max-w-[704px] xl:mr-[304px]"
+        className="min-w-0 max-w-[704px] lg:mr-[304px]"
         onMouseMove={(event) => {
           for (const node of event.nativeEvent.composedPath()) {
             if (!(node instanceof HTMLElement)) continue;
@@ -354,7 +354,7 @@ export function DocMarginComments({
         ) : null}
       </div>
 
-      <div data-doc-lane data-doc-id={docId} className="absolute right-8 top-0 z-20 w-[280px]" style={{ height: laneHeight }}>
+      <div data-doc-lane data-doc-id={docId} className="pointer-events-none absolute right-8 top-0 z-20 w-[280px]" style={{ height: laneHeight }}>
         {items.map((item) => {
           if (item.kind === "draft") {
             return (
@@ -381,7 +381,7 @@ export function DocMarginComments({
           }
           const people = Array.from(new Map(thread.comments.map((comment) => [comment.authorId ?? comment.id, nameOf({ name: comment.authorName, email: comment.authorEmail })])).entries()).slice(0, 3);
           return (
-            <div key={item.key} className="absolute left-0 transition-[top] duration-150 ease-out" style={{ top: item.top }}>
+            <div key={item.key} className="pointer-events-auto absolute left-0 transition-[top] duration-150 ease-out" style={{ top: item.top }}>
               <button
                 type="button"
                 aria-label={`${thread.comments.length} comment${thread.comments.length === 1 ? "" : "s"}`}

@@ -172,6 +172,7 @@ const treeCollision: CollisionDetection = (args) => {
 function NameField({ initial, placeholder, onSubmit, onCancel }: { initial: string; placeholder: string; onSubmit: (value: string) => void; onCancel: () => void }) {
   const [value, setValue] = useState(initial);
   const mode = useRef<"idle" | "done">("idle");
+  const field = useRef<HTMLInputElement>(null);
 
   function finish(next: string | null) {
     if (mode.current !== "idle") return;
@@ -180,12 +181,20 @@ function NameField({ initial, placeholder, onSubmit, onCancel }: { initial: stri
     else onCancel();
   }
 
+  // The actions menu restores focus to its trigger after close, which beats `autoFocus`
+  // and leaves the field open but unfocused. Keys then land in whatever still had focus.
+  useEffect(() => {
+    const id = window.setTimeout(() => field.current?.focus(), 0);
+    return () => window.clearTimeout(id);
+  }, []);
+
   return (
     <input
-      autoFocus
+      ref={field}
       value={value}
       placeholder={placeholder}
       aria-label={placeholder}
+      onPointerDown={(event) => event.stopPropagation()}
       onChange={(event) => setValue(event.target.value)}
       onKeyDown={(event) => {
         event.stopPropagation();
@@ -197,7 +206,11 @@ function NameField({ initial, placeholder, onSubmit, onCancel }: { initial: stri
           finish(null);
         }
       }}
-      onBlur={() => finish(null)}
+      onBlur={(event) => {
+        const next = event.relatedTarget;
+        if (next instanceof Element && next.closest("[role='menu'], [aria-label^='Actions for']")) return;
+        finish(null);
+      }}
       className="h-6 min-w-0 flex-1 rounded border border-border bg-background px-1.5 text-[13px] text-foreground outline-none focus:ring-1 focus:ring-ring"
     />
   );
@@ -295,11 +308,12 @@ function TreeRow({
   onRenameStart: () => void;
   onMenu: (open: boolean) => void;
 }) {
+  const holdFocus = useRef(false);
   return (
     <div
       className={cn("group flex items-center gap-0.5 rounded-md px-1", active ? "bg-accent text-accent-foreground" : "hover:bg-accent/60", handle && "cursor-grab")}
-      {...(handle?.attributes ?? {})}
-      {...(handle?.listeners ?? {})}
+      {...(renaming ? {} : (handle?.attributes ?? {}))}
+      {...(renaming ? {} : (handle?.listeners ?? {}))}
     >
       <button
         type="button"
@@ -346,10 +360,41 @@ function TreeRow({
               <MoreHorizontal className="h-3 w-3" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={onRenameStart}>Rename</DropdownMenuItem>
-            <DropdownMenuItem onSelect={onCreate}>{createLabel}</DropdownMenuItem>
-            {showFolderAction && onCreateFolder ? <DropdownMenuItem onSelect={onCreateFolder}>New folder</DropdownMenuItem> : null}
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(event) => {
+              if (!holdFocus.current) return;
+              holdFocus.current = false;
+              // Radix otherwise focuses the trigger again and the rename field never receives the caret.
+              event.preventDefault();
+            }}
+          >
+            <DropdownMenuItem
+              onSelect={() => {
+                holdFocus.current = true;
+                onRenameStart();
+              }}
+            >
+              Rename
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                holdFocus.current = true;
+                onCreate();
+              }}
+            >
+              {createLabel}
+            </DropdownMenuItem>
+            {showFolderAction && onCreateFolder ? (
+              <DropdownMenuItem
+                onSelect={() => {
+                  holdFocus.current = true;
+                  onCreateFolder();
+                }}
+              >
+                New folder
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -391,6 +436,7 @@ export function DocTree({ docs: initialDocs, folders: initialFolders }: { docs: 
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const busy = useRef(false);
+  const holdCreate = useRef(false);
   const hoverTimer = useRef(0);
   const docsRef = useRef(docs);
   const foldersRef = useRef(folders);
@@ -883,9 +929,30 @@ export function DocTree({ docs: initialDocs, folders: initialFolders }: { docs: 
               <Plus className="h-3.5 w-3.5" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => startCreateDoc(null, null)}>New page</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => startCreateFolder(null)}>New folder</DropdownMenuItem>
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(event) => {
+              if (!holdCreate.current) return;
+              holdCreate.current = false;
+              event.preventDefault();
+            }}
+          >
+            <DropdownMenuItem
+              onSelect={() => {
+                holdCreate.current = true;
+                startCreateDoc(null, null);
+              }}
+            >
+              New page
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                holdCreate.current = true;
+                startCreateFolder(null);
+              }}
+            >
+              New folder
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

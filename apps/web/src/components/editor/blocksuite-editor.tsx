@@ -461,8 +461,17 @@ export function BlockSuiteEditor({
         element.pageSpecs = [...PageEditorBlockSpecs, mentionExtension(mentionsRef.current, doc.collection)];
         element.mode = "page";
         element.doc = doc;
-        element.autofocus = !readOnly;
+        // The first rich-text is BlockSuite's own page title, which this app hides.
+        // Autofocus would put the caret there, so the first typed character never reaches the paragraph.
+        element.autofocus = false;
         root.append(element);
+        const disarmHiddenTitle = () => {
+          const hidden = element.querySelector("doc-title");
+          if (!(hidden instanceof HTMLElement)) return false;
+          hidden.inert = true;
+          return true;
+        };
+        if (!disarmHiddenTitle()) requestAnimationFrame(() => disarmHiddenTitle());
         editor = element;
         mounted = true;
         setBanner(null);

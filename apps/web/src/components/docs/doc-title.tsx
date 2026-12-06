@@ -35,8 +35,9 @@ export function DocTitle({ id, initial, icon, readOnly = false }: { id: string; 
         rows={1}
         aria-label="Document title"
         onChange={(event) => setTitle(event.target.value)}
-        onBlur={() => {
-          if (title.trim() && title !== initial) void updateDocTitleAction(id, title.trim());
+        onBlur={(event) => {
+          const next = event.currentTarget.value.trim();
+          if (next && next !== initial) void updateDocTitleAction(id, next);
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter") {

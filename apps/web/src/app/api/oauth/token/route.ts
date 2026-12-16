@@ -1,4 +1,5 @@
 import { exchangeAuthorizationCode, issueClientCredentialsToken, refreshOAuthToken } from "@cline/db";
+import { refreshCimdClientForToken } from "@/lib/cimd";
 import { clientCredentials, limitOAuthClient, oauthErrorResponse, oauthJson, readOAuthParams } from "@/lib/oauth-http";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +11,7 @@ export async function POST(request: Request) {
     const limited = await limitOAuthClient(clientId, request);
     if (limited) return limited;
     const grant = params.get("grant_type") ?? "";
+    if (grant === "authorization_code" || grant === "refresh_token") await refreshCimdClientForToken(clientId);
     if (grant === "authorization_code") {
       const token = await exchangeAuthorizationCode({
         clientId,

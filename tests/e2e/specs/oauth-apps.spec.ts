@@ -39,6 +39,8 @@ test.describe("OAuth apps", () => {
     expect(body.token_endpoint).toMatch(/\/api\/oauth\/token$/);
     expect(body.grant_types_supported).toEqual(expect.arrayContaining(["authorization_code", "refresh_token", "client_credentials"]));
     expect(body.code_challenge_methods_supported).toContain("S256");
+    expect(body.client_id_metadata_document_supported).toBeUndefined();
+    expect(body.token_endpoint_auth_methods_supported).toEqual(["client_secret_basic", "client_secret_post"]);
   });
 
   test("token endpoint rejects unknown clients", async ({ request }) => {

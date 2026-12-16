@@ -323,7 +323,7 @@ async function startHttp() {
     const host = request.headers.host ?? `localhost:${env.MCP_PORT}`;
     const resourceMetadataUrl = `${proto}://${host}/.well-known/oauth-protected-resource`;
     if (path === "/.well-known/oauth-protected-resource" || path === "/.well-known/oauth-protected-resource/mcp") {
-      // RFC 9728: points MCP clients at the web app's OAuth server (and its DCR endpoint when enabled).
+      // RFC 9728: points MCP clients at the web app's OAuth server. DCR and CIMD are advertised on that server's metadata.
       response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" });
       response.end(
         JSON.stringify({

@@ -74,6 +74,8 @@ const envSchema = z.object({
   BOOTSTRAP_ADMIN_EMAIL: optionalString,
   /** "DCR registration" feature flag. Off unless set to 1/true/on/yes. */
   FEATURE_DCR_REGISTRATION: optionalString,
+  /** OAuth Client ID Metadata Documents. Off unless set to 1/true/on/yes. */
+  FEATURE_CIMD: optionalString,
   NEXT_PUBLIC_POSTHOG_KEY: optionalString,
   NEXT_PUBLIC_POSTHOG_HOST: requiredString("https://us.i.posthog.com"),
   POSTHOG_PROJECT_ID: optionalString,
@@ -125,6 +127,14 @@ export function flagEnabled(value: string | null | undefined): boolean {
  */
 export function dcrRegistrationEnabled(): boolean {
   return flagEnabled(process.env.FEATURE_DCR_REGISTRATION);
+}
+
+/**
+ * OAuth Client ID Metadata Documents (CIMD). The client_id is an HTTPS URL.
+ * Read from `process.env` on every call so a `.env` reload in `next dev` takes effect without a restart.
+ */
+export function cimdEnabled(): boolean {
+  return flagEnabled(process.env.FEATURE_CIMD);
 }
 
 export const DEFAULT_POSTHOG_HOST = "https://us.i.posthog.com";

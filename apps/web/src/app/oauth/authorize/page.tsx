@@ -1,5 +1,6 @@
 import { approveOAuthAction, denyOAuthAction } from "@/lib/actions/oauth";
 import { getSession } from "@/lib/auth";
+import { ensureCimdClient } from "@/lib/cimd";
 import { OAuthFlowError, oauthErrorRedirect, previewAuthorizationRequest } from "@cline/db";
 import { redirect } from "next/navigation";
 
@@ -36,6 +37,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
   let blocked: string | null = null;
   let preview: Awaited<ReturnType<typeof previewAuthorizationRequest>> | null = null;
   try {
+    await ensureCimdClient(input.clientId, session.user.id);
     preview = await previewAuthorizationRequest(input);
   } catch (error) {
     if (error instanceof OAuthFlowError && error.redirectable) redirect(oauthErrorRedirect(input.redirectUri, error.oauthError, input.state, error.message));
@@ -54,6 +56,12 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
             {preview.app.developer ? ` by ${preview.app.developer}` : ""} wants access to your Cline workspace.
           </p>
           <p className="mt-1 break-all text-[12px] text-muted-foreground">{preview.app.clientId}</p>
+          {preview.app.tokenEndpointAuthMethod === "none" ? (
+            <p className="mt-2 text-[12px] text-muted-foreground">This client is identified by its URL. Cline loaded the name and redirect URIs from that client metadata document.</p>
+          ) : null}
+          {preview.app.tokenEndpointAuthMethod === "none" && preview.app.developerUrl ? (
+            <p className="mt-1 break-all text-[12px] text-muted-foreground">{preview.app.developerUrl}</p>
+          ) : null}
           {notice ? <p className="mt-3 text-red-300">{notice}</p> : null}
           <form action={approveOAuthAction} className="mt-6 flex flex-col gap-3">
             {Object.entries(input).map(([key, value]) => (

@@ -13,11 +13,13 @@ import {
 } from "@cline/config";
 import {
   assertRedirectUris,
+  canonicalCimdClientId,
   constantTimeEqual,
   defaultTokenScopes,
   encryptSecret,
   grantTokenScopes,
   hashToken,
+  oauthClientAuthenticated,
   parseScopeParam,
   redirectUriAllowed,
   verifyPkceS256,
@@ -49,6 +51,7 @@ export type OAuthAppView = {
   developer: string;
   developerUrl: string;
   clientId: string;
+  tokenEndpointAuthMethod: string;
   redirectUris: string[];
   scopes: string[];
   webhookUrl: string | null;
@@ -106,9 +109,20 @@ function mint(prefix: string): { token: string; hash: string } {
   return { token, hash: hashToken(token) };
 }
 
-function secretMatches(presented: string, storedHash: string): boolean {
+function secretMatches(presented: string, storedHash: string | null): boolean {
   if (!presented || !storedHash) return false;
   return constantTimeEqual(hashToken(presented), storedHash);
+}
+
+function clientAuthInput(row: ClientRow | null, secret: string, allowPublic: boolean) {
+  return {
+    enabled: Boolean(row?.enabled),
+    method: row?.tokenEndpointAuthMethod ?? "",
+    hasSecretHash: Boolean(row?.clientSecretHash),
+    presentedSecret: secret,
+    secretMatches: secretMatches(secret, row?.clientSecretHash ?? null),
+    allowPublic,
+  };
 }
 
 function cleanScopes(scopes: string[]): OAuthScope[] {
@@ -151,6 +165,7 @@ function toView(row: typeof oauthApps.$inferSelect): OAuthAppView {
     developer: row.developer,
     developerUrl: row.developerUrl,
     clientId: row.clientId,
+    tokenEndpointAuthMethod: row.tokenEndpointAuthMethod,
     redirectUris: row.redirectUris ?? [],
     scopes: row.scopes ?? [],
     webhookUrl: row.webhookUrl,
@@ -280,6 +295,7 @@ export async function updateOAuthApp(input: {
 }): Promise<{ app: OAuthAppView; webhookSecret: string | null }> {
   const [existing] = await getDb().select().from(oauthApps).where(eq(oauthApps.id, input.id)).limit(1);
   if (!existing) throw new Error("Application not found.");
+  if (existing.tokenEndpointAuthMethod === "none") throw new Error("URL clients are updated from their metadata document.");
   const patch: Partial<typeof oauthApps.$inferInsert> = { updatedAt: new Date() };
   let webhookSecret: string | null = null;
   if (input.name !== undefined) {
@@ -312,6 +328,9 @@ export async function updateOAuthApp(input: {
 }
 
 export async function rotateOAuthClientSecret(id: string): Promise<{ clientSecret: string }> {
+  const [existing] = await getDb().select({ method: oauthApps.tokenEndpointAuthMethod }).from(oauthApps).where(eq(oauthApps.id, id)).limit(1);
+  if (!existing) throw new Error("Application not found.");
+  if (existing.method === "none") throw new Error("URL clients do not have a client secret.");
   const secret = mint("cln_sec");
   const rows = await getDb().update(oauthApps).set({ clientSecretHash: secret.hash, updatedAt: new Date() }).where(eq(oauthApps.id, id)).returning({ id: oauthApps.id });
   if (!rows[0]) throw new Error("Application not found.");
@@ -349,10 +368,81 @@ async function clientById(clientId: string): Promise<ClientRow | null> {
 }
 
 function assertClient(row: ClientRow | null, secret: string): ClientRow {
-  if (!row || !row.enabled || !secretMatches(secret, row.clientSecretHash)) {
+  if (!row || !oauthClientAuthenticated(clientAuthInput(row, secret, false))) {
     throw new OAuthFlowError("invalid_client", "Client authentication failed.", false, 401);
   }
   return row;
+}
+
+/** Authorization-code and refresh. Public CIMD rows authenticate with an empty secret. */
+function assertCodeClient(row: ClientRow | null, secret: string): ClientRow {
+  if (!row || !oauthClientAuthenticated(clientAuthInput(row, secret, true))) {
+    throw new OAuthFlowError("invalid_client", "Client authentication failed.", false, 401);
+  }
+  return row;
+}
+
+export async function findOAuthAppByClientId(clientId: string): Promise<OAuthAppView | null> {
+  const row = await clientById(clientId);
+  return row ? toView(row) : null;
+}
+
+/** Insert or refresh the oauth_apps row for a validated CIMD document. A disabled row is left unchanged. */
+export async function upsertCimdOAuthApp(input: { clientId: string; name: string; developerUrl: string; redirectUris: string[]; scopes: string[] }): Promise<OAuthAppView> {
+  const clientId = canonicalCimdClientId(input.clientId);
+  if (!clientId) throw new OAuthFlowError("invalid_client", "Client metadata URL is not allowed.", false, 400);
+  const redirectUris = assertRedirectUris(input.redirectUris);
+  const name = input.name.trim();
+  if (!name || name.length > 80) throw new OAuthFlowError("invalid_client", "client_name must be 1–80 characters.", false, 400);
+  const scopes = input.scopes.filter((scope): scope is OAuthScope => (OAUTH_TOKEN_SCOPES as readonly string[]).includes(scope) && scope !== "admin");
+  const storedScopes = (scopes.length > 0 ? scopes : ["read"]) as OAuthScope[];
+  const developerUrl = input.developerUrl.trim().slice(0, 300);
+  const developer = new URL(clientId).hostname.slice(0, 120);
+  const existing = await clientById(clientId);
+  if (existing) {
+    if (!existing.enabled || existing.tokenEndpointAuthMethod !== "none") return toView(existing);
+    const [row] = await getDb()
+      .update(oauthApps)
+      .set({ name, developer, developerUrl, redirectUris, scopes: storedScopes, updatedAt: new Date() })
+      .where(and(eq(oauthApps.id, existing.id), eq(oauthApps.enabled, true), eq(oauthApps.tokenEndpointAuthMethod, "none")))
+      .returning();
+    if (row) return toView(row);
+    const again = await clientById(clientId);
+    if (again) return toView(again);
+    throw new OAuthFlowError("invalid_client", "Client metadata could not be stored.", false, 400);
+  }
+  try {
+    const [row] = await getDb()
+      .insert(oauthApps)
+      .values({
+        name,
+        description: "Client ID metadata document",
+        developer,
+        developerUrl,
+        clientId,
+        clientSecretHash: null,
+        tokenEndpointAuthMethod: "none",
+        redirectUris,
+        scopes: storedScopes,
+        isAgent: false,
+        createdBy: null,
+      })
+      .returning();
+    if (!row) throw new OAuthFlowError("invalid_client", "Client metadata could not be stored.", false, 400);
+    return toView(row);
+  } catch (error) {
+    const code = (error as { code?: string; cause?: { code?: string } }).code ?? (error as { cause?: { code?: string } }).cause?.code;
+    if (code !== "23505") throw error;
+    const winner = await clientById(clientId);
+    if (!winner) throw error;
+    if (!winner.enabled || winner.tokenEndpointAuthMethod !== "none") return toView(winner);
+    const [row] = await getDb()
+      .update(oauthApps)
+      .set({ name, developer, developerUrl, redirectUris, scopes: storedScopes, updatedAt: new Date() })
+      .where(and(eq(oauthApps.id, winner.id), eq(oauthApps.enabled, true), eq(oauthApps.tokenEndpointAuthMethod, "none")))
+      .returning();
+    return toView(row ?? winner);
+  }
 }
 
 export async function previewAuthorizationRequest(input: {
@@ -375,7 +465,8 @@ export async function previewAuthorizationRequest(input: {
     throw new OAuthFlowError("invalid_request", "PKCE S256 is required.", true, 400);
   }
   const requested = parseScopeParam(input.scope);
-  const scopes = requested.length > 0 ? requested : defaultTokenScopes(app.isAgent, app.scopes ?? []);
+  const fallback = app.tokenEndpointAuthMethod === "none" ? ["read"] : defaultTokenScopes(app.isAgent, app.scopes ?? []);
+  const scopes = requested.length > 0 ? requested : fallback;
   const granted = grantTokenScopes(app.isAgent, scopes, app.scopes ?? []);
   if (!granted.ok) throw new OAuthFlowError("invalid_scope", `Scope is not allowed: ${granted.scope}`, true, 400);
   return { app: toView(app), scopes: granted.scopes };
@@ -480,7 +571,7 @@ export async function exchangeAuthorizationCode(input: {
   redirectUri: string;
   codeVerifier: string;
 }): Promise<OAuthTokenSet> {
-  const app = assertClient(await clientById(input.clientId), input.clientSecret);
+  const app = assertCodeClient(await clientById(input.clientId), input.clientSecret);
   if (!input.code?.startsWith("cln_oac_")) throw new OAuthFlowError("invalid_grant", "Authorization code is invalid.", false, 400);
   const hash = hashToken(input.code);
   const cached = await readCachedCode(hash);
@@ -501,13 +592,16 @@ export async function exchangeAuthorizationCode(input: {
   if (appId !== app.id || redirectUri !== input.redirectUri || !verifyPkceS256(input.codeVerifier, challenge)) {
     throw new OAuthFlowError("invalid_grant", "Authorization code is invalid.", false, 400);
   }
+  if (app.tokenEndpointAuthMethod === "none" && !redirectUriAllowed(app.redirectUris ?? [], redirectUri)) {
+    throw new OAuthFlowError("invalid_grant", "Redirect URI is no longer registered.", false, 400);
+  }
   const [grant] = await getDb().select().from(oauthAuthorizations).where(eq(oauthAuthorizations.id, row.authorizationId)).limit(1);
   if (!grant || grant.revokedAt) throw new OAuthFlowError("invalid_grant", "Grant was revoked.", false, 400);
   return insertToken(grant.id, row.scopes ?? []);
 }
 
 export async function refreshOAuthToken(input: { clientId: string; clientSecret: string; refreshToken: string; scope?: string }): Promise<OAuthTokenSet> {
-  const app = assertClient(await clientById(input.clientId), input.clientSecret);
+  const app = assertCodeClient(await clientById(input.clientId), input.clientSecret);
   if (!input.refreshToken?.startsWith("cln_ort_")) throw new OAuthFlowError("invalid_grant", "Refresh token is invalid.", false, 400);
   const hash = hashToken(input.refreshToken);
   const [token] = await getDb().select().from(oauthTokens).where(eq(oauthTokens.refreshHash, hash)).limit(1);
@@ -905,7 +999,7 @@ export async function registerDynamicClient(input: {
       throw new DynamicRegistrationError("invalid_client_metadata", "response_types may only include code.");
     }
   }
-  // The token endpoint always authenticates the client, so public ("none") clients get a secret and client_secret_post.
+  // DCR stays confidential. Public clients are CIMD (`FEATURE_CIMD`), which stores token_endpoint_auth_method `none` and no secret.
   const method = input.tokenEndpointAuthMethod === "client_secret_basic" ? "client_secret_basic" : "client_secret_post";
 
   const parentTokenScopes: string[] = (parent.scopes ?? []).filter((scope) => (OAUTH_TOKEN_SCOPES as readonly string[]).includes(scope));

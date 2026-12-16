@@ -1,30 +1,42 @@
 import type { OAuthScope } from "@cline/config";
 import { sql } from "drizzle-orm";
-import { boolean, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./auth.js";
 import { mcpConnectors } from "./connectors.js";
 import { mediaObjects } from "./media.js";
 
-export const oauthApps = pgTable("oauth_apps", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
-  description: text("description").notNull().default(""),
-  logoMediaId: uuid("logo_media_id").references(() => mediaObjects.id, { onDelete: "set null" }),
-  developer: text("developer").notNull().default(""),
-  developerUrl: text("developer_url").notNull().default(""),
-  clientId: text("client_id").notNull().unique(),
-  clientSecretHash: text("client_secret_hash").notNull(),
-  redirectUris: text("redirect_uris").array().notNull().default(sql`'{}'::text[]`),
-  scopes: text("scopes").array().$type<OAuthScope[]>().notNull().default(sql`'{}'::text[]`),
-  webhookUrl: text("webhook_url"),
-  webhookSecretEnc: text("webhook_secret_enc"),
-  isAgent: boolean("is_agent").notNull().default(false),
-  agentMcpConnectorId: uuid("agent_mcp_connector_id").references(() => mcpConnectors.id, { onDelete: "set null" }),
-  enabled: boolean("enabled").notNull().default(true),
-  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
-  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
-});
+export const oauthApps = pgTable(
+  "oauth_apps",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    logoMediaId: uuid("logo_media_id").references(() => mediaObjects.id, { onDelete: "set null" }),
+    developer: text("developer").notNull().default(""),
+    developerUrl: text("developer_url").notNull().default(""),
+    clientId: text("client_id").notNull().unique(),
+    clientSecretHash: text("client_secret_hash"),
+    tokenEndpointAuthMethod: text("token_endpoint_auth_method").notNull().default("client_secret_post"),
+    redirectUris: text("redirect_uris").array().notNull().default(sql`'{}'::text[]`),
+    scopes: text("scopes").array().$type<OAuthScope[]>().notNull().default(sql`'{}'::text[]`),
+    webhookUrl: text("webhook_url"),
+    webhookSecretEnc: text("webhook_secret_enc"),
+    isAgent: boolean("is_agent").notNull().default(false),
+    agentMcpConnectorId: uuid("agent_mcp_connector_id").references(() => mcpConnectors.id, { onDelete: "set null" }),
+    enabled: boolean("enabled").notNull().default(true),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => ({
+    authMethodSecret: check(
+      "oauth_apps_auth_method_secret_check",
+      sql`(${table.tokenEndpointAuthMethod} in ('none', 'client_secret_post', 'client_secret_basic'))
+        and ((${table.tokenEndpointAuthMethod} = 'none' and ${table.clientSecretHash} is null)
+          or (${table.tokenEndpointAuthMethod} <> 'none' and ${table.clientSecretHash} is not null))`,
+    ),
+  }),
+);
 
 export const oauthAuthorizations = pgTable("oauth_authorizations", {
   id: uuid("id").primaryKey().defaultRandom(),

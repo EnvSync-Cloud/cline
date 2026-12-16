@@ -16,7 +16,8 @@ import {
   setOAuthAppEnabled,
   updateOAuthApp,
 } from "@cline/db";
-import { dcrRegistrationEnabled } from "@cline/config";
+import { cimdEnabled, dcrRegistrationEnabled } from "@cline/config";
+import { ensureCimdClient } from "@/lib/cimd";
 import { redirect } from "next/navigation";
 import { captureServerEvent } from "../analytics/server";
 
@@ -52,9 +53,9 @@ export async function listOAuthAppsAction() {
   return listOAuthApps();
 }
 
-export async function getOAuthFeatureFlagsAction(): Promise<{ dcrRegistration: boolean }> {
+export async function getOAuthFeatureFlagsAction(): Promise<{ dcrRegistration: boolean; cimd: boolean }> {
   await requireAdmin();
-  return { dcrRegistration: dcrRegistrationEnabled() };
+  return { dcrRegistration: dcrRegistrationEnabled(), cimd: cimdEnabled() };
 }
 
 export async function listWebhookDeliveriesAction(appId?: string) {
@@ -152,6 +153,7 @@ export async function approveOAuthAction(form: FormData) {
   const input = requestFromForm(form);
   const chosen = form.getAll("scope_choice").filter((value): value is string => typeof value === "string");
   try {
+    await ensureCimdClient(input.clientId, user.id);
     const preview = await previewAuthorizationRequest(input);
     const allowed = new Set(preview.scopes);
     const scopes = chosen.filter((scope) => allowed.has(scope));
@@ -170,8 +172,9 @@ export async function approveOAuthAction(form: FormData) {
 
 export async function denyOAuthAction(form: FormData) {
   const input = requestFromForm(form);
-  await actor();
+  const user = await actor();
   try {
+    await ensureCimdClient(input.clientId, user.id);
     await previewAuthorizationRequest(input);
   } catch (error) {
     if (error instanceof OAuthFlowError && error.redirectable && input.redirectUri) {

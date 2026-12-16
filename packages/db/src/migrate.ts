@@ -22,6 +22,7 @@ import { migration0019 } from "./sql/0019_otel_query.js";
 import { migration0020 } from "./sql/0020_integration_providers.js";
 import { migration0021 } from "./sql/0021_delivery_channel_airtable.js";
 import { migration0022 } from "./sql/0022_coderabbit_provider.js";
+import { migration0023 } from "./sql/0023_cimd_public_clients.js";
 
 const MIGRATIONS = [
   { id: "0001_init", sql: migration0001 },
@@ -46,6 +47,7 @@ const MIGRATIONS = [
   { id: "0020_integration_providers", sql: migration0020 },
   { id: "0021_delivery_channel_airtable", sql: migration0021 },
   { id: "0022_coderabbit_provider", sql: migration0022 },
+  { id: "0023_cimd_public_clients", sql: migration0023 },
 ];
 
 let skippedSearch = false;

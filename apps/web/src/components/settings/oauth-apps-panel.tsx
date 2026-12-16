@@ -137,9 +137,14 @@ function CopyField({ label, value }: { label: string; value: string }) {
   );
 }
 
+function urlClient(app: OAuthAppView): boolean {
+  return app.tokenEndpointAuthMethod === "none";
+}
+
 function AppPills({ app, dcrFlag }: { app: OAuthAppView; dcrFlag: boolean | null }) {
   return (
     <>
+      {urlClient(app) ? <Pill tone="muted">URL client</Pill> : null}
       {app.isAgent ? <Pill>Agent</Pill> : null}
       {app.scopes.includes(OAUTH_M2M_SCOPE) ? <Pill>M2M</Pill> : null}
       {app.scopes.includes(OAUTH_DCR_SCOPE) ? <Pill tone={dcrFlag === false ? "muted" : "green"}>{dcrFlag === false ? "DCR · flag off" : "DCR"}</Pill> : null}
@@ -160,6 +165,7 @@ export function OAuthAppsPanel({ issuer }: { issuer?: string }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [pending, setPending] = useState(false);
   const [dcrFlag, setDcrFlag] = useState<boolean | null>(null);
+  const [cimdFlag, setCimdFlag] = useState(false);
   const resolvedIssuer = useMemo(() => resolveIssuer(issuer), [issuer]);
 
   function load() {
@@ -174,7 +180,10 @@ export function OAuthAppsPanel({ issuer }: { issuer?: string }) {
   useEffect(() => {
     load();
     void getOAuthFeatureFlagsAction()
-      .then((flags) => setDcrFlag(flags.dcrRegistration))
+      .then((flags) => {
+        setDcrFlag(flags.dcrRegistration);
+        setCimdFlag(flags.cimd);
+      })
       .catch(() => setDcrFlag(null));
   }, []);
 
@@ -282,7 +291,7 @@ export function OAuthAppsPanel({ issuer }: { issuer?: string }) {
   return (
     <SettingsShell
       title="Applications"
-      description="OAuth apps and agents. Client secrets and webhook secrets are shown once."
+      description={cimdFlag ? "OAuth apps, agents, and URL clients. Client secrets and webhook secrets are shown once." : "OAuth apps and agents. Client secrets and webhook secrets are shown once."}
       actions={
         <button type="button" className={settingsPrimaryButtonClass} onClick={() => { setError(null); setDraft(emptyDraft()); }}>
           <Plus />
@@ -326,11 +335,18 @@ export function OAuthAppsPanel({ issuer }: { issuer?: string }) {
                   <RowMenu
                     alwaysVisible
                     label={`${app.name} actions`}
-                    actions={[
-                      { label: "Edit", onSelect: () => { setError(null); setDraft(draftFromApp(app)); } },
-                      { label: "Copy client ID", onSelect: () => void copyClientId(app.clientId) },
-                      { label: app.enabled ? "Kill switch" : "Enable", danger: app.enabled, separator: true, onSelect: () => toggleEnabled(app) },
-                    ]}
+                    actions={
+                      urlClient(app)
+                        ? [
+                            { label: "Copy client ID", onSelect: () => void copyClientId(app.clientId) },
+                            { label: app.enabled ? "Kill switch" : "Enable", danger: app.enabled, separator: true, onSelect: () => toggleEnabled(app) },
+                          ]
+                        : [
+                            { label: "Edit", onSelect: () => { setError(null); setDraft(draftFromApp(app)); } },
+                            { label: "Copy client ID", onSelect: () => void copyClientId(app.clientId) },
+                            { label: app.enabled ? "Kill switch" : "Enable", danger: app.enabled, separator: true, onSelect: () => toggleEnabled(app) },
+                          ]
+                    }
                   />
                 </div>
               );

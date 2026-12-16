@@ -400,6 +400,12 @@ export const FEATURE_FLAGS = {
     description: "Dynamic client registration (RFC 7591) for MCP clients at /api/oauth/register.",
     default: false,
   },
+  cimd: {
+    env: "FEATURE_CIMD",
+    label: "CIMD",
+    description: "OAuth Client ID Metadata Documents. A client_id may be an HTTPS URL of a public client's metadata.",
+    default: false,
+  },
 } as const;
 
 /** Ceiling for tokens issued to an `is_agent` app. `write` means non-terminal state changes only. */

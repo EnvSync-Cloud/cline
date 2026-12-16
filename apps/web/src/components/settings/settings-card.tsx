@@ -7,7 +7,7 @@ import type { ReactNode, SelectHTMLAttributes } from "react";
 /** Centered Linear settings column: title, one-line subtitle, then grouped cards. */
 export function SettingsPage({ title, description, children, className }: { title: string; description?: string; children: ReactNode; className?: string }) {
   return (
-    <div className={cn("mx-auto w-full max-w-[680px] px-8 py-10", className)}>
+    <div className={cn("mx-auto w-full max-w-[680px] px-4 py-8 md:px-8 md:py-10", className)}>
       <h1 className="text-[22px] font-semibold tracking-tight text-foreground">{title}</h1>
       {description ? <p className="mt-1 text-[13px] text-muted-foreground">{description}</p> : null}
       <div className="mt-8 flex flex-col gap-8">{children}</div>

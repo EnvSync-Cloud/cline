@@ -34,7 +34,7 @@ export function SettingsShell({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("mx-auto w-full px-8 py-10", wide ? "max-w-[920px]" : "max-w-[680px]")}>
+    <div className={cn("mx-auto w-full px-4 py-8 md:px-8 md:py-10", wide ? "max-w-[920px]" : "max-w-[680px]")}>
       {back ? (
         back.href ? (
           <a href={back.href} className="-ml-1 mb-3 inline-flex items-center gap-0.5 rounded px-1 text-[13px] text-muted-foreground hover:text-foreground">

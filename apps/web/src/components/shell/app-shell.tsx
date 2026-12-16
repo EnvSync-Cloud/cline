@@ -22,6 +22,7 @@ import { Keyboard, LogOut } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { CustomizeSidebarDialog } from "./customize-sidebar-dialog";
+import { MobileMenuBar, OverlayPanel, OverlayScrim, useOverlayDrawer } from "./overlay-drawer";
 import { WorkspaceLive } from "./workspace-live";
 import { SidebarPrefsProvider } from "./sidebar-prefs";
 import { Sidebar, readSidebarState, writeSidebarState, type SidebarState } from "./sidebar";
@@ -79,7 +80,8 @@ export function AppShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const rail = pathname.startsWith("/docs/");
+  const { narrow, open: drawerOpen, setOpen: setDrawerOpen, panelRef, openerRef } = useOverlayDrawer();
+  const rail = pathname.startsWith("/docs/") && !narrow;
   const isSettings = pathname.startsWith("/settings");
   const nameOf = useDisplayName();
   const { preferences, updatePreferences } = usePreferences();
@@ -140,6 +142,10 @@ export function AppShell({
       // Storage can be unavailable; the sidebar simply stays visible.
     }
     function toggle() {
+      if (window.matchMedia("(max-width: 767px)").matches) {
+        setDrawerOpen((value) => !value);
+        return;
+      }
       setSidebarHidden((value) => {
         const next = !value;
         try {
@@ -152,7 +158,7 @@ export function AppShell({
     }
     window.addEventListener(TOGGLE_SIDEBAR_EVENT, toggle);
     return () => window.removeEventListener(TOGGLE_SIDEBAR_EVENT, toggle);
-  }, []);
+  }, [setDrawerOpen]);
 
   function startSidebarResize(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
@@ -201,12 +207,19 @@ export function AppShell({
     <SidebarPrefsProvider>
     <TooltipProvider delayDuration={300}>
       <WorkspaceLive />
-      <div className={cn("flex text-foreground", isSettings ? "min-h-screen bg-background" : "h-screen overflow-hidden bg-sidebar")}>
-        {isSettings || sidebarHidden ? null : (
-        <aside
-          data-testid="app-sidebar"
-          className={cn("relative flex shrink-0 flex-col bg-sidebar", rail && "w-12")}
+      <div className={cn("flex text-foreground", isSettings ? "h-dvh overflow-hidden bg-background md:h-auto md:min-h-screen md:overflow-visible" : "h-dvh overflow-hidden bg-sidebar md:h-screen")}>
+        <OverlayScrim open={!isSettings && drawerOpen} label="Close menu" onClose={() => setDrawerOpen(false)} />
+        {isSettings || (sidebarHidden && !narrow) ? null : (
+        <OverlayPanel
+          id="app-sidebar"
+          testId="app-sidebar"
+          open={drawerOpen}
+          narrow={narrow}
+          panelRef={panelRef}
+          label="Workspace"
+          className={cn("bg-sidebar", rail && "md:w-12")}
           style={rail ? undefined : { width: sidebarWidth }}
+          onNavigate={() => setDrawerOpen(false)}
         >
           {rail ? null : (
             <div
@@ -216,10 +229,23 @@ export function AppShell({
               title="Drag to resize, double-click to reset"
               onPointerDown={startSidebarResize}
               onDoubleClick={resetSidebarWidth}
-              className="absolute inset-y-0 -right-1 z-20 w-2 cursor-col-resize"
+              className="absolute inset-y-0 -right-1 z-20 hidden w-2 cursor-col-resize md:block"
             />
           )}
-          <WorkspaceMenu name={workspaceName} logoUrl={logoUrl} isAdmin={role === "admin"} rail={rail} onSearch={openCommandMenu} onCompose={requestCompose} />
+          <WorkspaceMenu
+            name={workspaceName}
+            logoUrl={logoUrl}
+            isAdmin={role === "admin"}
+            rail={rail}
+            onSearch={() => {
+              setDrawerOpen(false);
+              openCommandMenu();
+            }}
+            onCompose={() => {
+              setDrawerOpen(false);
+              requestCompose();
+            }}
+          />
           <Sidebar rail={rail} userId={userId} teams={teams} isAdmin={role === "admin"} state={sidebar} onChange={updateSidebar} inboxUnread={unread} reviewCount={reviewCount} />
           <div className={cn("border-t border-border/40 px-2 py-1.5", rail && "flex justify-center border-0 px-0 py-2")}>
             <DropdownMenu>
@@ -250,13 +276,14 @@ export function AppShell({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-        </aside>
+        </OverlayPanel>
         )}
         {isSettings ? (
-          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
         ) : (
-          <main className={cn("my-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto rounded-lg border border-border/60 bg-background shadow-[0_1px_2px_rgba(0,0,0,0.3)] [&_.min-h-screen]:min-h-full", sidebarHidden && "ml-2")}>
-            {children}
+          <main className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background [&_.min-h-screen]:min-h-full", "md:my-2 md:mr-2 md:rounded-lg md:border md:border-border/60 md:shadow-[0_1px_2px_rgba(0,0,0,0.3)]", sidebarHidden && "md:ml-2")}>
+            <MobileMenuBar openerRef={openerRef} open={drawerOpen} controls="app-sidebar" title={workspaceName} onOpen={() => setDrawerOpen(true)} />
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">{children}</div>
           </main>
         )}
       </div>

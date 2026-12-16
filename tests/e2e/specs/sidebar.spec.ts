@@ -74,4 +74,40 @@ test.describe("sidebar", () => {
     await openPage(page, "/inbox");
     await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /^Inbox/ })).toHaveClass(/font-medium/);
   });
+
+  test("phone keeps the sidebar in a drawer", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openPage(page, "/my-issues");
+    const sidebar = page.getByTestId("app-sidebar");
+    await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
+    await expect.poll(async () => edge(await sidebar.boundingBox())).toBeLessThanOrEqual(1);
+
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await expect.poll(async () => (await sidebar.boundingBox())?.x ?? -1).toBeGreaterThanOrEqual(0);
+    await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Close menu" }).click({ position: { x: 370, y: 120 } });
+    await expect.poll(async () => edge(await sidebar.boundingBox())).toBeLessThanOrEqual(1);
+
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Inbox" }).click();
+    await expect(page).toHaveURL(/\/inbox/);
+    await expect.poll(async () => edge(await sidebar.boundingBox())).toBeLessThanOrEqual(1);
+  });
+
+  test("phone settings nav opens from a menu", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openPage(page, "/settings/account/preferences");
+    const back = page.locator("#settings-nav a", { hasText: "Back to app" });
+    await expect(page.getByRole("button", { name: "Open settings menu" })).toBeVisible();
+    await expect.poll(async () => edge(await back.boundingBox())).toBeLessThanOrEqual(1);
+    await page.getByRole("button", { name: "Open settings menu" }).click();
+    await expect.poll(async () => (await back.boundingBox())?.x ?? -1).toBeGreaterThanOrEqual(0);
+    await page.getByRole("button", { name: "Close settings menu" }).click({ position: { x: 370, y: 120 } });
+    await expect.poll(async () => edge(await back.boundingBox())).toBeLessThanOrEqual(1);
+  });
 });
+
+function edge(box: { x: number; width: number } | null): number {
+  return (box?.x ?? 0) + (box?.width ?? 0);
+}

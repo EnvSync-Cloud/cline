@@ -122,7 +122,7 @@ const GROUPS: { label: string; icon: LucideIcon; admin?: boolean; items: NavItem
   },
 ];
 
-type SettingsNavTeam = { id: string; key: string; name: string; color: string };
+export type SettingsNavTeam = { id: string; key: string; name: string; color: string };
 
 export function SettingsNav({ isAdmin, teams = [] }: { isAdmin: boolean; teams?: SettingsNavTeam[] }) {
   const pathname = usePathname();
@@ -151,7 +151,7 @@ export function SettingsNav({ isAdmin, teams = [] }: { isAdmin: boolean; teams?:
     cn("flex h-7 items-center gap-2 rounded-md px-2.5 text-[13px] transition-colors", active ? "bg-white/[0.07] font-medium text-foreground" : "text-muted-foreground hover:bg-white/[0.04] hover:text-foreground");
 
   return (
-    <aside className="flex w-[244px] shrink-0 flex-col bg-surface-base">
+    <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
       <div className="px-2 pb-1 pt-3">
         <Link
           href="/"
@@ -247,6 +247,6 @@ export function SettingsNav({ isAdmin, teams = [] }: { isAdmin: boolean; teams?:
           </div>
         ) : null}
       </nav>
-    </aside>
+    </div>
   );
 }

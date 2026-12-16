@@ -4,7 +4,7 @@ import { markInboxDoneAction, markInboxReadAction, snoozeInboxAction } from "@/l
 import type { InboxItem } from "@cline/db";
 import { PillTab, TopBar } from "@/components/linear/chrome";
 import { Button, cn, toast } from "@cline/ui";
-import { Inbox as InboxIcon, MailOpen } from "lucide-react";
+import { ChevronLeft, Inbox as InboxIcon, MailOpen } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -71,8 +71,8 @@ export function InboxView({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-1">
-      <section className="flex w-[22rem] shrink-0 flex-col border-r border-border/70">
+    <div className="flex h-full min-h-0 flex-1 flex-col md:flex-row">
+      <section className={cn("flex min-h-0 w-full flex-1 flex-col border-border/70 md:w-[22rem] md:flex-none md:border-r", selectedId && "max-md:hidden")}>
         <TopBar>
           <h1 className="font-medium text-foreground">Inbox</h1>
         </TopBar>
@@ -109,9 +109,13 @@ export function InboxView({
           })}
         </ul>
       </section>
-      <section className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+      <section className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto", !selectedId && "max-md:hidden")}>
         {selected ? (
-          <div className="flex h-11 items-center gap-1 border-b border-border/70 px-3">
+          <div className="flex min-h-11 flex-wrap items-center gap-1 border-b border-border/70 px-3 py-1 md:h-11 md:flex-nowrap md:py-0">
+            <Link href={`/inbox?tab=${tab}`} className="inline-flex h-7 items-center gap-0.5 rounded-md px-1.5 text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground md:hidden">
+              <ChevronLeft className="h-3.5 w-3.5" />
+              Inbox
+            </Link>
             <Button size="sm" variant="ghost" onClick={() => void run(() => markInboxDoneAction(selected.id))}>
               Done
             </Button>
@@ -121,7 +125,7 @@ export function InboxView({
             <Button size="sm" variant="ghost" onClick={() => void run(() => markInboxReadAction(selected.id, Boolean(selected.readAt)))}>
               {selected.readAt ? "Mark unread" : "Mark read"}
             </Button>
-            <span className="ml-auto text-[11px] text-muted-foreground">j/k move · e done · u unread</span>
+            <span className="ml-auto hidden text-[11px] text-muted-foreground md:inline">j/k move · e done · u unread</span>
           </div>
         ) : null}
         {children ? (

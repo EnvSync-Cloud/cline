@@ -688,7 +688,7 @@ async function main(): Promise<void> {
       project: "api",
       by: "A" as const,
       body: "When triaging, name the customer impact, a likely owner, and whether it blocks the current cycle. Do not close or reassign the issue yourself.",
-      properties: { date: null, attendeeIds: [], status: "final", context: "Agent playbook", playbook: true },
+      properties: { date: null, attendeeIds: [], status: "final" as const, context: "Agent playbook", playbook: true },
     },
     {
       id: meetingId,
@@ -698,7 +698,7 @@ async function main(): Promise<void> {
       project: "rtc",
       by: "O" as const,
       body: "Agreed to pair on the offline merge compaction. Cursor jitter stays in this cycle. OpenAPI spec review is Maya's.",
-      properties: { date: ymdOffset(-1), attendeeIds: [person.O, person.A, person.M], status: "in_review", context: "Weekly planning", playbook: false },
+      properties: { date: ymdOffset(-1), attendeeIds: [person.O, person.A, person.M], status: "in_review" as const, context: "Weekly planning", playbook: false },
     },
   ];
   let insertedFeatureDocs = 0;

@@ -31,6 +31,10 @@ export const projects = pgTable("projects", {
   canceledAt: timestamp("canceled_at", { withTimezone: true, mode: "date" }),
   workflowId: uuid("workflow_id"),
   publicOnRoadmap: boolean("public_on_roadmap").notNull().default(false),
+  publicSummary: text("public_summary").notNull().default(""),
+  roadmapQuarter: text("roadmap_quarter").notNull().default(""),
+  roadmapBucket: text("roadmap_bucket").notNull().default(""),
+  roadmapColumn: text("roadmap_column").notNull().default(""),
 });
 
 export const projectTeams = pgTable(

@@ -201,8 +201,6 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
       })),
     [visible],
   );
-  const selected = issues.find((issue) => issue.id === selectedId) ?? null;
-
   function openIssue(issue: BoardIssue) {
     setSelectedId(issue.id);
     router.push(`/issues/${displayKey(issue)}`);

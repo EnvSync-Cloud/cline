@@ -1,6 +1,7 @@
 "use client";
 
-import { addIssueResourceAction, createIssueAction, listIssueTemplatesAction, setIssueCycleAction } from "@/lib/actions";
+import { addIssueResourceAction, createIssueAction, listIssueTemplatesAction, setIssueCycleAction, similarIssuesAction } from "@/lib/actions";
+import type { RelationSuggestion } from "@/lib/relation-rank";
 import { attachIssueRepoAction, loadNewIssueOptionsAction, type NewIssueOptions } from "@/lib/actions/new-issue";
 import { useMarkdownImageUpload } from "@/lib/use-markdown-image-upload";
 import { applyIssueTemplate } from "@cline/helpers/template";
@@ -29,7 +30,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Dot, MENU_ITEM, PILL, PillPopover, SearchList, TeamSquare } from "./new-issue-pickers";
+import { Dot, MENU_ITEM, PillPopover, SearchList, TeamSquare } from "./new-issue-pickers";
 import { StatusIcon, UserDot } from "./status-icon";
 
 const PRIORITIES = ["none", "urgent", "high", "medium", "low"] as const;
@@ -95,6 +96,7 @@ export function NewIssueDialog({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ key: string; href: string } | null>(null);
   const [pending, setPending] = useState(false);
+  const [similar, setSimilar] = useState<RelationSuggestion[]>([]);
 
   const team = options?.teams.find((item) => item.id === teamId) ?? null;
   const scale = team?.estimateScale ?? "none";
@@ -180,9 +182,36 @@ export function NewIssueDialog({
     if (template.labelIds.length) setLabelIds(template.labelIds);
   }
 
+  useEffect(() => {
+    if (!open) {
+      setSimilar([]);
+      return;
+    }
+    const text = `${title}\n${description}`.trim();
+    if (text.length < 12) {
+      setSimilar([]);
+      return;
+    }
+    let cancelled = false;
+    const handle = window.setTimeout(() => {
+      void similarIssuesAction(text)
+        .then((rows) => {
+          if (!cancelled) setSimilar(rows);
+        })
+        .catch(() => {
+          if (!cancelled) setSimilar([]);
+        });
+    }, 280);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(handle);
+    };
+  }, [open, title, description]);
+
   function reset() {
     setTitle("");
     setDescription("");
+    setSimilar([]);
     setPriority("none");
     setAssigneeId(null);
     setEstimate(null);
@@ -409,6 +438,20 @@ export function NewIssueDialog({
             rows={1}
             className={cn("mt-2 w-full resize-none bg-transparent text-[14px] leading-relaxed text-foreground/90 outline-none placeholder:text-muted-foreground/50", expanded ? "min-h-[240px]" : "min-h-[84px]")}
           />
+          {similar.length > 0 ? (
+            <div className="mt-3">
+              <p className="text-[11px] font-medium text-muted-foreground">Similar issues</p>
+              <ul className="mt-1 flex flex-col">
+                {similar.map((item) => (
+                  <li key={item.sourceId}>
+                    <a href={item.href} target="_blank" rel="noreferrer" className="block truncate py-0.5 text-[13px] text-foreground/90 hover:underline">
+                      {item.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
 
         {/* Property pills */}

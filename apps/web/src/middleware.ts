@@ -26,6 +26,7 @@ export function middleware(request: NextRequest) {
       return response;
     }
   }
+  if (pathname === "/changelog" || pathname.startsWith("/changelog/")) return NextResponse.next();
   if (PUBLIC_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix))) return NextResponse.next();
   const hasSession = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
   const oidcConfigured = Boolean(process.env.OIDC_ISSUER_URL);

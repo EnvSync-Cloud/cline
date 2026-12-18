@@ -1,6 +1,6 @@
 "use client";
 
-import { createInitiativeAction, createInitiativeUpdateAction, linkInitiativeProjectsAction, linkSubInitiativeAction, unlinkSubInitiativeAction, updateInitiativeAction } from "@/lib/actions";
+import { createInitiativeUpdateAction, linkInitiativeProjectsAction, linkSubInitiativeAction, unlinkSubInitiativeAction, updateInitiativeAction } from "@/lib/actions";
 import { HEALTH_VALUES, INITIATIVE_STATUSES, type HealthValue, type InitiativeStatus } from "@cline/config/constants";
 import type { InitiativeRecord, InitiativeUpdateRecord, MemberItem, ProjectItem } from "@cline/db";
 import { Button, HealthBadge, Input, ProgressRing, Textarea, toast } from "@cline/ui";
@@ -9,53 +9,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 const field = "h-8 rounded-md border border-border bg-card px-2 text-xs";
-
-export function InitiativeList({ initiatives }: { initiatives: InitiativeRecord[] }) {
-  const router = useRouter();
-  const [name, setName] = useState("");
-  const [pending, setPending] = useState(false);
-  return (
-    <div className="mx-auto max-w-3xl px-6 py-6">
-      <form
-        className="mb-4 flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setPending(true);
-          void createInitiativeAction({ name })
-            .then((created) => {
-              setName("");
-              router.push(`/initiatives/${created.id}`);
-            })
-            .catch((error: unknown) => toast("Could not create", error instanceof Error ? error.message : "Could not create."))
-            .finally(() => setPending(false));
-        }}
-      >
-        <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Initiative name" required />
-        <Button type="submit" disabled={pending}>
-          Create
-        </Button>
-      </form>
-      <ul className="flex flex-col">
-        {initiatives.map((initiative) => (
-          <li key={initiative.id} className="flex items-center justify-between gap-3 border-b border-border py-3">
-            <div>
-              <Link href={`/initiatives/${initiative.id}`} className="text-sm hover:underline">
-                {initiative.name}
-              </Link>
-              <p className="text-xs text-muted-foreground">
-                {initiative.status} · <HealthBadge health={initiative.health} /> · {initiative.childIds.length} sub-initiatives
-              </p>
-            </div>
-            <div className="flex items-center gap-2 text-xs tabular-nums">
-              <ProgressRing value={initiative.percentComplete} />
-              {initiative.percentComplete}%
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 export function InitiativeEditor({
   initiative,

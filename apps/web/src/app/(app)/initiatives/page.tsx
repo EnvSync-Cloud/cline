@@ -1,19 +1,18 @@
-import { InitiativeList } from "@/components/initiatives/initiative-board";
-import { getSession } from "@/lib/auth";
-import { listInitiatives } from "@cline/db";
+import { InitiativesHome } from "@/components/initiatives/initiatives-home";
+import { listInitiatives, listMembers } from "@cline/db";
 
 export const dynamic = "force-dynamic";
 
-export default async function InitiativesPage() {
-  const session = await getSession();
-  if (!session) return null;
-  const initiatives = await listInitiatives();
+export default async function InitiativesPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+  const { new: create } = await searchParams;
+  const [initiatives, members] = await Promise.all([listInitiatives(), listMembers()]);
   return (
-    <section className="min-h-screen">
-      <header className="flex h-12 items-center border-b border-border px-4">
-        <h1 className="text-sm font-medium">Initiatives</h1>
-      </header>
-      <InitiativeList initiatives={initiatives} />
-    </section>
+    <InitiativesHome
+      initiatives={initiatives}
+      openCreate={create === "1"}
+      members={members
+        .filter((member) => member.status === "active")
+        .map((member) => ({ id: member.id, name: member.name, email: member.email, avatarUrl: member.avatarUrl }))}
+    />
   );
 }

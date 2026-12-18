@@ -30,6 +30,7 @@ import {
 import { revalidatePath } from "next/cache";
 import { captureServerEvent } from "../analytics/server";
 import { actor, actorId, audit } from "../action-context";
+import { similarIssues } from "../relations";
 
 export async function getIssueAction(idOrKey: string) {
   await actorId();
@@ -37,8 +38,13 @@ export async function getIssueAction(idOrKey: string) {
 }
 
 export async function loadIssueDetailAction(keyOrId: string) {
-  await actorId();
-  return getIssueDetail(keyOrId);
+  const userId = await actorId();
+  return getIssueDetail(keyOrId, userId);
+}
+
+export async function similarIssuesAction(text: string) {
+  const userId = await actorId();
+  return similarIssues(userId, text);
 }
 
 export async function loadIssueFeedAction(issueId: string) {

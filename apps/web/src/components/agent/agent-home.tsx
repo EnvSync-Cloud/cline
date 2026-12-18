@@ -20,7 +20,7 @@ function storageKey(userId: string) {
   return `cline.agent.threads.${userId}`;
 }
 
-function loadThreads(userId: string): Thread[] {
+function readLocalThreads(userId: string): Thread[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(storageKey(userId)) || "[]") as unknown;
     if (!Array.isArray(parsed)) return [];
@@ -60,7 +60,6 @@ function sendHint(sendKey: CommentSendKey) {
 export function AgentHome({ userId, firstName, sendKey }: { userId: string; firstName: string; sendKey: CommentSendKey }) {
   const [threads, setThreads] = useState<Thread[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [ready, setReady] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(true);
   const [draft, setDraft] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -76,23 +75,42 @@ export function AgentHome({ userId, firstName, sendKey }: { userId: string; firs
   threadsRef.current = threads;
 
   useEffect(() => {
-    setThreads(loadThreads(userId));
-    setReady(true);
-    setHistoryOpen(window.innerWidth >= 768);
-  }, [userId]);
-
-  useEffect(() => {
-    if (!ready) return;
-    const stored = threads.slice(0, 40).map((thread) => ({
+    let cancel = false;
+    const asThread = (thread: Thread & { updatedAt?: string | number }): Thread => ({
       ...thread,
-      messages: thread.messages.slice(-100).map(({ pending: _pending, ...message }) => message),
-    }));
-    try {
-      localStorage.setItem(storageKey(userId), JSON.stringify(stored));
-    } catch {
-      // Ignore quota errors. The thread still lives in memory.
-    }
-  }, [threads, ready, userId]);
+      updatedAt: typeof thread.updatedAt === "number" ? thread.updatedAt : Date.parse(String(thread.updatedAt ?? "")) || Date.now(),
+      messages: (thread.messages ?? []).map((message) => ({ ...message, tools: Array.isArray(message.tools) ? message.tools : [] })),
+    });
+    void (async () => {
+      const response = await fetch("/api/agent/threads", { cache: "no-store" }).catch(() => null);
+      const body = response?.ok ? ((await response.json()) as { threads?: Thread[] }) : null;
+      let next = Array.isArray(body?.threads) ? body.threads.map((thread) => asThread(thread)) : [];
+      if (next.length === 0) {
+        const local = readLocalThreads(userId);
+        for (const thread of local) {
+          const saved = await fetch("/api/agent/threads", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ title: thread.title, messages: thread.messages.map((message) => ({ role: message.role, content: message.content, tools: message.tools })) }),
+          }).catch(() => null);
+          const created = saved?.ok ? ((await saved.json()) as { thread?: Thread }) : null;
+          if (created?.thread) next = [asThread(created.thread), ...next];
+        }
+      }
+      try {
+        localStorage.removeItem(storageKey(userId));
+      } catch {
+        // The server copy is the record.
+      }
+      if (!cancel) {
+        setThreads(next);
+        setHistoryOpen(window.innerWidth >= 768);
+      }
+    })();
+    return () => {
+      cancel = true;
+    };
+  }, [userId]);
 
   useEffect(() => {
     void fetch("/api/agent/provider", { cache: "no-store" })
@@ -165,7 +183,20 @@ export function AgentHome({ userId, firstName, sendKey }: { userId: string; firs
       setSettingsOpen(true);
       return;
     }
-    const threadId = activeId ?? crypto.randomUUID();
+    let threadId = activeId;
+    if (!threadId) {
+      const created = await fetch("/api/agent/threads", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title: content.replace(/\s+/g, " ").slice(0, 64) }),
+      });
+      const body = (await created.json().catch(() => null)) as { thread?: { id: string } } | null;
+      if (!created.ok || !body?.thread?.id) {
+        setNotice("Could not start the conversation.");
+        return;
+      }
+      threadId = body.thread.id;
+    }
     const previous = threadsRef.current.find((thread) => thread.id === threadId)?.messages ?? [];
     const userMessage: UiMessage = { id: crypto.randomUUID(), role: "user", content, tools: [] };
     const assistantId = crypto.randomUUID();
@@ -189,6 +220,7 @@ export function AgentHome({ userId, firstName, sendKey }: { userId: string; firs
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          threadId,
           messages: nextThread.messages.filter((message) => message.id !== assistantId && message.content.trim()).map((message) => ({ role: message.role, content: message.content })),
         }),
         signal: controller.signal,
@@ -337,6 +369,7 @@ export function AgentHome({ userId, firstName, sendKey }: { userId: string; firs
                       onClick={() => {
                         setThreads((current) => current.filter((item) => item.id !== thread.id));
                         if (activeId === thread.id) setActiveId(null);
+                        void fetch(`/api/agent/threads/${thread.id}`, { method: "DELETE" });
                       }}
                     >
                       ×

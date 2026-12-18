@@ -130,7 +130,7 @@ function ModeSwitch({ mode, previewLabel, onChange }: { mode: "render" | "code";
 
 type Host = { id: string; kind: "diagram" | "table"; source: string; rows: string[][]; block: HTMLElement; host: HTMLElement };
 
-function placeHost(root: HTMLElement, id: string, block: HTMLElement): HTMLElement {
+function placeHost(id: string, block: HTMLElement): HTMLElement {
   let host = block.parentElement?.querySelector<HTMLElement>(`:scope > [data-cline-surface="${CSS.escape(id)}"]`) ?? null;
   if (!host) {
     host = document.createElement("div");
@@ -153,14 +153,14 @@ export function RichBlockPreviews({ root, diagrams, tables }: { root: HTMLElemen
         const block = root.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(diagram.id)}"]`);
         if (!block) continue;
         seen.add(diagram.id);
-        next.push({ id: diagram.id, kind: "diagram", source: diagram.source, rows: [], block, host: placeHost(root, diagram.id, block) });
+        next.push({ id: diagram.id, kind: "diagram", source: diagram.source, rows: [], block, host: placeHost(diagram.id, block) });
       }
       for (const table of tables) {
         if (seen.has(table.id)) continue;
         const block = root.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(table.id)}"]`);
         if (!block) continue;
         seen.add(table.id);
-        next.push({ id: table.id, kind: "table", source: "", rows: table.rows, block, host: placeHost(root, table.id, block) });
+        next.push({ id: table.id, kind: "table", source: "", rows: table.rows, block, host: placeHost(table.id, block) });
       }
       root.querySelectorAll<HTMLElement>("[data-cline-surface]").forEach((element) => {
         if (!seen.has(element.dataset.clineSurface ?? "")) element.remove();

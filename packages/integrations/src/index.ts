@@ -66,3 +66,6 @@ export { verifySvix } from "./providers/incident-io.js";
 export { warpDeepLink, warpMcpConfig } from "./providers/warp.js";
 export { previewJamUrl } from "./providers/jam.js";
 export { previewLoomUrl, loomShareId, loomEmbedSrc } from "./providers/loom.js";
+export { runConfiguredKnowledgeIndex, searchKnowledge } from "./knowledge/run.js";
+export { assertLocalEmbedUrl } from "./knowledge/text.js";
+export { normalizePineconeHost } from "./knowledge/pinecone.js";

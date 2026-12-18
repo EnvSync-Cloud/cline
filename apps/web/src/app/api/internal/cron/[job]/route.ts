@@ -1,7 +1,7 @@
 import { captureCycleDiff } from "@/lib/analytics/cycle-diff";
 import { getEnv } from "@cline/config";
 import { listTeamCycles, runCycleJob, runDigestJob, runRepoSyncJob, runStatsJob, runUsageJob } from "@cline/db";
-import { installInboxSync, runWebhookJob, syncDrataFindings, syncIssuesToAirtable, syncIssuesToSheet, syncVantaFindings } from "@cline/integrations";
+import { installInboxSync, runConfiguredKnowledgeIndex, runWebhookJob, syncDrataFindings, syncIssuesToAirtable, syncIssuesToSheet, syncVantaFindings } from "@cline/integrations";
 
 installInboxSync();
 
@@ -27,6 +27,7 @@ async function run(request: Request, context: { params: Promise<{ job: string }>
   if (job === "airtable") return Response.json(await syncIssuesToAirtable());
   if (job === "vanta") return Response.json(await syncVantaFindings());
   if (job === "drata") return Response.json(await syncDrataFindings());
+  if (job === "knowledge-index") return Response.json(await runConfiguredKnowledgeIndex({ mode: "incremental" }));
   return new Response("Not found", { status: 404 });
 }
 

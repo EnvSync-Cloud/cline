@@ -11,6 +11,7 @@ export {
   deleteIssueTimeAction,
   loadIssueDetailAction,
   loadIssueFeedAction,
+  similarIssuesAction,
   logIssueTimeAction,
   removeIssueResourceAction,
   restoreIssueAction,
@@ -23,8 +24,11 @@ export {
   trashIssueAction,
   updateIssueAction,
 } from "./issues";
+export { searchCatalogAction } from "./catalog";
+export { reindexKnowledgeAction, saveKnowledgeSettingsAction } from "./knowledge";
 export { archiveLabelAction, createLabelRecordAction, deleteLabelAction, mergeLabelsAction, updateLabelAction } from "./labels";
 export { linkIssuesAction, unlinkIssuesAction } from "./relations";
+export { linkReviewAction } from "./reviews";
 export {
   archiveIssueTemplateAction,
   createDocFromTemplateAction,
@@ -36,8 +40,12 @@ export {
 } from "./templates";
 export {
   createCommentAction,
+  addDocLinkAction,
+  dismissRelationAction,
   createDocAction,
   createFolderAction,
+  createMeetingNoteAction,
+  deleteDocAction,
   moveDocAction,
   moveFolderAction,
   publishDocAction,
@@ -47,7 +55,9 @@ export {
   setDocRestrictedAction,
   setFolderPermissionAction,
   setFolderRestrictedAction,
+  removeDocLinkAction,
   unpublishDocAction,
+  updateDocPropertiesAction,
   updateDocIconAction,
   updateDocScopeAction,
   updateDocTitleAction,
@@ -80,13 +90,17 @@ export {
   updateTeamAction,
 } from "./teams";
 export {
+  addReleaseIssueKeyAction,
   addReleaseIssuesAction,
+  addReleaseScopeAction,
   assignWorkflowAction,
   bindDeployScriptAction,
   createInitiativeAction,
   createInitiativeUpdateAction,
   createProjectUpdateAction,
   createReleaseAction,
+  draftReleaseNotesAction,
+  draftReleaseWithAgentAction,
   deleteDeployScriptAction,
   deleteMilestoneAction,
   deleteProjectStatusAction,
@@ -98,6 +112,7 @@ export {
   linkSubInitiativeAction,
   loadIssueDeliveryAction,
   markReleaseReleasedAction,
+  publishReleaseAction,
   removeReleaseIssueAction,
   runDeployAction,
   saveDeployScriptAction,
@@ -110,10 +125,16 @@ export {
   setIssueCycleAction,
   setIssueMilestoneAction,
   setIssueReleaseAction,
+  waiveReleaseIssueAction,
+  waiveReleasePullAction,
   setProjectLabelsAction,
   setProjectStatusAction,
   setProjectTeamsAction,
+  deleteRoadmapViewAction,
+  publishRoadmapViewAction,
+  saveRoadmapViewAction,
   setRoadmapVisibilityAction,
+  updateRoadmapItemAction,
   setWorkflowTransitionsAction,
   testDeployScriptAction,
   transitionIssueAction,
@@ -125,6 +146,7 @@ export {
   updateRoadmapAction,
   updateTeamCycleSettingsAction,
 } from "./planning";
+export { decideAgentApprovalAction } from "./agent";
 export {
   connectGitHubAction,
   createAnnouncementAction,

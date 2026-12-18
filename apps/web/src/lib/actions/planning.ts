@@ -23,8 +23,14 @@ import {
   deleteWorkflowState,
   ensureUpcomingCycles,
   listTeamCycles,
+  buildReleaseDraft,
   getIssueById,
+  getIssueByKey,
   getWorkspaceSettings,
+  issueIdsForScope,
+  publishReleaseNotes,
+  setReleaseIssueWaived,
+  setReleasePullWaived,
   linkSubInitiative,
   listMilestonesForProjects,
   listReleases,
@@ -40,7 +46,11 @@ import {
   setProjectLabels,
   setProjectStatus,
   setProjectTeams,
+  deleteRoadmapView,
+  publishRoadmapView,
+  saveRoadmapView,
   setRoadmapVisibility,
+  updateRoadmapItem,
   setWorkflowTransitions,
   testDeployScript,
   transitionIssue,
@@ -325,6 +335,88 @@ export async function removeReleaseIssueAction(releaseId: string, issueId: strin
   refresh();
 }
 
+export async function addReleaseIssueKeyAction(releaseId: string, keyOrId: string) {
+  await actorId();
+  const ref = keyOrId.trim();
+  const issue = /^[0-9a-f-]{36}$/i.test(ref) ? await getIssueById(ref) : await getIssueByKey(ref);
+  if (!issue || issue.trashedAt) throw new Error("No issue matches that key.");
+  await addReleaseIssues(releaseId, [issue.id]);
+  await audit("release.issues_added", "release", releaseId, { issueId: issue.id, key: ref });
+  refresh();
+}
+
+export async function addReleaseScopeAction(releaseId: string, scope: { projectId?: string | null; cycleId?: string | null }) {
+  await actorId();
+  const ids = await issueIdsForScope(scope);
+  if (ids.length === 0) throw new Error(scope.projectId ? "That project has no issues." : "That cycle has no issues.");
+  await addReleaseIssues(releaseId, ids);
+  await audit("release.issues_added", "release", releaseId, { count: ids.length, ...scope });
+  refresh();
+}
+
+export async function waiveReleaseIssueAction(releaseId: string, issueId: string, waived: boolean) {
+  await actorId();
+  await setReleaseIssueWaived(releaseId, issueId, waived);
+  await audit("release.issue_waived", "release", releaseId, { issueId, waived });
+  refresh();
+}
+
+export async function waiveReleasePullAction(releaseId: string, externalLinkId: string, waived: boolean) {
+  await actorId();
+  await setReleasePullWaived(releaseId, externalLinkId, waived);
+  await audit("release.pr_waived", "release", releaseId, { externalLinkId, waived });
+  refresh();
+}
+
+export async function draftReleaseNotesAction(releaseId: string) {
+  await actorId();
+  const notesMd = await buildReleaseDraft(releaseId);
+  await updateRelease({ id: releaseId, notesMd });
+  await audit("release.drafted", "release", releaseId, { agent: false });
+  refresh();
+  return notesMd;
+}
+
+export async function draftReleaseWithAgentAction(releaseId: string) {
+  const user = await actor();
+  const notesMd = await buildReleaseDraft(releaseId);
+  await updateRelease({ id: releaseId, notesMd });
+  let rewritten = notesMd;
+  let agent = false;
+  try {
+    const { resolveAgentProvider } = await import("../agent/provider");
+    const { completeChat } = await import("../agent/complete");
+    const provider = await resolveAgentProvider(user.id);
+    if (provider) {
+      const result = await completeChat({
+        provider,
+        system: "Rewrite these release notes in a calm product voice. Keep every issue key and every URL exactly. Do not add issues or pull requests. Do not mention internal comments. Return markdown only.",
+        messages: [{ role: "user", content: notesMd }],
+        tools: false,
+        signal: AbortSignal.timeout(50_000),
+        onText: () => undefined,
+      });
+      if (result.kind === "ok" && result.text.trim()) {
+        rewritten = result.text.trim();
+        agent = true;
+        await updateRelease({ id: releaseId, notesMd: rewritten });
+      }
+    }
+  } catch (error) {
+    console.error("release note rewrite failed", error);
+  }
+  await audit("release.drafted", "release", releaseId, { agent });
+  refresh();
+  return { notesMd: rewritten, agent };
+}
+
+export async function publishReleaseAction(releaseId: string) {
+  const user = await actor();
+  await publishReleaseNotes(releaseId, user.id);
+  await audit("release.published", "release", releaseId, {});
+  refresh();
+}
+
 export async function markReleaseReleasedAction(releaseId: string, releaseDate?: string | null) {
   const user = await actor();
   const release = await markReleaseReleased(releaseId, { releaseDate, actorId: user.id });
@@ -434,6 +526,52 @@ export async function setRoadmapVisibilityAction(input: { kind: "project" | "ini
   await actorId();
   await setRoadmapVisibility(input);
   await audit("roadmap.visibility", input.kind, input.id, { visible: input.visible });
+  refresh();
+}
+
+export async function updateRoadmapItemAction(input: {
+  kind: "project" | "initiative" | "issue";
+  id: string;
+  publicSummary?: string;
+  quarter?: string;
+  bucket?: string;
+  column?: string;
+  publicOnRoadmap?: boolean;
+}) {
+  await actorId();
+  await updateRoadmapItem(input);
+  await audit("roadmap.item", input.kind, input.id, { bucket: input.bucket, column: input.column, publicOnRoadmap: input.publicOnRoadmap });
+  refresh();
+}
+
+export async function saveRoadmapViewAction(input: {
+  id?: string | null;
+  name: string;
+  layout: "timeline" | "columns" | "list";
+  teamId?: string | null;
+  projectId?: string | null;
+  initiativeId?: string | null;
+  labelId?: string | null;
+}) {
+  const user = await actor();
+  const view = await saveRoadmapView({ ...input, createdBy: user.id });
+  await audit("roadmap.view_saved", "roadmap_view", view.id, { name: view.name });
+  refresh();
+  return view;
+}
+
+export async function publishRoadmapViewAction(id: string) {
+  await actorId();
+  const view = await publishRoadmapView(id);
+  await audit("roadmap.view_published", "roadmap_view", id, {});
+  refresh();
+  return view;
+}
+
+export async function deleteRoadmapViewAction(id: string) {
+  await actorId();
+  await deleteRoadmapView(id);
+  await audit("roadmap.view_deleted", "roadmap_view", id, {});
   refresh();
 }
 

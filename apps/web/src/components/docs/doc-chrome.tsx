@@ -1,6 +1,7 @@
 "use client";
 
-import type { DocCommentRecord, MemberItem, PermissionRecord } from "@cline/db";
+import type { RelationSuggestion } from "@/lib/relation-rank";
+import type { DocCommentRecord, DocLinkRecord, DocProperties, MemberItem, PermissionRecord } from "@cline/db";
 import type { RbacRole } from "@cline/config/constants";
 import { RBAC_ROLES } from "@cline/config/constants";
 import { Button, Popover, PopoverContent, PopoverTrigger, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@cline/ui";
@@ -9,15 +10,19 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { captureEvent } from "@/lib/analytics/client";
+import { DELETE_DOC_EVENT } from "@/lib/shortcuts/events";
 import { useDisplayName } from "@/components/providers/preferences-provider";
 import { createCommentAction, publishDocAction, resolveCommentAction, saveDocAsTemplateAction, setDocPermissionAction, setDocRestrictedAction, unpublishDocAction } from "@/lib/actions";
 import type { EditorMention } from "@/components/editor/blocksuite-editor";
 import { DocCanvas } from "./doc-canvas";
 import { groupThreads, type Draft, type Thread } from "./doc-comment-threads";
+import { ObjectAsk } from "@/components/agent/object-ask";
 import { DocActionsMenu } from "./doc-actions-menu";
 import { DocOutline } from "./doc-outline";
 import { DocMarginComments, findBlock } from "./doc-margin-comments";
 import { DocThreadsPopover } from "./doc-threads-popover";
+import { DeleteDocDialog } from "./doc-delete-dialog";
+import { DocPropertiesRail } from "./doc-properties";
 import { DocTitle } from "./doc-title";
 
 export function DocChrome({
@@ -36,6 +41,13 @@ export function DocChrome({
   canComment,
   canEdit,
   canOwn,
+  folderId,
+  properties,
+  links,
+  pages,
+  projects,
+  releases,
+  suggestions,
 }: {
   docId: string;
   title: string;
@@ -52,6 +64,13 @@ export function DocChrome({
   canComment: boolean;
   canEdit: boolean;
   canOwn: boolean;
+  folderId: string | null;
+  properties: DocProperties;
+  links: DocLinkRecord[];
+  pages: { id: string; title: string }[];
+  projects: { id: string; name: string }[];
+  releases: { id: string; name: string }[];
+  suggestions: RelationSuggestion[];
 }) {
   const router = useRouter();
   const rowRef = useRef<HTMLDivElement>(null);
@@ -62,6 +81,15 @@ export function DocChrome({
   const [focusId, setFocusId] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [propertiesOpen, setPropertiesOpen] = useState(false);
+
+  useEffect(() => {
+    if (!canOwn) return;
+    const openDelete = () => setDeleteOpen(true);
+    window.addEventListener(DELETE_DOC_EVENT, openDelete);
+    return () => window.removeEventListener(DELETE_DOC_EVENT, openDelete);
+  }, [canOwn]);
 
   useEffect(() => {
     captureEvent("doc_opened", { docId });
@@ -132,8 +160,12 @@ export function DocChrome({
     [docId, router],
   );
 
+  const rail = (key: string) => (
+    <DocPropertiesRail key={key} docId={docId} properties={properties} links={links} members={members} pages={pages} projects={projects} releases={releases} suggestions={suggestions} canEdit={canEdit} />
+  );
+
   return (
-    <section className="min-h-screen">
+    <section className="min-h-screen" data-doc-id={docId} data-doc-can-own={canOwn ? "true" : "false"} data-doc-can-edit={canEdit ? "true" : "false"} data-doc-title={title} data-doc-folder={folderId ?? ""}>
       <header className="sticky top-0 z-20 flex h-12 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur">
         <nav className="flex min-w-0 items-center gap-1 overflow-hidden text-xs text-muted-foreground">
           <Link href="/docs" className="shrink-0 hover:text-foreground">
@@ -159,15 +191,22 @@ export function DocChrome({
           canOwn={canOwn}
           onShare={() => setShareOpen(true)}
           onSaveTemplate={() => setTemplateOpen(true)}
+          onDelete={() => setDeleteOpen(true)}
         />
         <div className="flex-1" />
         <div className="flex shrink-0 items-center gap-1">
+          <Button size="sm" variant="outline" className="lg:hidden" onClick={() => setPropertiesOpen(true)}>
+            Properties
+          </Button>
+          <ObjectAsk kind="doc" contextId={docId} playbooks={["docs"]} />
           {canOwn ? <ShareMenu open={shareOpen} onOpenChange={setShareOpen} docId={docId} restricted={restricted} permissions={permissions} members={members} /> : null}
           {canEdit ? <SaveTemplate docId={docId} open={templateOpen} onOpenChange={setTemplateOpen} /> : null}
           {canEdit ? <PublishControl docId={docId} visibility={visibility} /> : null}
           {canComment || comments.length > 0 ? <DocThreadsPopover threads={threads} total={comments.length} onJump={jump} /> : null}
         </div>
       </header>
+      <div className="flex items-start">
+      <div className="min-w-0 flex-1">
       <DocOutline />
       <DocMarginComments
         docId={docId}
@@ -189,6 +228,24 @@ export function DocChrome({
         <p className="mt-1 text-[13px] text-muted-foreground">Last updated {updatedLabel}</p>
         <DocCanvas docId={docId} plainText={plainText} readOnly={!canEdit} mentions={mentions} canComment={canComment} onComment={startComment} />
       </DocMarginComments>
+      </div>
+      <div className="sticky top-12 hidden w-[280px] shrink-0 self-start border-l border-border/70 lg:block">{rail("desk")}</div>
+      </div>
+      {propertiesOpen ? (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <button type="button" aria-label="Close properties" className="absolute inset-0 bg-black/50" onClick={() => setPropertiesOpen(false)} />
+          <div className="absolute inset-y-0 right-0 flex w-[min(100%,320px)] flex-col overflow-y-auto bg-background shadow-2xl">
+            <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
+              <span className="text-[13px] font-medium">Properties</span>
+              <Button size="sm" variant="ghost" onClick={() => setPropertiesOpen(false)}>
+                Close
+              </Button>
+            </div>
+            {rail("sheet")}
+          </div>
+        </div>
+      ) : null}
+      <DeleteDocDialog doc={{ id: docId, title, folderId }} open={deleteOpen} onOpenChange={setDeleteOpen} />
     </section>
   );
 }

@@ -129,6 +129,8 @@ export async function upsertExternalLink(input: {
       .where(eq(externalLinks.id, existing.id));
     const matched = (await listExternalLinks(input.issueId)).find((row) => row.id === existing.id);
     if (!matched) throw new Error("Failed to load the link");
+    const { refreshReleaseGatesForIssue } = await import("./release-gate.js");
+    await refreshReleaseGatesForIssue(input.issueId);
     return { link: matched, created: false };
   }
   const resources = await listIssueResources(input.issueId);
@@ -153,7 +155,51 @@ export async function upsertExternalLink(input: {
   await db.update(externalLinks).set({ lastSyncedAt: new Date() }).where(eq(externalLinks.id, inserted.id));
   const created = (await listExternalLinks(input.issueId)).find((row) => row.id === inserted.id);
   if (!created) throw new Error("Failed to load the link");
+  const { refreshReleaseGatesForIssue } = await import("./release-gate.js");
+  await refreshReleaseGatesForIssue(input.issueId);
   return { link: created, created: true };
+}
+
+export async function listExternalLinksForTarget(repoId: string, kind: ExternalLinkKind, externalId: string): Promise<ExternalLinkRecord[]> {
+  const rows = await getDb()
+    .select({
+      id: externalLinks.id,
+      issueId: externalLinks.issueId,
+      repoId: externalLinks.repoId,
+      repoFullName: repos.fullName,
+      kind: externalLinks.kind,
+      externalId: externalLinks.externalId,
+      url: externalLinks.url,
+      title: externalLinks.title,
+      state: externalLinks.state,
+      authorLogin: externalLinks.authorLogin,
+      reviewerLogins: externalLinks.reviewerLogins,
+      commentId: externalLinks.commentId,
+      lastSyncedAt: externalLinks.lastSyncedAt,
+    })
+    .from(externalLinks)
+    .innerJoin(repos, eq(externalLinks.repoId, repos.id))
+    .where(and(eq(externalLinks.repoId, repoId), eq(externalLinks.kind, kind), eq(externalLinks.externalId, externalId)));
+  return rows.map((row) => ({
+    ...row,
+    kind: EXTERNAL_LINK_KINDS.includes(row.kind) ? row.kind : "branch",
+    state: asState(row.state),
+    reviewerLogins: row.reviewerLogins ?? [],
+    lastSyncedAt: row.lastSyncedAt ? row.lastSyncedAt.toISOString() : null,
+    issueKey: null,
+  }));
+}
+
+export async function removeExternalLink(input: { issueId: string; repoId: string; kind: ExternalLinkKind; externalId: string }): Promise<boolean> {
+  const rows = await getDb()
+    .delete(externalLinks)
+    .where(and(eq(externalLinks.issueId, input.issueId), eq(externalLinks.repoId, input.repoId), eq(externalLinks.kind, input.kind), eq(externalLinks.externalId, input.externalId)))
+    .returning({ id: externalLinks.id });
+  if (rows.length > 0) {
+    const { refreshReleaseGatesForIssue } = await import("./release-gate.js");
+    await refreshReleaseGatesForIssue(input.issueId);
+  }
+  return rows.length > 0;
 }
 
 export async function setExternalLinkComment(id: string, commentId: string): Promise<void> {

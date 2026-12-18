@@ -8,6 +8,7 @@ import type { BoardIssue, BoardLabel, CycleItem, IssueProjectLink, IssueRelation
 import type { EstimateScale } from "@cline/config/constants";
 import { PriorityIcon, cn } from "@cline/ui";
 import { Bot, ChevronDown, CircleDashed, Diamond, Globe, Lock, Plus, RefreshCcw, Rocket } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { EstimatePicker } from "./estimate-picker";
 import { ProjectMultiSelect } from "./project-multi-select";
@@ -81,6 +82,7 @@ export function IssueProperties({
   projectLinks,
   cycles,
   relations,
+  docs,
   resources,
   time,
   rollupSeconds,
@@ -98,6 +100,7 @@ export function IssueProperties({
   projectLinks: IssueProjectLink[];
   cycles: CycleItem[];
   relations: IssueRelationRecord[];
+  docs: { id: string; title: string; href: string }[];
   resources: IssueResourceRecord[];
   time: IssueTimeEntryRecord[];
   rollupSeconds: number;
@@ -418,6 +421,23 @@ export function IssueProperties({
       </section>
 
       <Relations issueId={issue.id} relations={relations} onRefresh={onRefresh} />
+
+      <section>
+        <h2 className="mb-1 text-[11px] font-medium text-muted-foreground">Docs</h2>
+        {docs.length === 0 ? (
+          <p className="px-1.5 text-[13px] text-muted-foreground">No related documents</p>
+        ) : (
+          <ul className="-mx-1.5 flex flex-col">
+            {docs.map((doc) => (
+              <li key={doc.id}>
+                <Link href={doc.href} className="block truncate rounded-md px-1.5 py-1 text-[13px] hover:bg-white/[0.04]">
+                  {doc.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <RailTimeResources issueId={issue.id} entries={time} rollupSeconds={rollupSeconds} resources={resources} onLogTime={onLogTime} onAddResource={onAddResource} onRefresh={onRefresh} />
 

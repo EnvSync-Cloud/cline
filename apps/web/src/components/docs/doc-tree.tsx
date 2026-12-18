@@ -28,12 +28,14 @@ import {
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronRight, FileText, Folder, FolderOpen, GripVertical, MoreHorizontal, Plus, Search } from "lucide-react";
+import { DeleteDocDialog } from "./doc-delete-dialog";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   createDocAction,
   createFolderAction,
+  createMeetingNoteAction,
   moveDocAction,
   moveFolderAction,
   renameFolderAction,
@@ -285,6 +287,7 @@ function TreeRow({
   onCreateFolder,
   onRenameStart,
   onMenu,
+  onDelete,
 }: {
   kind: "doc" | "folder";
   label: string;
@@ -307,6 +310,7 @@ function TreeRow({
   onCreateFolder?: () => void;
   onRenameStart: () => void;
   onMenu: (open: boolean) => void;
+  onDelete?: () => void;
 }) {
   const holdFocus = useRef(false);
   return (
@@ -395,6 +399,16 @@ function TreeRow({
                 New folder
               </DropdownMenuItem>
             ) : null}
+            {onDelete ? (
+              <DropdownMenuItem
+                className="text-red-300 focus:text-red-200"
+                onSelect={() => {
+                  onDelete();
+                }}
+              >
+                Delete
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -422,7 +436,17 @@ export function NewDocButton({ folderId = null }: { folderId?: string | null }) 
   );
 }
 
-export function DocTree({ docs: initialDocs, folders: initialFolders }: { docs: DocRecord[]; folders: FolderRecord[] }) {
+export function DocTree({
+  docs: initialDocs,
+  folders: initialFolders,
+  userId,
+  isAdmin = false,
+}: {
+  docs: DocRecord[];
+  folders: FolderRecord[];
+  userId?: string;
+  isAdmin?: boolean;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -433,6 +457,7 @@ export function DocTree({ docs: initialDocs, folders: initialFolders }: { docs: 
   const [fieldNonce, setFieldNonce] = useState(0);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [menuId, setMenuId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string; folderId: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const busy = useRef(false);
@@ -817,6 +842,7 @@ export function DocTree({ docs: initialDocs, folders: initialFolders }: { docs: 
                       setDraft({ kind: "rename-doc", id: doc.id });
                     }}
                     onMenu={(open) => setMenuId(open ? doc.id : null)}
+                    onDelete={isAdmin || (userId != null && doc.ownerId === userId) ? () => setPendingDelete({ id: doc.id, title: doc.title, folderId: doc.folderId }) : undefined}
                   />
                 )}
               </MaybeSortable>
@@ -953,6 +979,15 @@ export function DocTree({ docs: initialDocs, folders: initialFolders }: { docs: 
             >
               New folder
             </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                void createMeetingNoteAction()
+                  .then((doc) => router.push(`/docs/${doc.id}`))
+                  .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Could not create the note."));
+              }}
+            >
+              Meeting note
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -974,6 +1009,13 @@ export function DocTree({ docs: initialDocs, folders: initialFolders }: { docs: 
       ) : (
         tree
       )}
+      <DeleteDocDialog
+        doc={pendingDelete}
+        open={pendingDelete != null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+      />
     </nav>
   );
 }

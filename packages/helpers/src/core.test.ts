@@ -79,6 +79,8 @@ test("relation helpers detect cycles", () => {
   assert.equal(relationView("related", "in"), "related");
   assert.equal(relationView("blocks", "out"), "blocks");
   assert.equal(relationView("blocks", "in"), "blocked_by");
+  assert.equal(relationView("duplicate", "out"), "duplicate");
+  assert.equal(relationView("duplicate", "in"), "duplicated_by");
   const edges = [{ from: "a", to: "b" }, { from: "b", to: "c" }];
   assert.equal(wouldBlockCycle(edges, "c", "a"), true);
   assert.equal(wouldBlockCycle(edges, "a", "c"), false);

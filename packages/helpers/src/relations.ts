@@ -2,6 +2,7 @@ import type { RelationType, RelationView } from "@cline/config/constants";
 
 export function relationView(type: RelationType, direction: "out" | "in"): RelationView {
   if (type === "related") return "related";
+  if (type === "duplicate") return direction === "out" ? "duplicate" : "duplicated_by";
   return direction === "out" ? "blocks" : "blocked_by";
 }
 

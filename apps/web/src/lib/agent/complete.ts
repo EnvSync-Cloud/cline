@@ -71,6 +71,31 @@ const AGENT_TOOLS: AgentToolSpec[] = [
     description: "List open issues assigned to the signed-in user.",
     parameters: { type: "object", properties: {} },
   },
+  {
+    name: "search_knowledge",
+    description: "Search the knowledge index for meaning, then drop anything this person cannot open. An empty result is empty. If the index is not configured, the tool says so.",
+    parameters: { type: "object", properties: { query: { type: "string", description: "What to look up" } } },
+  },
+  {
+    name: "propose_link_pr",
+    description: "Ask the person to confirm linking a GitHub pull request to a Cline issue. This does not link it.",
+    parameters: { type: "object", properties: { issue: { type: "string", description: "Issue key such as CLN-123" }, repo: { type: "string", description: "owner/name" }, number: { type: "string", description: "Pull request number" } } },
+  },
+  {
+    name: "propose_add_to_release",
+    description: "Ask the person to confirm adding an issue to a release. This does not add it.",
+    parameters: { type: "object", properties: { issue: { type: "string", description: "Issue key" }, release: { type: "string", description: "Release version or name" } } },
+  },
+  {
+    name: "propose_github_reply",
+    description: "Ask the person to confirm posting a GitHub comment. This does not post it.",
+    parameters: { type: "object", properties: { repo: { type: "string", description: "owner/name" }, number: { type: "string", description: "Issue or pull request number" }, body: { type: "string", description: "Comment body" } } },
+  },
+  {
+    name: "propose_publish_notes",
+    description: "Ask the person to confirm publishing release notes. This does not publish them.",
+    parameters: { type: "object", properties: { release: { type: "string", description: "Release version or name" } } },
+  },
 ];
 
 export type ToolCall = { id: string; name: string; arguments: string };
@@ -92,12 +117,16 @@ function toolsRejected(body: string): boolean {
   return /tool_choice|"tools"|function[_\s-]?call|does not support tools|tools? (is|are) not supported|unknown parameter:? ['"]?tools/i.test(body);
 }
 
-function openAiTools() {
-  return AGENT_TOOLS.map((tool) => ({ type: "function" as const, function: { name: tool.name, description: tool.description, parameters: tool.parameters } }));
+function selectedTools(writes: boolean) {
+  return AGENT_TOOLS.filter((tool) => writes || !tool.name.startsWith("propose_"));
 }
 
-function anthropicTools() {
-  return AGENT_TOOLS.map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }));
+function openAiTools(writes: boolean) {
+  return selectedTools(writes).map((tool) => ({ type: "function" as const, function: { name: tool.name, description: tool.description, parameters: tool.parameters } }));
+}
+
+function anthropicTools(writes: boolean) {
+  return selectedTools(writes).map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.parameters }));
 }
 
 function toOpenAI(system: string, items: TranscriptItem[]) {
@@ -266,6 +295,8 @@ export async function completeChat(input: {
   system: string;
   messages: TranscriptItem[];
   tools: boolean;
+  /** Proposal tools stay off for a read-only reply such as GitHub /ask. */
+  writes?: boolean;
   signal: AbortSignal;
   onText: (text: string) => void;
 }): Promise<CompleteResult> {
@@ -280,9 +311,10 @@ export async function completeChat(input: {
       ? { model: input.provider.model, system: input.system, messages: toAnthropic(input.messages), stream: true, max_tokens: 2048 }
       : { model: input.provider.model, messages: toOpenAI(input.system, input.messages), stream: true, [tokenField]: 2048 };
     if (input.tools) {
-      if (anthropic) body.tools = anthropicTools();
+      const writes = input.writes !== false;
+      if (anthropic) body.tools = anthropicTools(writes);
       else {
-        body.tools = openAiTools();
+        body.tools = openAiTools(writes);
         body.tool_choice = "auto";
       }
     }

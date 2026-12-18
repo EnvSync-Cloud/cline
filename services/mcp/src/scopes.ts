@@ -77,6 +77,7 @@ export const ADMIN_TOOLS = new Set([
   "set_otel_config",
   "list_otel_services",
   "list_otel_traces",
+  "reindex_knowledge",
 ]);
 
 function neededScope(name: string): "read" | "write" | "admin" | "connectors" | "media" {

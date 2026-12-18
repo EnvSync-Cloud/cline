@@ -1,4 +1,5 @@
 import { displayIssueKey, WORKFLOW_STATES, type WorkflowState } from "@cline/config";
+import { getDb } from "../client.js";
 import type { BoardIssue, CycleItem, ProjectItem } from "../view.js";
 import { effectiveDocRole, listVisibleTree } from "./access.js";
 import { listTeamCycles } from "./cycles.js";
@@ -359,6 +360,59 @@ function myIssues(ws: Workspace) {
     .filter((issue) => issue.assigneeId === ws.viewer.id && issue.state !== "Done" && !issue.canceledAt)
     .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
   return { label: `Read my issues · ${rows.length}`, data: { total: rows.length, issues: rows.slice(0, 25).map(compactIssue) } };
+}
+
+export async function agentContextText(viewer: AgentViewer, context: { kind: string; id: string }): Promise<string> {
+  const ws = await loadWorkspace(viewer);
+  if (context.kind === "issue") {
+    const issue = ws.issues.find((item) => item.id === context.id);
+    if (!issue) return "The issue in context is not visible to this person.";
+    const detail = await getIssueDetail(issue.id, viewer.id);
+    const description = detail?.issue.description?.replace(/\s+/g, " ").trim().slice(0, 1500) ?? "";
+    return [`Context is issue ${displayIssueKey(issue)}: ${issue.title}.`, `State: ${issue.workflowStateName || issue.state}.`, description ? `Description: ${description}` : ""].filter(Boolean).join(" ");
+  }
+  if (context.kind === "doc") {
+    const visible = ws.docs.some((doc) => doc.id === context.id);
+    if (!visible) return "The document in context is not visible to this person.";
+    const doc = await getDocById(context.id);
+    if (!doc) return "The document in context was not found.";
+    return `Context is document ${doc.title}. ${doc.plainText.replace(/\s+/g, " ").trim().slice(0, 2000)}`;
+  }
+  if (context.kind === "release") {
+    const { getRelease } = await import("./releases.js");
+    const { getReleaseGate } = await import("./release-gate.js");
+    const release = await getRelease(context.id);
+    if (!release) return "The release in context was not found.";
+    const gate = await getReleaseGate(release.id);
+    const blockers = gate.blockers.map((blocker) => blocker.label).slice(0, 8).join("; ");
+    return [`Context is release ${release.version || release.name}.`, `Ready: ${gate.ready ? "yes" : "no"}.`, blockers ? `Blockers: ${blockers}.` : "", release.notesMd ? `Draft notes: ${release.notesMd.slice(0, 1500)}` : ""].filter(Boolean).join(" ");
+  }
+  if (context.kind === "roadmap") {
+    const { listRoadmapItems, listRoadmapViews, roadmapItemVisible } = await import("./roadmap.js");
+    const views = await listRoadmapViews();
+    const view = views.find((item) => item.id === context.id) ?? null;
+    const items = (await listRoadmapItems()).filter((item) => (view ? roadmapItemVisible(item, view) : true)).slice(0, 30);
+    const lines = items.map((item) => `${item.title}${item.key ? ` (${item.key})` : ""} · ${item.column}${item.quarter ? ` · ${item.quarter}` : ""}`);
+    return [`Context is the private roadmap${view ? ` view ${view.name}` : ""}.`, ...lines].join("\n");
+  }
+  return "";
+}
+
+export async function playbookContext(viewer: AgentViewer, includeBodies: boolean): Promise<string> {
+  const { docs } = await import("../schema/docs.js");
+  const { and, eq, sql } = await import("drizzle-orm");
+  const rows = await getDb()
+    .select({ id: docs.id, title: docs.title, plainText: docs.plainText })
+    .from(docs)
+    .where(and(eq(docs.kind, "page"), sql`${docs.properties}->>'playbook' = 'true'`))
+    .limit(12);
+  const visible = [];
+  for (const row of rows) {
+    if (await effectiveDocRole(row.id, viewer.id)) visible.push(row);
+  }
+  if (visible.length === 0) return "";
+  if (!includeBodies) return `Playbooks: ${visible.map((doc) => doc.title).join(", ")}.`;
+  return ["Playbook documents:", ...visible.map((doc) => `# ${doc.title}\n${doc.plainText.slice(0, 1500)}`)].join("\n\n");
 }
 
 export async function runAgentTool(viewer: AgentViewer, name: string, args: unknown): Promise<AgentToolResult> {

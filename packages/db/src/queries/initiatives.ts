@@ -24,6 +24,8 @@ export type InitiativeRecord = {
   issueCount: number;
   doneCount: number;
   percentComplete: number;
+  lastUpdate: string | null;
+  lastUpdateAt: string | null;
 };
 
 export type InitiativeUpdateRecord = {
@@ -63,6 +65,14 @@ export async function listInitiatives(): Promise<InitiativeRecord[]> {
   const links = await db.select().from(initiativeLinks);
   const projectLinks = await db.select().from(initiativeProjects);
   const progress = await rollupProgress(links.map((link) => ({ parentId: link.parentId, childId: link.childId })), projectLinks);
+  const updateRows = asRows<{ initiative_id: string; body_md: string; created_at: Date | string }>(
+    await db.execute(sql`
+      select distinct on (initiative_id) initiative_id, body_md, created_at
+      from initiative_updates
+      order by initiative_id, created_at desc
+    `),
+  );
+  const latest = new Map(updateRows.map((row) => [row.initiative_id, row]));
   return rows.map((row) => {
     const tally = progress.get(row.id) ?? { total: 0, done: 0 };
     return {
@@ -83,6 +93,8 @@ export async function listInitiatives(): Promise<InitiativeRecord[]> {
       issueCount: tally.total,
       doneCount: tally.done,
       percentComplete: tally.total === 0 ? 0 : Math.round((tally.done / tally.total) * 100),
+      lastUpdate: latest.get(row.id)?.body_md?.trim() || null,
+      lastUpdateAt: latest.get(row.id)?.created_at ? new Date(latest.get(row.id)!.created_at).toISOString() : null,
     };
   });
 }

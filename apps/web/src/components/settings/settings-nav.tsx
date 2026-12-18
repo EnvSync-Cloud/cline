@@ -86,6 +86,7 @@ const GROUPS: { label: string; icon: LucideIcon; admin?: boolean; items: NavItem
       ["/settings/features/documents", "Documents", FileText],
       ["/settings/features/releases", "Releases", Rocket],
       ["/settings/features/roadmap", "Roadmap", MapIcon],
+      ["/settings/features/knowledge", "Knowledge", Search, "pinecone embeddings reindex rag"],
       ["/settings/features/emojis", "Emojis", Smile],
     ]
   },

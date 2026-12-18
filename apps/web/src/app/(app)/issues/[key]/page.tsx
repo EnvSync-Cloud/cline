@@ -9,7 +9,7 @@ export default async function IssuePage({ params }: { params: Promise<{ key: str
   const { key } = await params;
   const session = await getSession();
   if (!session) notFound();
-  const detail = await getIssueDetail(decodeURIComponent(key));
+  const detail = await getIssueDetail(decodeURIComponent(key), session.user.id);
   if (!detail) notFound();
   const [labels, projects, teams, members, cycles] = await Promise.all([
     listLabels({ scope: "issue", teamId: detail.issue.teamId || undefined }),

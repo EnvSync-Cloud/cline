@@ -9,7 +9,7 @@ import { effects as registerBlocks } from "@blocksuite/blocks/effects";
 import { effects as registerPresets } from "@blocksuite/presets/effects";
 import { AffineEditorContainer } from "@blocksuite/presets";
 import { DocCollection, Schema, Text, type BlockModel, type Doc } from "@blocksuite/store";
-import { inlineRuns, looksLikeImportedMarkdown, parseMarkdownBlocks, type InlineRun, type MarkdownBlock } from "./markdown-blocks";
+import { looksLikeImportedMarkdown, parseMarkdownBlocks, type InlineRun, type MarkdownBlock } from "./markdown-blocks";
 import { RichBlockPreviews, readDiagrams, readTables, type DiagramBlock, type TableBlock } from "./mermaid-previews";
 import { saveDocSnapshotAction } from "@/lib/actions/docs";
 import type { BlobSource } from "@blocksuite/sync";

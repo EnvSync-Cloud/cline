@@ -202,6 +202,37 @@ export type DocListItem = {
   visibility: VisibilityFlag;
 };
 
+export type DocPropertyStatus = "" | "draft" | "in_review" | "final";
+
+export type DocProperties = {
+  date: string | null;
+  attendeeIds: string[];
+  status: DocPropertyStatus;
+  context: string;
+  playbook: boolean;
+};
+
+export function normalizeDocProperties(value: unknown): DocProperties {
+  const raw = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const date = typeof raw.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : null;
+  const attendeeIds = Array.isArray(raw.attendeeIds) ? [...new Set(raw.attendeeIds.filter((id): id is string => typeof id === "string" && id.length > 0))].slice(0, 40) : [];
+  const status = raw.status === "draft" || raw.status === "in_review" || raw.status === "final" ? raw.status : "";
+  const context = typeof raw.context === "string" ? raw.context.slice(0, 500) : "";
+  const playbook = raw.playbook === true;
+  return { date, attendeeIds, status, context, playbook };
+}
+
+export type DocLinkTarget = "doc" | "issue" | "project" | "release";
+
+export type DocLinkRecord = {
+  id: string;
+  docId: string;
+  targetType: DocLinkTarget;
+  targetId: string;
+  title: string;
+  href: string;
+};
+
 export type DocRecord = DocListItem & {
   kind: "page" | "issue_description";
   folderId: string | null;
@@ -213,6 +244,7 @@ export type DocRecord = DocListItem & {
   teamId: string | null;
   projectId: string | null;
   ownerId: string | null;
+  properties: DocProperties;
 };
 
 export type FolderRecord = {

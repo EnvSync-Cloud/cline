@@ -15,7 +15,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const selected = items.find((item) => item.id === query.id) ?? null;
   let issue = null;
   if (selected?.issueKey) {
-    const detail = await getIssueDetail(selected.issueKey);
+    const detail = await getIssueDetail(selected.issueKey, session.user.id);
     if (detail) {
       const [labels, projects, teams, members, cycles] = await Promise.all([
         listLabels({ scope: "issue", teamId: detail.issue.teamId || undefined }),

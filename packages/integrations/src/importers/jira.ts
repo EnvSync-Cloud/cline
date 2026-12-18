@@ -5,7 +5,6 @@ import {
   csvPick,
   emptyImport,
   mapPriority,
-  mapProjectStatus,
   mapWorkflowState,
   numberOf,
   parseCsv,

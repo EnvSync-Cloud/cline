@@ -16,7 +16,9 @@ import {
   type BoardIssue,
 } from "@cline/db";
 import { extractIssueKeys, githubExternalKey, mapGithubIssue, verifyHmacSha256 } from "@cline/helpers";
-import { upsertLinkComment } from "./github-api.js";
+import { handleGithubCommand } from "./github-command-run.js";
+import { isBotCommandReply } from "./github-commands.js";
+import { postIssueComment, upsertLinkComment } from "./github-api.js";
 import { workspaceGithubToken } from "./github-auth.js";
 import { recordAudit } from "./fanout.js";
 
@@ -24,7 +26,7 @@ type GitHubPayload = {
   action?: string;
   ref?: string;
   ref_type?: string;
-  repository?: { full_name?: string; default_branch?: string };
+  repository?: { full_name?: string; default_branch?: string; private?: boolean };
   sender?: { login?: string };
   pull_request?: {
     number?: number;
@@ -176,7 +178,9 @@ export async function syncGitHubEvent(event: string, payload: unknown, options?:
   const settings = await getWorkspaceSettings();
   const allowOutbound = options?.allowOutbound !== false;
   const token = allowOutbound ? await workspaceGithubToken() : null;
-  const issues = await matchingIssues(body);
+  const commentText = body.comment?.body ?? "";
+  const source = isBotCommandReply(commentText) ? { ...body, comment: { ...body.comment, body: "" } } : body;
+  const issues = await matchingIssues(source);
   const updated: string[] = [];
   const state = targetState(event, body);
   if (state) {
@@ -188,7 +192,38 @@ export async function syncGitHubEvent(event: string, payload: unknown, options?:
     }
   }
   const linked: string[] = [];
-  if (repo && settings.branchAutoLink && (event === "create" || event === "push" || event === "pull_request" || event === "issue_comment")) {
+  let commandHandled = false;
+  const commentEvent = event === "issue_comment" || event === "pull_request_review_comment";
+  const commentNumber = body.issue?.number ?? body.pull_request?.number;
+  if (repo && commentEvent && (body.action ?? "created") === "created" && commentNumber && !isBotCommandReply(commentText)) {
+    const kind = body.pull_request || body.issue?.pull_request ? "pr" : "issue";
+    try {
+      const reply = await handleGithubCommand(
+        {
+          repoId: repo.id,
+          fullName,
+          number: commentNumber,
+          kind,
+          url: body.issue?.html_url ?? body.pull_request?.html_url ?? null,
+          title: body.issue?.title || body.pull_request?.title || `${kind === "pr" ? "PR" : "Issue"} #${commentNumber}`,
+          state: body.pull_request ? prState(body) : body.issue?.state === "closed" ? "closed" : "open",
+          privateRepo: body.repository?.private === true,
+          origin: getEnv().APP_ORIGIN.replace(/\/$/, ""),
+        },
+        commentText,
+      );
+      if (reply) {
+        commandHandled = true;
+        if (allowOutbound && token) {
+          const posted = await postIssueComment(token, fullName, commentNumber, reply);
+          if (!posted.ok) await recordAudit({ action: "github.comment_failed", entityType: "repo", entityId: repo.id, metadata: { error: posted.error } });
+        }
+      }
+    } catch (error) {
+      await recordAudit({ action: "github.comment_failed", entityType: "repo", entityId: repo.id, metadata: { error: error instanceof Error ? error.message : "command failed" } });
+    }
+  }
+  if (!commandHandled && repo && settings.branchAutoLink && (event === "create" || event === "push" || event === "pull_request" || event === "issue_comment")) {
     const branch = branchOf(event, body);
     if (branch && event !== "pull_request") {
       linked.push(
@@ -259,7 +294,7 @@ export async function syncGitHubEvent(event: string, payload: unknown, options?:
     }
   }
   if (repo && settings.repoSyncEnabled && repo.syncEnabled && event === "issues" && body.issue?.number && !body.issue.pull_request) {
-    const mapped = mapGithubIssue(fullName, body.issue);
+    const mapped = mapGithubIssue(body.issue);
     if (mapped) {
       const applied = await applySyncedIssue({
         externalKey: githubExternalKey(fullName, mapped.number),

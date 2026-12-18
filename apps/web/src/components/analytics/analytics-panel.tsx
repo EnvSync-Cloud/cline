@@ -4,24 +4,26 @@ import type { AnalyticsStatus } from "@/lib/analytics/events";
 import { DailyBars, cn } from "@cline/ui";
 import { useEffect, useMemo, useState } from "react";
 
-const TEMPLATES = [
-  {
-    name: "Daily active users",
-    query: "SELECT toDate(timestamp) AS day, count(DISTINCT person_id) AS users\nFROM events\nWHERE timestamp > now() - INTERVAL 14 DAY\nGROUP BY day\nORDER BY day",
-  },
-  {
-    name: "Top events",
-    query: "SELECT event, count() AS total\nFROM events\nWHERE timestamp > now() - INTERVAL 7 DAY\nGROUP BY event\nORDER BY total DESC\nLIMIT 20",
-  },
-  {
-    name: "Issue activity",
-    query: "SELECT event, count() AS total\nFROM events\nWHERE timestamp > now() - INTERVAL 14 DAY\n  AND event IN ('issue_created', 'issue_updated', 'issue_moved')\nGROUP BY event\nORDER BY total DESC",
-  },
-  {
-    name: "Pageviews",
-    query: "SELECT properties.pathname AS path, count() AS views\nFROM events\nWHERE event = '$pageview'\n  AND timestamp > now() - INTERVAL 7 DAY\nGROUP BY path\nORDER BY views DESC\nLIMIT 20",
-  },
-] as const;
+function templatesFor(days: number) {
+  return [
+    {
+      name: "Daily active users",
+      query: `SELECT toDate(timestamp) AS day, count(DISTINCT person_id) AS users\nFROM events\nWHERE timestamp > now() - INTERVAL ${days} DAY\nGROUP BY day\nORDER BY day`,
+    },
+    {
+      name: "Top events",
+      query: `SELECT event, count() AS total\nFROM events\nWHERE timestamp > now() - INTERVAL ${days} DAY\nGROUP BY event\nORDER BY total DESC\nLIMIT 20`,
+    },
+    {
+      name: "Issue activity",
+      query: `SELECT event, count() AS total\nFROM events\nWHERE timestamp > now() - INTERVAL ${days} DAY\n  AND event IN ('issue_created', 'issue_updated', 'issue_moved')\nGROUP BY event\nORDER BY total DESC`,
+    },
+    {
+      name: "Pageviews",
+      query: `SELECT properties.pathname AS path, count() AS views\nFROM events\nWHERE event = '$pageview'\n  AND timestamp > now() - INTERVAL ${days} DAY\nGROUP BY path\nORDER BY views DESC\nLIMIT 20`,
+    },
+  ];
+}
 
 type TableResult = {
   configured?: boolean;
@@ -97,8 +99,25 @@ function LineChart({ values }: { values: number[] }) {
 
 const ghost = "inline-flex h-7 items-center rounded-md border border-white/[0.08] bg-transparent px-2.5 text-[12px] text-foreground hover:bg-white/[0.06] disabled:opacity-40";
 
-export function AnalyticsPanel({ status }: { status: AnalyticsStatus }) {
-  const [query, setQuery] = useState<string>(TEMPLATES[0].query);
+async function executeHogql(text: string): Promise<{ table: TableResult | null; error: string | null }> {
+  try {
+    const response = await fetch("/api/analytics/hogql", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: text, limit: 100 }),
+    });
+    const body = (await response.json().catch(() => null)) as TableResult | null;
+    if (!response.ok) return { table: null, error: body?.error || "Query failed." };
+    return { table: body, error: null };
+  } catch {
+    return { table: null, error: "Query failed." };
+  }
+}
+
+export function AnalyticsPanel({ status, days = 14 }: { status: AnalyticsStatus; days?: number }) {
+  const templates = useMemo(() => templatesFor(days), [days]);
+  const [query, setQuery] = useState(templates[0]?.query ?? "");
+  const [queryOpen, setQueryOpen] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [table, setTable] = useState<TableResult | null>(null);
@@ -116,38 +135,36 @@ export function AnalyticsPanel({ status }: { status: AnalyticsStatus }) {
   }, [rows, sort]);
   const series = numeric >= 0 ? sorted.map((row) => Number(row[numeric]) || 0) : [];
 
-  async function run() {
-    const text = query.trim();
-    if (!text || running) return;
+  async function run(text = query) {
+    const next = text.trim();
+    if (!next || !status.queryConfigured || running) return;
     setRunning(true);
     setError(null);
-    try {
-      const response = await fetch("/api/analytics/hogql", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ query: text, limit: 100 }),
-      });
-      const body = (await response.json().catch(() => null)) as TableResult | null;
-      if (!response.ok) {
-        setTable(null);
-        setError(body?.error || "Query failed.");
-        return;
-      }
-      setSort(null);
-      setTable(body);
-    } catch {
-      setTable(null);
-      setError("Query failed.");
-    } finally {
-      setRunning(false);
-    }
+    const result = await executeHogql(next);
+    setSort(null);
+    setTable(result.table);
+    setError(result.error);
+    setRunning(false);
   }
 
   useEffect(() => {
-    void run();
-    // Open the page on the default query instead of an empty canvas.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!status.queryConfigured) return;
+    const first = templates[0]?.query ?? "";
+    setQuery(first);
+    let cancelled = false;
+    setRunning(true);
+    setError(null);
+    void executeHogql(first).then((result) => {
+      if (cancelled) return;
+      setSort(null);
+      setTable(result.table);
+      setError(result.error);
+      setRunning(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [status.queryConfigured, templates]);
 
   function toggleSort(index: number) {
     setSort((current) => {
@@ -158,13 +175,7 @@ export function AnalyticsPanel({ status }: { status: AnalyticsStatus }) {
 
   return (
     <div className="flex min-h-full flex-col text-[13px]">
-      <header className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.06] px-4">
-        <h1 className="text-[13px] font-medium text-foreground">Analytics</h1>
-        <span className={cn("inline-flex h-[22px] items-center rounded-full border px-2 text-[11px]", status.queryConfigured ? "border-[#4cb782]/30 bg-[#4cb782]/[0.08] text-[#7fd1a6]" : "border-white/[0.08] text-muted-foreground")}>
-          {status.queryConfigured ? "Connected" : "Setup required"}
-        </span>
-      </header>
-      <div className="grid min-h-0 flex-1 gap-4 p-4 lg:grid-cols-[minmax(300px,400px)_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 gap-4 p-4 lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]">
         <div className="flex flex-col gap-3">
         <section className="rounded-lg border border-white/[0.06] bg-surface-base p-3">
           <h2 className="text-[13px] font-medium text-foreground">PostHog</h2>
@@ -181,22 +192,29 @@ export function AnalyticsPanel({ status }: { status: AnalyticsStatus }) {
           {status.missing.length > 0 ? <p className="mt-3 font-mono text-[12px] text-muted-foreground">Missing {status.missing.join(", ")}</p> : null}
         </section>
 
-        <div className="flex flex-wrap gap-1.5" role="list" aria-label="Query templates">
-          {TEMPLATES.map((template) => {
+        <div className="flex flex-wrap gap-1.5" role="list" aria-label="Insights">
+          {templates.map((template) => {
             const active = query === template.query;
             return (
               <button
                 key={template.name}
                 type="button"
-                onClick={() => setQuery(template.query)}
+                onClick={() => {
+                  setQuery(template.query);
+                  void run(template.query);
+                }}
                 className={cn("h-7 rounded-full border px-2.5 text-[12px]", active ? "border-white/[0.14] bg-white/[0.08] text-foreground" : "border-white/[0.06] text-muted-foreground hover:text-foreground")}
               >
                 {template.name}
               </button>
             );
           })}
+          <button type="button" aria-pressed={queryOpen} onClick={() => setQueryOpen((value) => !value)} className={cn("h-7 rounded-full border px-2.5 text-[12px]", queryOpen ? "border-white/[0.14] bg-white/[0.08] text-foreground" : "border-white/[0.06] text-muted-foreground hover:text-foreground")}>
+            Query
+          </button>
         </div>
 
+        {queryOpen ? (
         <section className="overflow-hidden rounded-lg border border-white/[0.06] bg-surface-base">
           <textarea
             value={query}
@@ -219,6 +237,7 @@ export function AnalyticsPanel({ status }: { status: AnalyticsStatus }) {
             </button>
           </div>
         </section>
+        ) : null}
         </div>
 
         <div className="flex min-h-[420px] flex-col gap-3 rounded-lg border border-white/[0.06] bg-surface-base p-3">

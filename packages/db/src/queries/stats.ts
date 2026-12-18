@@ -19,21 +19,6 @@ export async function bumpProjectStats(projectIds: string[], kind: "completed" |
   }
 }
 
-export async function bumpCycleStats(cycleId: string | null, kind: "scope" | "started" | "completed"): Promise<void> {
-  if (!cycleId) return;
-  const scope = kind === "scope" ? 1 : 0;
-  const started = kind === "started" ? 1 : 0;
-  const completed = kind === "completed" ? 1 : 0;
-  await getDb().execute(sql`
-    INSERT INTO cycle_daily_stats (cycle_id, day, scope, started, completed)
-    VALUES (${cycleId}, current_date, ${scope}, ${started}, ${completed})
-    ON CONFLICT (cycle_id, day) DO UPDATE SET
-      scope = cycle_daily_stats.scope + ${scope},
-      started = cycle_daily_stats.started + ${started},
-      completed = cycle_daily_stats.completed + ${completed}
-  `);
-}
-
 export async function reconcileCycleStats(db: Exec = getDb()): Promise<void> {
   await db.execute(sql`
     INSERT INTO cycle_daily_stats (cycle_id, day, scope, started, completed)

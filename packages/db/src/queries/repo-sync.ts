@@ -24,11 +24,6 @@ export async function getIssueSyncRow(id: string) {
   return row ?? null;
 }
 
-export async function findIssueIdByExternalKey(externalKey: string): Promise<string | null> {
-  const [row] = await getDb().select({ id: issues.id }).from(issues).where(eq(issues.externalKey, externalKey)).limit(1);
-  return row?.id ?? null;
-}
-
 /** Inbound GitHub issue sync. Does not push back to GitHub. */
 export async function applySyncedIssue(input: {
   externalKey: string;

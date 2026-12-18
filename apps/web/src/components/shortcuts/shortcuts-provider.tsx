@@ -136,6 +136,33 @@ export function ShortcutsProvider({ actorName }: { actorName: string }) {
     clearRowFocus();
   }, [pathname]);
 
+  // Capture ⌘K before the document editor, which uses that chord for links. ⌘⇧K inserts the link instead.
+  useEffect(() => {
+    function onCapture(event: KeyboardEvent) {
+      if (event.isComposing || event.key === "Process") return;
+      const mod = event.metaKey || event.ctrlKey;
+      if (!mod || event.altKey || event.key.toLowerCase() !== "k") return;
+      if (event.shiftKey) {
+        if (!inEditor(event.target)) return;
+        const editor = document.querySelector("affine-editor-container") as {
+          host?: { command?: { chain?: () => { toggleLink?: () => { run: () => void } } } };
+        } | null;
+        const chain = editor?.host?.command?.chain?.();
+        if (!chain?.toggleLink) return;
+        event.preventDefault();
+        event.stopPropagation();
+        chain.toggleLink().run();
+        return;
+      }
+      if (!paletteOpen.current && hasSelectedRows()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPalette((value) => !value);
+    }
+    window.addEventListener("keydown", onCapture, true);
+    return () => window.removeEventListener("keydown", onCapture, true);
+  }, []);
+
   useEffect(() => {
     function cancelChord() {
       if (chord.current) window.clearTimeout(chord.current);
@@ -263,16 +290,6 @@ export function ShortcutsProvider({ actorName }: { actorName: string }) {
           return;
         }
         clearRowFocus();
-        return;
-      }
-
-      // ⌘K / Ctrl+K works even while typing, except inside the document editor (link shortcut) and while a
-      // bulk selection owns the command menu.
-      if (mod && !event.shiftKey && !event.altKey && lower === "k") {
-        if (inEditor(event.target)) return;
-        if (!paletteOpen.current && hasSelectedRows()) return;
-        event.preventDefault();
-        run("palette", event);
         return;
       }
 

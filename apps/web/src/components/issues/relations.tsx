@@ -80,7 +80,7 @@ export function Relations({ issueId, relations, onRefresh }: { issueId: string; 
         {relations.map((relation) => (
           <li key={relation.id} className="group flex items-center gap-2 rounded-md px-1.5 py-1 text-[13px] hover:bg-white/[0.04]">
             <StatusIcon name={relation.otherState} />
-            <Link href={`/issues/${relation.otherKey}`} title={`${relation.type === "blocked_by" ? "Blocked by" : relation.type === "blocks" ? "Blocks" : "Related to"} ${relation.otherKey}`} className="min-w-0 flex-1 truncate">
+            <Link href={`/issues/${relation.otherKey}`} title={`${relation.type === "blocked_by" ? "Blocked by" : relation.type === "blocks" ? "Blocks" : relation.type === "duplicate" ? "Duplicate of" : relation.type === "duplicated_by" ? "Duplicated by" : "Related to"} ${relation.otherKey}`} className="min-w-0 flex-1 truncate">
               {relation.otherTitle}
             </Link>
             <button

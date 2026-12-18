@@ -21,17 +21,11 @@ export function parseGithubExternalKey(externalKey: string | null | undefined): 
   return { fullName: match[1], number };
 }
 
-export function githubStateToWorkflow(state: string | null | undefined, merged = false): WorkflowState {
-  if (merged || state === "closed") return "Done";
-  if (state === "open") return "In Progress";
-  return "Todo";
-}
-
 export function workflowStateToGithub(state: string | null | undefined): "open" | "closed" {
   return state === "Done" ? "closed" : "open";
 }
 
-export function mapGithubIssue(fullName: string, issue: { number?: number; title?: string; body?: string | null; state?: string; updated_at?: string }): GithubIssueShape | null {
+export function mapGithubIssue(issue: { number?: number; title?: string; body?: string | null; state?: string; updated_at?: string }): GithubIssueShape | null {
   if (!issue.number || !Number.isInteger(issue.number)) return null;
   const state = issue.state === "closed" ? "closed" : "open";
   return {

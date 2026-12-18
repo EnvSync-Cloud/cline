@@ -49,6 +49,7 @@ export function IssueView({
   const [time, setTime] = useState<IssueTimeEntryRecord[]>(detail.time);
   const [rollup, setRollup] = useState(detail.rollupSeconds);
   const [feed, setFeed] = useState<IssueFeedItem[]>(detail.feed);
+  const [docs, setDocs] = useState(detail.docs ?? []);
   const [composer, setComposer] = useState<"subissues" | "resources" | "time" | null>(null);
   const [mcpOpen, setMcpOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(true);
@@ -64,6 +65,7 @@ export function IssueView({
     setTime(next.time);
     setRollup(next.rollupSeconds);
     setFeed(next.feed);
+    setDocs(next.docs ?? []);
     const key = displayIssueKey(next.issue);
     const current = decodeURIComponent(String(params.key ?? ""));
     if (!embedded && current.toUpperCase() !== key.toUpperCase()) router.replace(`/issues/${key}`);
@@ -169,6 +171,7 @@ export function IssueView({
           projectLinks={projectLinks}
           cycles={cycles}
           relations={relations}
+          docs={docs}
           resources={resources}
           time={time}
           rollupSeconds={rollup}

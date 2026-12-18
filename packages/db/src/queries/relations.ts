@@ -1,7 +1,7 @@
 import type { RelationType, RelationView, WorkflowState } from "@cline/config/constants";
 import { displayIssueKey } from "@cline/config/constants";
 import { relationView, wouldBlockCycle } from "@cline/helpers";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { getDb } from "../client.js";
 import { recordIssueActivity, notifyIssue } from "./issue-activity.js";
 import { issueRelations, issues, teams } from "../schema/index.js";

@@ -21,6 +21,8 @@ export const workspaceSettings = pgTable("workspace_settings", {
   releaseDefaults: jsonb("release_defaults").$type<{ status: string }>().notNull().default({ status: "unreleased" }),
   sessionTtlSeconds: integer("session_ttl_seconds"),
   allowMemberApiKeys: boolean("allow_member_api_keys").notNull().default(true),
+  githubAskEnabled: boolean("github_ask_enabled").notNull().default(false),
+  githubAskUserId: uuid("github_ask_user_id").references(() => users.id, { onDelete: "set null" }),
   otelBaseUrl: text("otel_base_url"),
   otelAuthEnc: text("otel_auth_enc"),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),

@@ -27,23 +27,6 @@ async function betterStackApi(token: string, path: string, init: RequestInit = {
   });
 }
 
-export async function listBetterStackIncidents(token: string): Promise<{ id: string; name: string; status: string; url: string | null }[]> {
-  const response = await betterStackApi(token, "incidents?per_page=25");
-  if (!response.ok) throw new Error(`Better Stack incidents failed (${response.status}).`);
-  const body = (await response.json()) as { data?: { id?: string; attributes?: Record<string, unknown> }[] };
-  return (body.data ?? []).map((row) => ({
-    id: String(row.id ?? ""),
-    name: String(row.attributes?.name ?? row.attributes?.cause ?? row.id ?? ""),
-    status: String(row.attributes?.status ?? ""),
-    url: typeof row.attributes?.url === "string" ? row.attributes.url : null,
-  }));
-}
-
-export async function acknowledgeBetterStackIncident(token: string, id: string): Promise<void> {
-  const response = await betterStackApi(token, `incidents/${encodeURIComponent(id)}/acknowledge`, { method: "POST", body: "{}" });
-  if (!response.ok) throw new Error(`Better Stack acknowledge failed (${response.status}).`);
-}
-
 export async function resolveBetterStackIncident(token: string, id: string): Promise<void> {
   const response = await betterStackApi(token, `incidents/${encodeURIComponent(id)}/resolve`, { method: "POST", body: "{}" });
   if (!response.ok) throw new Error(`Better Stack resolve failed (${response.status}).`);

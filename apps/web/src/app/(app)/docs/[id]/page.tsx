@@ -1,7 +1,8 @@
 import { DocChrome } from "@/components/docs/doc-chrome";
 import { getSession } from "@/lib/auth";
+import { suggestRelations } from "@/lib/relations";
 import { RBAC_RANK } from "@cline/config";
-import { effectiveDocRole, getBoardData, getDocById, getPreferences, listDocComments, listDocPermissions, listVisibleTree, type DocRecord, type FolderRecord } from "@cline/db";
+import { effectiveDocRole, filterVisibleDocLinks, getBoardData, getDocById, getPreferences, listDocComments, listDocLinks, listDocPermissions, listReleases, listVisibleTree, type DocRecord, type FolderRecord } from "@cline/db";
 import { formatDisplayName } from "@cline/helpers/display-name";
 import { notFound } from "next/navigation";
 
@@ -39,13 +40,23 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
   if (!doc || doc.kind !== "page") notFound();
   const role = await effectiveDocRole(doc.id, session.user.id);
   if (!role) notFound();
-  const [comments, permissions, board, tree, preferences] = await Promise.all([
+  const [comments, permissions, board, tree, preferences, links, releases] = await Promise.all([
     listDocComments(doc.id),
     listDocPermissions(doc.id),
     getBoardData(),
     listVisibleTree(session.user.id),
     getPreferences(session.user.id),
+    listDocLinks(doc.id),
+    listReleases(),
   ]);
+  const visibleLinks = await filterVisibleDocLinks(links, session.user.id);
+  const suggestions = await suggestRelations({
+    userId: session.user.id,
+    text: `${doc.title}\n${doc.plainText}`,
+    sourceType: "doc",
+    sourceId: doc.id,
+    linked: links.map((link) => ({ targetType: link.targetType, targetId: link.targetId })),
+  });
   const canEdit = RBAC_RANK[role] >= RBAC_RANK.editor;
   const mentions = [
     ...board.members.map((member) => ({ id: member.id, label: formatDisplayName(member, preferences.displayNameMode), kind: "person" as const })),
@@ -70,6 +81,13 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
       canComment={RBAC_RANK[role] >= RBAC_RANK.commenter}
       canEdit={canEdit}
       canOwn={role === "owner" || session.user.role === "admin"}
+      folderId={doc.folderId}
+      properties={doc.properties}
+      links={visibleLinks}
+      pages={tree.docs.map((page) => ({ id: page.id, title: page.title || "Untitled" }))}
+      projects={board.projects.map((project) => ({ id: project.id, name: project.name }))}
+      releases={releases.map((release) => ({ id: release.id, name: release.version && release.version !== release.name ? `${release.name} ${release.version}` : release.name }))}
+      suggestions={suggestions}
     />
   );
 }

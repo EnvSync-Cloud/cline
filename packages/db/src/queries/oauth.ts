@@ -934,16 +934,6 @@ export class DynamicRegistrationError extends Error {
   }
 }
 
-/** Enabled apps that allow DCR, newest first. */
-export async function listDcrParentApps(): Promise<OAuthAppView[]> {
-  const rows = await getDb()
-    .select()
-    .from(oauthApps)
-    .where(and(eq(oauthApps.enabled, true), arrayContains(oauthApps.scopes, [OAUTH_DCR_SCOPE])))
-    .orderBy(desc(oauthApps.createdAt));
-  return rows.map(toView);
-}
-
 /**
  * RFC 7591 dynamic client registration. The caller names a parent app (`parent_client_id`, `software_id`, or
  * `client_id`) that has `app:dcr`; when none is given the newest enabled DCR app is used. The new client is a

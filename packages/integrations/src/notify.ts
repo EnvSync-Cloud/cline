@@ -57,7 +57,7 @@ export async function flushNotificationDeliveries(notificationIds?: string[]): P
 export async function runNotificationDigest(): Promise<{ emails: number; slack: number }> {
   const now = new Date();
   const due = new Set(
-    (await listDueDigestUsers(now))
+    (await listDueDigestUsers())
       .filter((user) => {
         const local = localHour(now, user.tz);
         if (local.hour !== user.hour) return false;

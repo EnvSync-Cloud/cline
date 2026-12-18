@@ -1,5 +1,6 @@
 "use client";
 
+import { ObjectAsk } from "@/components/agent/object-ask";
 import { restoreIssueAction, trashIssueAction } from "@/lib/actions";
 import { displayIssueKey } from "@cline/config/constants";
 import type { BoardIssue } from "@cline/db";
@@ -140,7 +141,12 @@ export function IssueHeader({
           </div>
         )}
       </div>
-      <div className="hidden w-[264px] shrink-0 items-center justify-end gap-0.5 border-l border-white/[0.06] px-3 lg:flex">
+      {embedded ? null : (
+        <div className="flex shrink-0 items-center px-2">
+          <ObjectAsk kind="issue" contextId={issue.id} playbooks={["triage", "docs"]} />
+        </div>
+      )}
+      <div className="hidden w-[220px] shrink-0 items-center justify-end gap-0.5 border-l border-white/[0.06] px-3 lg:flex">
         <IconButton label="Copy link" onClick={() => copy(window.location.href, "Link")}>
           <Link2 className="h-3.5 w-3.5" />
         </IconButton>

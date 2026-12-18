@@ -1,12 +1,15 @@
-import { buildAgentWorkspaceSnapshot, runAgentTool, type AgentViewer } from "@cline/db";
+import { agentContextText, buildAgentWorkspaceSnapshot, isForbiddenAgentTool, playbookContext, proposeAgentAction, runAgentTool, type AgentViewer } from "@cline/db";
+import { searchKnowledge } from "@cline/integrations";
 import { completeChat, type TranscriptItem } from "./complete";
 import type { ResolvedAgentProvider } from "./provider";
 
 const SYSTEM = [
-  "You are Cline's workspace agent. Help the signed-in user with issues, projects, cycles, teams, and documents.",
+  "You are Cline's workspace agent. Help the signed-in user with issues, projects, cycles, teams, documents, releases, and the roadmap.",
   "When tools are available, call them before answering questions about workspace data. Do not invent issue keys, counts, or dates.",
   "Cite keys and titles from tool results. Write concise markdown.",
-  "If a tool returns nothing, say so. You cannot change issues or post updates; offer a draft the person can copy.",
+  "If a tool returns nothing, say so.",
+  "You cannot complete, cancel, or reassign an issue. A person does that.",
+  "To link a pull request, add an issue to a release, post a GitHub reply, or publish release notes, call the matching propose tool. That asks the person to confirm in the inbox. Do not claim the change is done before they confirm.",
 ].join(" ");
 
 type ChatTurn = { role: "user" | "assistant"; content: string };
@@ -20,12 +23,21 @@ async function contextBlock(viewer: AgentViewer) {
   }
 }
 
+function argText(args: unknown): string {
+  if (!args || typeof args !== "object" || Array.isArray(args)) return "";
+  const row = args as { query?: unknown; text?: unknown };
+  return String(row.query ?? row.text ?? "").trim();
+}
+
 export async function streamAgentChat(options: {
   user: AgentViewer;
   provider: ResolvedAgentProvider;
   messages: ChatTurn[];
   signal: AbortSignal;
   emit: (event: "delta" | "tool" | "error" | "done", data: unknown) => void;
+  context?: { kind: string; id: string } | null;
+  threadId?: string | null;
+  readOnly?: boolean;
 }) {
   const history: TranscriptItem[] = options.messages
     .filter((message) => (message.role === "user" || message.role === "assistant") && message.content.trim())
@@ -39,15 +51,22 @@ export async function streamAgentChat(options: {
   }
   let useTools = options.provider.toolMode !== "context";
   let extra = useTools ? "" : await contextBlock(options.user);
+  const playbookBodies = history.some((message) => message.role === "user" && /Triage this issue|Draft the release notes|Find related docs/.test(message.content));
+  const context = [
+    options.context?.id ? await agentContextText(options.user, options.context).catch(() => "") : "",
+    await playbookContext(options.user, playbookBodies || Boolean(options.context?.id)).catch(() => ""),
+  ].filter(Boolean).join("\n\n");
   const transcript = history;
   for (let iteration = 0; iteration < 6; iteration += 1) {
     if (options.signal.aborted) return;
     const forceText = iteration === 5;
+    const system = [SYSTEM, context, extra].filter(Boolean).join("\n\n");
     const result = await completeChat({
       provider: options.provider,
-      system: extra ? `${SYSTEM}\n\n${extra}` : SYSTEM,
+      system,
       messages: transcript,
       tools: useTools && !forceText,
+      writes: !options.readOnly,
       signal: options.signal,
       onText: (text) => options.emit("delta", { text }),
     });
@@ -77,7 +96,21 @@ export async function streamAgentChat(options: {
       }
       let tool: { name: string; label: string; data: unknown };
       try {
-        tool = await runAgentTool(options.user, call.name, args);
+        if (isForbiddenAgentTool(call.name) || (options.readOnly && call.name.startsWith("propose_"))) {
+          tool = { name: call.name, label: "Refused", data: { error: "An agent cannot complete, cancel, or reassign an issue." } };
+        } else if (call.name === "search_knowledge") {
+          try {
+            const hits = await searchKnowledge(argText(args), options.user.id);
+            tool = { name: call.name, label: `Searched knowledge · ${hits.length}`, data: { hits } };
+          } catch (error) {
+            tool = { name: call.name, label: "Knowledge search unavailable", data: { error: error instanceof Error ? error.message : "Knowledge search is unavailable.", hits: [] } };
+          }
+        } else if (call.name.startsWith("propose_")) {
+          const proposed = await proposeAgentAction({ userId: options.user.id, threadId: options.threadId, name: call.name, args: args as Record<string, unknown> });
+          tool = { name: call.name, ...proposed };
+        } else {
+          tool = await runAgentTool(options.user, call.name, args);
+        }
       } catch {
         tool = { name: call.name, label: "Tool failed", data: { error: "The tool failed." } };
       }

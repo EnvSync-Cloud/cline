@@ -105,6 +105,8 @@ export const INBOX_NOTIFICATION_TYPES = [
   "pr_linked",
   "team_update",
   "webhook_event",
+  "release_ready",
+  "agent_approval",
 ] as const;
 export type InboxNotificationType = (typeof INBOX_NOTIFICATION_TYPES)[number];
 
@@ -188,6 +190,9 @@ export function clineLinkMarker(issueKey: string): string {
   return `${CLINE_LINK_MARKER_PREFIX}${issueKey} -->`;
 }
 
+/** Hidden on GitHub. A comment that contains it is the app's own reply and is not a new command. */
+export const GITHUB_COMMAND_MARKER = "<!-- cline-command -->";
+
 export const CUSTOM_EMOJI_SHORTCODE = /^[a-z0-9_]+$/;
 export const MAX_CUSTOM_EMOJI_BYTES = 128 * 1024;
 
@@ -213,10 +218,10 @@ export type PublishTarget = (typeof PUBLISH_TARGETS)[number];
 
 export const ISSUE_KEY_PREFIX = "CLN";
 
-export const RELATION_TYPES = ["related", "blocks"] as const;
+export const RELATION_TYPES = ["related", "blocks", "duplicate"] as const;
 export type RelationType = (typeof RELATION_TYPES)[number];
 
-export const RELATION_VIEWS = ["related", "blocks", "blocked_by"] as const;
+export const RELATION_VIEWS = ["related", "blocks", "blocked_by", "duplicate", "duplicated_by"] as const;
 export type RelationView = (typeof RELATION_VIEWS)[number];
 
 export const ESTIMATE_SCALES = ["none", "points", "fibonacci", "tshirt", "linear"] as const;

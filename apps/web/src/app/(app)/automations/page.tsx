@@ -18,6 +18,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
       <AutomationToggles
         branchAutoLink={settings.branchAutoLink}
         repoSyncEnabled={settings.repoSyncEnabled}
+        githubAskEnabled={settings.githubAskEnabled}
         isAdmin={session.user.role === "admin"}
         discordHooks={enabledHooks}
         syncingRepos={syncing}

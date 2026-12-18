@@ -23,6 +23,8 @@ export type WorkspaceSettingsRecord = {
   releaseDefaults: { status: string };
   sessionTtlSeconds: number | null;
   allowMemberApiKeys: boolean;
+  githubAskEnabled: boolean;
+  githubAskUserId: string | null;
   updatedAt: string;
 };
 
@@ -42,6 +44,8 @@ const FALLBACK: WorkspaceSettingsRecord = {
   releaseDefaults: { status: "unreleased" },
   sessionTtlSeconds: null,
   allowMemberApiKeys: true,
+  githubAskEnabled: false,
+  githubAskUserId: null,
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -73,6 +77,8 @@ function toRecord(row: typeof workspaceSettings.$inferSelect): WorkspaceSettings
     releaseDefaults: row.releaseDefaults ?? { status: "unreleased" },
     sessionTtlSeconds: row.sessionTtlSeconds,
     allowMemberApiKeys: row.allowMemberApiKeys,
+    githubAskEnabled: row.githubAskEnabled,
+    githubAskUserId: row.githubAskUserId,
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -203,6 +209,24 @@ export async function updateWorkspaceSettings(patch: WorkspaceSettingsPatch): Pr
         updatedAt: new Date(),
       },
     })
+    .returning();
+  if (!row) throw new Error("Failed to save workspace settings");
+  await invalidateSettings();
+  return toRecord(row);
+}
+
+/** Turns GitHub /ask on for the admin who enabled it. Their agent provider answers, read-only. */
+export async function setGithubAskEnabled(enabled: boolean, userId: string | null): Promise<WorkspaceSettingsRecord> {
+  await readRow();
+  const [row] = await getDb()
+    .update(workspaceSettings)
+    .set({
+      githubAskEnabled: enabled,
+      githubAskUserId: enabled ? userId : null,
+      updatedBy: userId,
+      updatedAt: new Date(),
+    })
+    .where(eq(workspaceSettings.id, 1))
     .returning();
   if (!row) throw new Error("Failed to save workspace settings");
   await invalidateSettings();

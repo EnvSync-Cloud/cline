@@ -2,7 +2,7 @@ import type { RbacRole } from "@cline/config";
 import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "../client.js";
 import { docPermissions, docs, folders, users } from "../schema/index.js";
-import type { DocRecord, FolderRecord, PermissionRecord } from "../view.js";
+import { normalizeDocProperties, type DocRecord, type FolderRecord, type PermissionRecord } from "../view.js";
 
 function toDoc(row: typeof docs.$inferSelect): DocRecord {
   return {
@@ -20,6 +20,7 @@ function toDoc(row: typeof docs.$inferSelect): DocRecord {
     teamId: row.teamId,
     projectId: row.projectId,
     ownerId: row.ownerId,
+    properties: normalizeDocProperties(row.properties),
   };
 }
 
@@ -37,7 +38,7 @@ function toFolder(row: typeof folders.$inferSelect): FolderRecord {
 
 type Grant = { docId: string | null; folderId: string | null; role: RbacRole };
 
-function roleFromMemory(docId: string, userId: string, isAdmin: boolean, docById: Map<string, DocRecord>, folderById: Map<string, FolderRecord>, grants: Grant[]): RbacRole | null {
+function roleFromMemory(docId: string, isAdmin: boolean, docById: Map<string, DocRecord>, folderById: Map<string, FolderRecord>, grants: Grant[]): RbacRole | null {
   if (isAdmin) return "owner";
   const doc = docById.get(docId);
   if (!doc || doc.kind !== "page" && doc.kind !== "issue_description") return null;
@@ -78,7 +79,6 @@ export async function effectiveDocRole(docId: string, userId: string): Promise<R
   const folderById = new Map(allFolders.map((row) => [row.id, toFolder(row)]));
   return roleFromMemory(
     docId,
-    userId,
     false,
     docById,
     folderById,
@@ -98,7 +98,7 @@ export async function listVisibleTree(userId: string) {
   const grants = permissionRows.map((row) => ({ docId: row.docId, folderId: row.folderId, role: row.role }));
   const visibleDocs = pageRows
     .map((row) => toDoc(row))
-    .filter((doc) => roleFromMemory(doc.id, userId, Boolean(isAdmin), docById, folderById, grants));
+    .filter((doc) => roleFromMemory(doc.id, Boolean(isAdmin), docById, folderById, grants));
   const visibleDocFolderIds = new Set(visibleDocs.map((doc) => doc.folderId).filter((id): id is string => Boolean(id)));
   const visibleFolders = folderRows.map((row) => toFolder(row)).filter((folder) => {
     if (isAdmin) return true;
@@ -178,24 +178,6 @@ export async function createFolder(input: { name: string; parentId?: string | nu
     .returning();
   if (!folder) throw new Error("Failed to create the folder");
   return toFolder(folder);
-}
-
-export async function reorderDoc(id: string, beforeId: string | null, afterId: string | null) {
-  const db = getDb();
-  const { generateKeyBetween } = await import("@cline/helpers");
-  const before = beforeId ? await db.select({ rank: docs.rank }).from(docs).where(eq(docs.id, beforeId)).limit(1) : [];
-  const after = afterId ? await db.select({ rank: docs.rank }).from(docs).where(eq(docs.id, afterId)).limit(1) : [];
-  const rank = generateKeyBetween(before[0]?.rank ?? null, after[0]?.rank ?? null);
-  await db.update(docs).set({ rank, updatedAt: new Date() }).where(eq(docs.id, id));
-}
-
-export async function reorderFolder(id: string, beforeId: string | null, afterId: string | null) {
-  const db = getDb();
-  const { generateKeyBetween } = await import("@cline/helpers");
-  const before = beforeId ? await db.select({ rank: folders.rank }).from(folders).where(eq(folders.id, beforeId)).limit(1) : [];
-  const after = afterId ? await db.select({ rank: folders.rank }).from(folders).where(eq(folders.id, afterId)).limit(1) : [];
-  const rank = generateKeyBetween(before[0]?.rank ?? null, after[0]?.rank ?? null);
-  await db.update(folders).set({ rank, updatedAt: new Date() }).where(eq(folders.id, id));
 }
 
 async function assertNoDocCycle(docId: string, parentId: string | null) {

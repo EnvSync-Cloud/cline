@@ -1,6 +1,11 @@
-import { cn } from "@cline/ui";
+"use client";
+
+import { linkReviewAction } from "@/lib/actions";
+import { cn, toast } from "@cline/ui";
 import { ChevronDown, ExternalLink, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Crumb, Initials, PillTab, SubHeader, TopBar, ghostButtonClass, shortDate } from "@/components/linear/chrome";
 
 export type ReviewRow = {
@@ -12,7 +17,7 @@ export type ReviewRow = {
   url: string | null;
   authorLogin: string | null;
   reviewerLogins: string[];
-  issueId: string;
+  issueId: string | null;
   lastSyncedAt: string | null;
 };
 
@@ -32,7 +37,21 @@ function PrIcon({ state, className }: { state: ReviewRow["state"]; className?: s
   return <GitPullRequest className={cn("h-3.5 w-3.5 text-[#4cb782]", className)} />;
 }
 
-export function ReviewsView({ tab, rows, selected, issue, hasLogin }: { tab: "created" | "review"; rows: ReviewRow[]; selected: ReviewRow | null; issue: { id: string; title: string } | null; hasLogin: boolean }) {
+export function ReviewsView({
+  tab,
+  rows,
+  selected,
+  issue,
+  hasLogin,
+  warning,
+}: {
+  tab: "created" | "review";
+  rows: ReviewRow[];
+  selected: ReviewRow | null;
+  issue: { id: string; title: string } | null;
+  hasLogin: boolean;
+  warning?: string | null;
+}) {
   const base = tab === "review" ? "/reviews?tab=review" : "/reviews";
   const sep = tab === "review" ? "&" : "?";
   return (
@@ -51,6 +70,7 @@ export function ReviewsView({ tab, rows, selected, issue, hasLogin }: { tab: "cr
             </PillTab>
           </SubHeader>
           <div className="min-h-0 flex-1 overflow-y-auto">
+            {warning && hasLogin && rows.length > 0 ? <p className="border-b border-border/40 px-4 py-2 text-[12px] leading-5 text-muted-foreground">{warning}</p> : null}
             {!hasLogin ? (
               <p className="px-4 py-6 text-muted-foreground">
                 <Link href="/settings/integrations/github" className="text-foreground hover:underline">
@@ -59,7 +79,10 @@ export function ReviewsView({ tab, rows, selected, issue, hasLogin }: { tab: "cr
                 to see pull requests
               </p>
             ) : rows.length === 0 ? (
-              <p className="px-4 py-6 text-muted-foreground">No pull requests</p>
+              <div className="px-4 py-6 text-muted-foreground">
+                <p>No pull requests</p>
+                {warning ? <p className="mt-2 text-[12px] leading-5">{warning}</p> : null}
+              </div>
             ) : null}
             {GROUPS.map((group) => {
               const items = rows.filter((row) => row.state === group.state);
@@ -138,7 +161,7 @@ export function ReviewsView({ tab, rows, selected, issue, hasLogin }: { tab: "cr
                     {issue.title}
                   </Link>
                 ) : (
-                  <span className="text-muted-foreground">No linked issue</span>
+                  <LinkPull row={selected} />
                 )}
               </RailRow>
               <RailRow label="Reviewers">
@@ -159,10 +182,53 @@ export function ReviewsView({ tab, rows, selected, issue, hasLogin }: { tab: "cr
             </aside>
           </div>
         ) : (
-          <div className="flex flex-1 items-center justify-center text-muted-foreground">{hasLogin ? "Select a pull request" : null}</div>
+          <div className="flex flex-1 items-center justify-center text-muted-foreground">{hasLogin && rows.length > 0 ? "Select a pull request" : null}</div>
         )}
       </div>
     </section>
+  );
+}
+
+function LinkPull({ row }: { row: ReviewRow }) {
+  const router = useRouter();
+  const [key, setKey] = useState("");
+  const [pending, setPending] = useState(false);
+  return (
+    <form
+      className="flex min-w-0 flex-1 flex-col gap-1.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const issueKey = key.trim();
+        if (!issueKey || pending) return;
+        setPending(true);
+        void linkReviewAction({
+          repo: row.repo,
+          number: row.number,
+          title: row.title,
+          url: row.url,
+          state: row.state,
+          authorLogin: row.authorLogin,
+          issueKey,
+        })
+          .then(() => {
+            setKey("");
+            toast("Linked", `${row.repo} #${row.number} resolves ${issueKey}`);
+            router.refresh();
+          })
+          .catch((error: unknown) => toast("Could not link", error instanceof Error ? error.message : "Could not link."))
+          .finally(() => setPending(false));
+      }}
+    >
+      <span className="text-muted-foreground">No linked issue</span>
+      <input
+        id="review-link"
+        value={key}
+        onChange={(event) => setKey(event.target.value)}
+        placeholder="CLN-123"
+        aria-label="Issue key"
+        className="h-7 rounded-md border border-border bg-card px-2 text-[12px] text-foreground"
+      />
+    </form>
   );
 }
 

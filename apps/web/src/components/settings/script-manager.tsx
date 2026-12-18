@@ -1,7 +1,7 @@
 "use client";
 
 import { bindDeployScriptAction, deleteDeployScriptAction, saveDeployScriptAction, testDeployScriptAction, unbindDeployScriptAction } from "@/lib/actions";
-import type { DeployBindingRecord, DeployRunRecord, DeployScriptRecord, TeamItem, WorkflowRecord } from "@cline/db";
+import type { DeployBindingRecord, DeployRunRecord, DeployScriptRecord, WorkflowRecord } from "@cline/db";
 import { cn, toast } from "@cline/ui";
 import { ChevronRight, FlaskConical, Pencil, Plus, Terminal, Trash2, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -16,13 +16,11 @@ export function ScriptManager({
   bindings,
   runs,
   workflows,
-  teams,
 }: {
   scripts: DeployScriptRecord[];
   bindings: DeployBindingRecord[];
   runs: DeployRunRecord[];
   workflows: WorkflowRecord[];
-  teams: TeamItem[];
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft | null>(null);

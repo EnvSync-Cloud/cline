@@ -22,6 +22,8 @@ export type NotificationDraft = {
   eventId?: string | null;
   payload?: Record<string, unknown>;
   isPriority?: boolean;
+  /** Confirmation cards stay in the inbox even when team updates are muted. */
+  forceInApp?: boolean;
 };
 
 export type InboxItem = {
@@ -87,7 +89,9 @@ export async function createNotifications(drafts: NotificationDraft[]): Promise<
       tz: settings?.quietTz ?? null,
     };
     const digest = (settings?.digest ?? "off") as DigestFrequency;
-    const plan = resolveDelivery({ toggles: togglesFor(prefRows, event), quiet, digest });
+    const plan = draft.forceInApp
+      ? { channels: ["in_app" as const], digestChannels: [], deferUntil: null }
+      : resolveDelivery({ toggles: togglesFor(prefRows, event), quiet, digest });
     if (plan.channels.length === 0 && plan.digestChannels.length === 0) continue;
     if (draft.eventId) {
       const [existing] = await db
@@ -392,7 +396,7 @@ export async function notifyMentions(input: { body: string; actorId: string; iss
   );
 }
 
-export async function listDueDigestUsers(now = new Date()): Promise<{ userId: string; digest: DigestFrequency; hour: number; weekday: number; tz: string | null }[]> {
+export async function listDueDigestUsers(): Promise<{ userId: string; digest: DigestFrequency; hour: number; weekday: number; tz: string | null }[]> {
   const rows = await getDb()
     .select({
       userId: userNotificationSettings.userId,

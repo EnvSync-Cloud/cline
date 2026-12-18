@@ -4,12 +4,15 @@ import type { RbacRole } from "@cline/config";
 import {
   createDocComment,
   createFolder,
+  addDocLink,
   createPage,
+  deletePage,
   effectiveDocRole,
   listFolderPermissions,
   moveDoc,
   moveFolder,
   publishDocSnapshot,
+  refreshPublishedDoc,
   renameFolder,
   resolveDocComment,
   setDocPermission,
@@ -17,16 +20,23 @@ import {
   setFolderIcon,
   setFolderPermission,
   setFolderRestricted,
+  getDocById,
+  dismissRelation,
+  getIssueByKey,
+  removeDocLink,
   unpublishDoc,
   saveYjsSnapshot,
   updateDoc,
+  updateDocProperties,
+  type DocLinkTarget,
+  type DocProperties,
   type DocRecord,
 } from "@cline/db";
 import { extractPlainText } from "@cline/helpers";
 import { revalidatePath } from "next/cache";
 import { captureServerEvent } from "../analytics/server";
 import { getSession } from "../auth";
-import { actorId, audit } from "../action-context";
+import { actor, actorId, audit } from "../action-context";
 
 async function requireDocRole(docId: string, minimum: RbacRole) {
   const userId = await actorId();
@@ -34,6 +44,68 @@ async function requireDocRole(docId: string, minimum: RbacRole) {
   const rank: Record<RbacRole, number> = { viewer: 1, commenter: 2, editor: 3, owner: 4 };
   if (!role || rank[role] < rank[minimum]) throw new Error("You do not have access to this document");
   return { userId, role };
+}
+
+export async function deleteDocAction(id: string) {
+  const user = await actor();
+  const role = await effectiveDocRole(id, user.id);
+  if (user.role !== "admin" && role !== "owner") throw new Error("Only the owner can delete this document.");
+  const existing = await getDocById(id);
+  const removed = await deletePage(id);
+  if (!removed) throw new Error("Document not found.");
+  await audit("doc.deleted", "doc", id, { title: removed.title });
+  revalidatePath("/docs");
+  return { id: removed.id, title: removed.title, folderId: existing?.folderId ?? null };
+}
+
+export async function updateDocPropertiesAction(id: string, patch: Partial<DocProperties>) {
+  const { userId } = await requireDocRole(id, "editor");
+  const doc = await updateDocProperties(id, patch, userId);
+  if (!doc) throw new Error("Document not found.");
+  await audit("doc.properties", "doc", id, {});
+  revalidatePath(`/docs/${id}`);
+  return doc.properties;
+}
+
+export async function addDocLinkAction(docId: string, targetType: DocLinkTarget, targetId: string) {
+  await requireDocRole(docId, "editor");
+  let id = targetId.trim();
+  if (targetType === "issue" && !/^[0-9a-f-]{36}$/i.test(id)) {
+    const issue = await getIssueByKey(id);
+    if (!issue) throw new Error("No issue matches that key.");
+    id = issue.id;
+  }
+  const link = await addDocLink(docId, targetType, id);
+  if (!link) throw new Error("Could not save that relation.");
+  await refreshPublishedDoc(docId);
+  await audit("doc.linked", "doc", docId, { targetType, targetId: id });
+  revalidatePath(`/docs/${docId}`);
+  return link;
+}
+
+export async function removeDocLinkAction(docId: string, linkId: string) {
+  await requireDocRole(docId, "editor");
+  await removeDocLink(docId, linkId);
+  await refreshPublishedDoc(docId);
+  await audit("doc.unlinked", "doc", docId, { linkId });
+  revalidatePath(`/docs/${docId}`);
+}
+
+export async function dismissRelationAction(docId: string, targetType: DocLinkTarget, targetId: string) {
+  await requireDocRole(docId, "editor");
+  if (!/^[0-9a-f-]{36}$/i.test(targetId)) throw new Error("Unknown related item.");
+  await dismissRelation("doc", docId, targetType, targetId);
+  revalidatePath(`/docs/${docId}`);
+}
+
+export async function createMeetingNoteAction(): Promise<DocRecord> {
+  const user = await actor();
+  const doc = await createPage({ title: "Meeting note", createdBy: user.id, ownerId: user.id });
+  const today = new Date().toISOString().slice(0, 10);
+  await updateDocProperties(doc.id, { date: today, status: "draft", attendeeIds: [user.id], context: "" }, user.id);
+  await audit("doc.created", "doc", doc.id, { title: doc.title, meeting: true });
+  revalidatePath("/docs");
+  return doc;
 }
 
 export async function createDocAction(

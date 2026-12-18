@@ -1,7 +1,6 @@
 import {
   DEFAULT_TEAM_INHERIT,
   ESTIMATE_SCALES,
-  MAX_TEAM_DEPTH,
   TEAM_KEY_REGEX,
   TEAM_VISIBILITY,
   type EstimateScale,

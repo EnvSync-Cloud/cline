@@ -1,4 +1,4 @@
-import { clineLinkMarker } from "@cline/config";
+import { clineLinkMarker, GITHUB_COMMAND_MARKER } from "@cline/config";
 
 type GithubResult<T> = { ok: true; data: T } | { ok: false; skipped?: string; error: string };
 
@@ -101,6 +101,16 @@ export async function upsertLinkComment(input: {
   return { ok: true, data: { id: String(created.data.id) } };
 }
 
+export async function postIssueComment(token: string, fullName: string, number: number, body: string): Promise<GithubResult<{ id: string }>> {
+  const created = await gh<{ id?: number }>(token, `/repos/${fullName}/issues/${number}/comments`, {
+    method: "POST",
+    body: JSON.stringify({ body: `${GITHUB_COMMAND_MARKER}\n${body}` }),
+  });
+  if (!created.ok) return created;
+  if (!created.data?.id) return { ok: false, error: "GitHub did not return a comment id" };
+  return { ok: true, data: { id: String(created.data.id) } };
+}
+
 export async function createRemoteTag(token: string, fullName: string, tag: string, sha: string): Promise<GithubResult<unknown>> {
   const created = await gh(token, `/repos/${fullName}/git/refs`, {
     method: "POST",
@@ -115,6 +125,80 @@ export async function createRemoteRelease(token: string, fullName: string, input
     method: "POST",
     body: JSON.stringify({ tag_name: input.tag, name: input.name, body: input.body, target_commitish: input.sha || undefined }),
   });
+}
+
+export type RemotePull = {
+  repo: string;
+  number: string;
+  title: string;
+  state: "open" | "draft" | "merged" | "closed";
+  url: string;
+  authorLogin: string | null;
+  reviewerLogins: string[];
+  roles: Array<"author" | "reviewer">;
+};
+
+type PullSearchItem = {
+  number?: number;
+  title?: string;
+  state?: string;
+  html_url?: string;
+  draft?: boolean;
+  user?: { login?: string };
+  repository_url?: string;
+  pull_request?: { merged_at?: string | null; html_url?: string };
+};
+
+export function remotePullFromSearch(item: PullSearchItem, role: "author" | "reviewer", login: string): RemotePull | null {
+  const repoMatch = /\/repos\/([^/]+\/[^/]+)$/.exec(item.repository_url ?? "");
+  if (!repoMatch || !item.number) return null;
+  const merged = Boolean(item.pull_request?.merged_at);
+  const state = item.draft ? "draft" : merged ? "merged" : item.state === "closed" ? "closed" : "open";
+  const author = item.user?.login ?? null;
+  const reviewers = role === "reviewer" && login ? [login] : [];
+  return {
+    repo: repoMatch[1] ?? "",
+    number: String(item.number),
+    title: item.title?.trim() || `Pull request #${item.number}`,
+    state,
+    url: item.html_url || item.pull_request?.html_url || `https://github.com/${repoMatch[1]}/pull/${item.number}`,
+    authorLogin: author,
+    reviewerLogins: reviewers,
+    roles: [role],
+  };
+}
+
+function mergePulls(pulls: RemotePull[]): RemotePull[] {
+  const byKey = new Map<string, RemotePull>();
+  for (const pull of pulls) {
+    const key = `${pull.repo}#${pull.number}`;
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, pull);
+      continue;
+    }
+    const roles = [...new Set([...existing.roles, ...pull.roles])];
+    const reviewerLogins = [...new Set([...existing.reviewerLogins, ...pull.reviewerLogins])];
+    byKey.set(key, { ...existing, roles, reviewerLogins, title: existing.title || pull.title });
+  }
+  return [...byKey.values()];
+}
+
+/** Pull requests the login authored or was asked to review. */
+export async function searchPullsForLogin(token: string, login: string): Promise<GithubResult<RemotePull[]>> {
+  const name = login.trim().replace(/^@/, "");
+  if (!/^[A-Za-z0-9-]+$/.test(name)) return { ok: false, error: "GitHub login is not valid" };
+  const queries = [`is:pr author:${name}`, `is:pr review-requested:${name}`] as const;
+  const roles = ["author", "reviewer"] as const;
+  const batches = await Promise.all(
+    queries.map((query, index) =>
+      gh<{ items?: PullSearchItem[] }>(token, `/search/issues?q=${encodeURIComponent(query)}&per_page=50&sort=updated`).then((result) => ({ result, role: roles[index]! })),
+    ),
+  );
+  const failed = batches.find((batch) => !batch.result.ok);
+  if (failed && !failed.result.ok) return failed.result;
+  const pulls = batches.flatMap((batch) => (batch.result.ok ? (batch.result.data?.items ?? []).map((item) => remotePullFromSearch(item, batch.role, name)) : []));
+  return { ok: true, data: mergePulls(pulls.filter((pull): pull is RemotePull => Boolean(pull))) };
 }
 
 export async function defaultBranchSha(token: string, fullName: string, branch: string): Promise<GithubResult<string>> {

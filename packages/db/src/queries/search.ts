@@ -88,7 +88,7 @@ function issueHit(row: Record<string, unknown>, score = 0): SearchHit {
   return {
     id: text(row, "id"),
     title: text(row, "title"),
-    snippet: "",
+    snippet: text(row, "snippet"),
     kind: "issue",
     score,
     key: displayIssueKey({ number, teamKey: teamKey || null, teamNumber: teamNumber && Number.isFinite(teamNumber) ? teamNumber : null }),
@@ -98,12 +98,15 @@ function issueHit(row: Record<string, unknown>, score = 0): SearchHit {
 async function searchIssuesLike(query: string): Promise<SearchHit[]> {
   const pattern = `%${escapeLike(query)}%`;
   const result = await getDb().execute(sql`
-    select i.id::text as id, i.title, i.number::text as number, i.team_number::text as team_number, t.key as team_key
+    select i.id::text as id, i.title, i.number::text as number, i.team_number::text as team_number, t.key as team_key,
+      left(coalesce(nullif(i.description, ''), i.comment_text), 180) as snippet
     from issues i
     left join teams t on t.id = i.team_id
     where i.trashed_at is null
       and (
         i.title ilike ${pattern}
+        or i.description ilike ${pattern}
+        or i.comment_text ilike ${pattern}
         or (coalesce(t.key, 'CLN') || '-' || i.number::text) ilike ${pattern}
         or (coalesce(t.key, 'CLN') || '-' || coalesce(i.team_number, i.number)::text) ilike ${pattern}
       )
@@ -144,10 +147,13 @@ function mergeHits(primary: SearchHit[], extra: SearchHit[]): SearchHit[] {
 async function searchIssues(query: string): Promise<SearchHit[]> {
   try {
     const result = await getDb().execute(sql`
-      select i.id::text as id, i.title, i.number::text as number, i.team_number::text as team_number, t.key as team_key, pdb.score(i.id) as score
+      select i.id::text as id, i.title, i.number::text as number, i.team_number::text as team_number, t.key as team_key,
+        pdb.score(i.id) as score,
+        coalesce(pdb.snippet(i.description), pdb.snippet(i.comment_text), left(i.description, 180), '') as snippet
       from issues i
       left join teams t on t.id = i.team_id
-      where i.trashed_at is null and i.title ||| ${query}
+      where i.trashed_at is null
+        and (i.title ||| ${query} or i.description ||| ${query} or i.comment_text ||| ${query})
       order by score desc, i.number desc
       limit 15
     `);

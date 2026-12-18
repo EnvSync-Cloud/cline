@@ -11,6 +11,7 @@ import { useState, type ReactNode } from "react";
 export function AutomationToggles({
   branchAutoLink,
   repoSyncEnabled,
+  githubAskEnabled = false,
   isAdmin,
   discordHooks = 0,
   syncingRepos = 0,
@@ -18,6 +19,7 @@ export function AutomationToggles({
 }: {
   branchAutoLink: boolean;
   repoSyncEnabled: boolean;
+  githubAskEnabled?: boolean;
   isAdmin: boolean;
   discordHooks?: number;
   syncingRepos?: number;
@@ -26,7 +28,7 @@ export function AutomationToggles({
   const router = useRouter();
   const [pending, setPending] = useState(false);
 
-  async function toggle(patch: { branchAutoLink?: boolean; repoSyncEnabled?: boolean }) {
+  async function toggle(patch: { branchAutoLink?: boolean; repoSyncEnabled?: boolean; githubAskEnabled?: boolean }) {
     setPending(true);
     try {
       await setAutomationAction(patch);
@@ -46,6 +48,13 @@ export function AutomationToggles({
         title="Branch auto-link"
         flow={[<GitPullRequest key="a" className="h-3.5 w-3.5" />, "Branch or PR named with an issue key", <Link2 key="b" className="h-3.5 w-3.5" />, "Link to issue"]}
         control={<Switch checked={branchAutoLink} disabled={!isAdmin || pending} onCheckedChange={(checked) => void toggle({ branchAutoLink: checked })} label="Branch auto-link" />}
+      />
+      <Row
+        icon={<MessageSquare className="h-3.5 w-3.5" />}
+        color="#f2c94c"
+        title="GitHub /ask"
+        flow={[<Github key="a" className="h-3.5 w-3.5" />, "Comment starts with /ask", <MessageSquare key="b" className="h-3.5 w-3.5" />, "Read-only reply"]}
+        control={<Switch checked={githubAskEnabled} disabled={!isAdmin || pending} onCheckedChange={(checked) => void toggle({ githubAskEnabled: checked })} label="GitHub /ask" />}
       />
       <Row
         icon={<RefreshCw className="h-3.5 w-3.5" />}

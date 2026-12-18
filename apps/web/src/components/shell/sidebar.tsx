@@ -42,6 +42,7 @@ export function writeSidebarState(state: SidebarState) {
 
 const MORE = [
   ["/initiatives", "Initiatives"],
+  ["/roadmap", "Roadmap"],
   ["/cycles", "Cycles"],
   ["/releases", "Releases"],
   ["/settings/issues/labels", "Labels"],

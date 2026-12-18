@@ -6,15 +6,23 @@ import { installationToken } from "./github-app.js";
 export * from "./github-app.js";
 export * from "./github-oauth.js";
 
-/** Prefers the org GitHub App installation token, then falls back to a stored workspace token. */
-export async function workspaceGithubToken(): Promise<string | null> {
-  const appToken = await installationToken();
-  if (appToken) return appToken;
-  const row = await getIntegration("github", "workspace");
+function readToken(row: { accessEnc: string | null; status: string } | null | undefined): string | null {
   if (!row?.accessEnc || row.status === "disconnected") return null;
   try {
     return decryptSecret(row.accessEnc);
   } catch {
     return null;
   }
+}
+
+/** Personal OAuth or manual token for this member, when one is stored. */
+export async function userGithubToken(userId: string): Promise<string | null> {
+  return readToken(await getIntegration("github", "user", userId));
+}
+
+/** Prefers the org GitHub App installation token, then falls back to a stored workspace token. */
+export async function workspaceGithubToken(): Promise<string | null> {
+  const appToken = await installationToken();
+  if (appToken) return appToken;
+  return readToken(await getIntegration("github", "workspace"));
 }

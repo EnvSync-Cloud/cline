@@ -26,6 +26,7 @@ import { registerIntegrationTools } from "./integration-tools.js";
 import { registerSecurityTools } from "./security-tools.js";
 import { registerAgentPlatformTools } from "./agent-platform-tools.js";
 import { registerAnalyticsTools } from "./analytics-tools.js";
+import { registerKnowledgeTools } from "./knowledge-tools.js";
 import { registerAgentTools } from "./agent-tools.js";
 import { registerObservabilityTools } from "./observability-tools.js";
 import { registerUsageExportTools } from "./usage-export-tools.js";
@@ -233,6 +234,7 @@ function createMcpServer() {
   registerAgentPlatformTools(server);
   registerUsageExportTools(server);
   registerAnalyticsTools(server);
+  registerKnowledgeTools(server);
   registerObservabilityTools(server);
   registerAgentTools(server);
   return server;

@@ -18,6 +18,7 @@ import {
   saveProjectWebhook,
   saveRepo,
   setAnnouncementPinned,
+  setGithubAskEnabled,
   setGithubLogin,
   setProjectWebhookEnabled,
   snoozeNotification,
@@ -197,9 +198,13 @@ export async function testDiscordWebhookAction(id: string) {
   await audit("project.webhook_tested", "project_webhook", id);
 }
 
-export async function setAutomationAction(patch: { branchAutoLink?: boolean; repoSyncEnabled?: boolean }) {
+export async function setAutomationAction(patch: { branchAutoLink?: boolean; repoSyncEnabled?: boolean; githubAskEnabled?: boolean }) {
   const admin = await requireAdmin();
-  await updateWorkspaceSettings({ ...patch, updatedBy: admin.id });
+  if (patch.githubAskEnabled !== undefined) await setGithubAskEnabled(patch.githubAskEnabled, admin.id);
+  const rest: { branchAutoLink?: boolean; repoSyncEnabled?: boolean } = {};
+  if (patch.branchAutoLink !== undefined) rest.branchAutoLink = patch.branchAutoLink;
+  if (patch.repoSyncEnabled !== undefined) rest.repoSyncEnabled = patch.repoSyncEnabled;
+  if (Object.keys(rest).length > 0) await updateWorkspaceSettings({ ...rest, updatedBy: admin.id });
   await audit("automation.updated", "workspace", "settings", patch);
   refresh();
 }

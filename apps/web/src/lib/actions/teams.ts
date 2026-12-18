@@ -2,7 +2,7 @@
 
 import type { EstimateScale, TeamInherit, TeamVisibility } from "@cline/config";
 import { ESTIMATE_SCALES, TEAM_VISIBILITY } from "@cline/config";
-import { addTeamMember, createTeam, moveTeam, removeTeamMember, setTeamMemberRole, updateTeam } from "@cline/db";
+import { addTeamMember, createTeam, moveTeam, removeTeamMember, updateTeam } from "@cline/db";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { audit, requireAdmin } from "../action-context";

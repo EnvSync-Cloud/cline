@@ -14,6 +14,10 @@ export const initiatives = pgTable("initiatives", {
   icon: text("icon"),
   color: text("color").notNull().default("#5e6ad2"),
   publicOnRoadmap: boolean("public_on_roadmap").notNull().default(false),
+  publicSummary: text("public_summary").notNull().default(""),
+  roadmapQuarter: text("roadmap_quarter").notNull().default(""),
+  roadmapBucket: text("roadmap_bucket").notNull().default(""),
+  roadmapColumn: text("roadmap_column").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 });

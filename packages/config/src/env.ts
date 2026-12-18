@@ -106,14 +106,6 @@ export function authSecret(env: Env = getEnv()): string {
   throw new Error("AUTH_SECRET is required when NODE_ENV is production");
 }
 
-export function databaseUrl(env: Env = getEnv()): string {
-  return env.DATABASE_URL;
-}
-
-export function databaseUrlUnpooled(env: Env = getEnv()): string {
-  return env.DATABASE_URL_UNPOOLED || env.DATABASE_URL;
-}
-
 const TRUTHY = new Set(["1", "true", "on", "yes"]);
 
 /** Parses a boolean feature flag value. Empty or unknown values are off. */

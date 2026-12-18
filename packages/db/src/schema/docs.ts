@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, customType, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, customType, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { users } from "./auth.js";
 import { docKindEnum, publishTargetEnum, rbacRoleEnum, visibilityEnum } from "./enums.js";
+import type { DocProperties } from "../view.js";
 import { projects, teams } from "./workspace.js";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -43,6 +44,7 @@ export const docs = pgTable("docs", {
   teamId: uuid("team_id").references(() => teams.id, { onDelete: "set null" }),
   projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
   ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
+  properties: jsonb("properties").$type<DocProperties>().notNull().default({ date: null, attendeeIds: [], status: "", context: "", playbook: false }),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
@@ -75,6 +77,21 @@ export const docYjsSnapshots = pgTable("doc_yjs_snapshots", {
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 });
 
+export const docLinks = pgTable(
+  "doc_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    docId: uuid("doc_id").notNull().references(() => docs.id, { onDelete: "cascade" }),
+    targetType: text("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => ({
+    uniqueTarget: uniqueIndex("doc_links_unique").on(table.docId, table.targetType, table.targetId),
+    target: index("doc_links_target_idx").on(table.targetType, table.targetId),
+  }),
+);
+
 export const docComments = pgTable(
   "doc_comments",
   {
@@ -89,6 +106,22 @@ export const docComments = pgTable(
   },
   (table) => ({
     docBlock: index("doc_comments_doc_block_idx").on(table.docId, table.blockId),
+  }),
+);
+
+export const relationDismissals = pgTable(
+  "relation_dismissals",
+  {
+    sourceType: text("source_type").notNull(),
+    sourceId: uuid("source_id").notNull(),
+    targetType: text("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.sourceType, table.sourceId, table.targetType, table.targetId] }),
+    sourceCheck: check("relation_dismissals_source", sql`${table.sourceType} in ('doc', 'issue')`),
+    targetCheck: check("relation_dismissals_target", sql`${table.targetType} in ('doc', 'issue', 'project', 'release')`),
   }),
 );
 

@@ -244,16 +244,3 @@ export async function runView(viewId: string, actorId: string, actorRole: "admin
   }));
 }
 
-export async function visibleViews(actorId: string, actorRole: "admin" | "member"): Promise<ViewItem[]> {
-  const views = await listViews();
-  const visible: ViewItem[] = [];
-  for (const view of views) {
-    try {
-      await assertCanReadView(view, actorId, actorRole);
-      visible.push(view);
-    } catch {
-      continue;
-    }
-  }
-  return visible;
-}

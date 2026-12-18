@@ -873,6 +873,8 @@ export async function transitionIssue(input: {
         await notifyIssue(input.id);
         await notifyIssueAudience({ issueId: input.id, actorId: input.actorId, type: "status_change", title: `Status changed to ${input.state}` }).catch(() => undefined);
         await emitIssueMutation(input.id, input.origin ?? "user");
+        const { refreshReleaseGatesForIssue } = await import("./release-gate.js");
+        await refreshReleaseGatesForIssue(input.id);
       } else if (!enforce) {
         console.warn(`Skipped transition for issue ${input.id}: no status matches ${input.state}`);
       }
@@ -927,6 +929,8 @@ export async function transitionIssue(input: {
     await notifyIssue(input.id);
     await notifyIssueAudience({ issueId: input.id, actorId: input.actorId, type: "status_change", title: `Status changed to ${target.name}` }).catch(() => undefined);
     await emitIssueMutation(input.id, input.origin ?? "user");
+    const { refreshReleaseGatesForIssue } = await import("./release-gate.js");
+    await refreshReleaseGatesForIssue(input.id);
   }
   return getIssueById(input.id);
 }

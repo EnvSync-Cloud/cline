@@ -6,6 +6,7 @@ import type { BoardIssue, IssueCommentRecord } from "../view.js";
 import { listIssueActivity, type IssueActivityRecord } from "./issue-activity.js";
 import { listIssueComments } from "./issue-comments.js";
 import { getIssueById, getIssueByKey, listIssueProjectLinks, listSubIssues, type IssueProjectLink } from "./issues.js";
+import { listDocsForIssue } from "./doc-links.js";
 import { listIssueRelations, type IssueRelationRecord } from "./relations.js";
 import { listIssueResources, type IssueResourceRecord } from "./resources.js";
 import { issueTimeRollup, listIssueTimeEntries, type IssueTimeEntryRecord } from "./time.js";
@@ -34,6 +35,7 @@ export type IssueDetail = {
   time: IssueTimeEntryRecord[];
   rollupSeconds: number;
   feed: IssueFeedItem[];
+  docs: { id: string; title: string; href: string }[];
 };
 
 function isUuid(value: string): boolean {
@@ -85,11 +87,11 @@ export async function listIssueFeed(issueId: string): Promise<IssueFeedItem[]> {
   return items;
 }
 
-export async function getIssueDetail(keyOrId: string): Promise<IssueDetail | null> {
+export async function getIssueDetail(keyOrId: string, userId?: string | null): Promise<IssueDetail | null> {
   const ref = keyOrId.trim();
   const issue = isUuid(ref) ? await getIssueById(ref) : await getIssueByKey(ref);
   if (!issue) return null;
-  const [parent, subIssues, projectLinks, relations, resources, time, feed, scaleRows, rollup] = await Promise.all([
+  const [parent, subIssues, projectLinks, relations, resources, time, feed, scaleRows, rollup, docs] = await Promise.all([
     issue.parentId ? getIssueById(issue.parentId) : Promise.resolve(null),
     listSubIssues(issue.id),
     listIssueProjectLinks(issue.id),
@@ -99,6 +101,7 @@ export async function getIssueDetail(keyOrId: string): Promise<IssueDetail | nul
     listIssueFeed(issue.id),
     issue.teamId ? getDb().select({ estimateScale: teams.estimateScale }).from(teams).where(eq(teams.id, issue.teamId)).limit(1) : Promise.resolve([]),
     issueTimeRollup({ issueId: issue.id }),
+    userId ? listDocsForIssue(issue.id, userId) : Promise.resolve([]),
   ]);
   return {
     issue,
@@ -111,5 +114,6 @@ export async function getIssueDetail(keyOrId: string): Promise<IssueDetail | nul
     time,
     rollupSeconds: rollup.seconds,
     feed,
+    docs,
   };
 }

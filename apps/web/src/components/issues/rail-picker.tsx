@@ -1,6 +1,6 @@
 "use client";
 
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, Popover, PopoverContent, PopoverTrigger, cn } from "@cline/ui";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, Popover, PopoverContent, PopoverTrigger } from "@cline/ui";
 import { useShortcutAction } from "@/lib/shortcuts/events";
 import type { PickerTarget } from "@/lib/shortcuts/definitions";
 import { Check } from "lucide-react";

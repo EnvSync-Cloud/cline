@@ -16,6 +16,7 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "db:migrate": "pnpm --filter @cline/db db:migrate",
+    "index:local": "node packages/config/with-root-env.mjs tsx packages/integrations/src/index-local.ts",
     "db:seed": "pnpm --filter @cline/db db:seed",
     "db:seed:demo": "pnpm --filter @cline/db db:seed:demo",
     "lint": "pnpm -r --if-present lint",

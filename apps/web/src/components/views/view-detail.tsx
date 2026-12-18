@@ -112,7 +112,7 @@ function defaultValue(field: FilterField, view: ViewItem): { op: DraftClause["op
   return { op: "eq", value: "" };
 }
 
-function snapshot(view: ViewItem, name: string, description: string, scope: ViewItem["scope"], teamId: string, layout: Layout, shared: boolean, grouping: Grouping, clauses: DraftClause[]) {
+function snapshot(name: string, description: string, scope: ViewItem["scope"], teamId: string, layout: Layout, shared: boolean, grouping: Grouping, clauses: DraftClause[]) {
   return JSON.stringify({
     name: name.trim(),
     description,
@@ -171,7 +171,7 @@ export function ViewDetail({ data }: { data: ViewDetailData }) {
     setClauses(clausesFromView(view));
   }, [data.rows, view]);
 
-  const dirty = snapshot(view, name, description, scope, teamId, layout, shared, grouping, clauses) !== snapshot(view, view.name, view.description, view.scope, view.teamId ?? "", view.layout, view.shared, groupingOf(view), savedClauses);
+  const dirty = snapshot(name, description, scope, teamId, layout, shared, grouping, clauses) !== snapshot(view.name, view.description, view.scope, view.teamId ?? "", view.layout, view.shared, groupingOf(view), savedClauses);
 
   const lookup = useMemo(() => {
     const map = new Map<string, ViewListRow>();

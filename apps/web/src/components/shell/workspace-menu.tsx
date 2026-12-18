@@ -79,7 +79,8 @@ export function WorkspaceMenu({
     <ClineMark className="h-5 w-5" />
   );
   return (
-    <div data-testid="workspace-block" className={cn("flex h-[52px] shrink-0 items-center gap-1 pt-1", rail ? "justify-center" : "pl-3 pr-2")}>
+    <div data-testid="workspace-block" className={cn("shrink-0", rail ? "flex h-[52px] items-center justify-center pt-1" : "flex flex-col gap-1 px-2 pb-1 pt-2")}>
+      <div className={cn("flex items-center gap-1", rail ? "" : "h-8")}>
       <DropdownMenu>
         <DropdownMenuTrigger className="-ml-1 shrink-0 rounded-md p-1 hover:bg-sidebar-accent" aria-label="Workspace menu">
           {mark}
@@ -114,14 +115,22 @@ export function WorkspaceMenu({
       </DropdownMenu>
       {rail ? null : <NameField name={name} isAdmin={isAdmin} />}
       {rail ? null : (
-        <>
-          <button type="button" aria-label="Search" onClick={onSearch} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground">
-            <Search className="h-3.5 w-3.5" />
-          </button>
-          <button type="button" aria-label="New issue" onClick={onCompose} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar-accent/40 text-foreground/80 shadow-[0_1px_1px_rgba(0,0,0,0.25)] hover:bg-sidebar-accent hover:text-foreground">
-            <PenLine className="h-3.5 w-3.5" />
-          </button>
-        </>
+        <button type="button" aria-label="New issue" onClick={onCompose} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar-accent/40 text-foreground/80 shadow-[0_1px_1px_rgba(0,0,0,0.25)] hover:bg-sidebar-accent hover:text-foreground">
+          <PenLine className="h-3.5 w-3.5" />
+        </button>
+      )}
+      </div>
+      {rail ? null : (
+        <button
+          type="button"
+          aria-label="Search"
+          onClick={onSearch}
+          className="flex h-7 w-full items-center gap-2 rounded-md border border-sidebar-border bg-sidebar-accent/30 px-2 text-[12px] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+        >
+          <Search className="h-3.5 w-3.5 shrink-0" />
+          <span className="min-w-0 flex-1 truncate text-left">Search or jump…</span>
+          <kbd className="shrink-0 font-sans text-[11px] text-muted-foreground/80">⌘K</kbd>
+        </button>
       )}
     </div>
   );

@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request, context: { params: Promise<{ provider: string }> }) {
+export async function GET(_request: Request, context: { params: Promise<{ provider: string }> }) {
   const session = await getSession();
   if (!session || session.user.role !== "admin") return NextResponse.json({ error: "Admin only." }, { status: 403 });
   const { provider } = await context.params;

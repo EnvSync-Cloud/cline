@@ -4,7 +4,9 @@ import { generateKeyBetween, replaceDocumentPlainText } from "@cline/helpers";
 import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
 import { getDb, getDbUnpooled } from "../client.js";
 import { docYjsSnapshots, docs, folders, projects, users } from "../schema/index.js";
-import type { DocListItem, DocRecord } from "../view.js";
+import { normalizeDocProperties, type DocListItem, type DocProperties, type DocRecord } from "../view.js";
+import { refreshPublishedDoc } from "./publish.js";
+import { syncDocIssueLinks } from "./doc-links.js";
 import { noteUsageSoon } from "./usage.js";
 
 async function rememberDocText(docId: string, plainText: string) {
@@ -34,6 +36,7 @@ function toRecord(row: typeof docs.$inferSelect): DocRecord {
     teamId: row.teamId,
     projectId: row.projectId,
     ownerId: row.ownerId,
+    properties: normalizeDocProperties(row.properties),
   };
 }
 
@@ -99,6 +102,18 @@ export async function createPage(input: {
   return toRecord(row);
 }
 
+export async function updateDocProperties(id: string, patch: Partial<DocProperties>, updatedBy?: string | null): Promise<DocRecord | null> {
+  const existing = await getDocById(id);
+  if (!existing || existing.kind !== "page") return null;
+  const next = normalizeDocProperties({ ...existing.properties, ...patch, attendeeIds: patch.attendeeIds ?? existing.properties.attendeeIds });
+  const [row] = await getDb()
+    .update(docs)
+    .set({ properties: next, updatedAt: new Date(), updatedBy: updatedBy ?? null })
+    .where(eq(docs.id, id))
+    .returning();
+  return row ? toRecord(row) : null;
+}
+
 export async function deletePage(id: string): Promise<{ id: string; title: string } | null> {
   const existing = await getDocById(id);
   if (!existing) return null;
@@ -140,6 +155,7 @@ export async function updateDoc(input: { id: string; title?: string; plainText?:
   if (input.plainText !== undefined) {
     await rememberDocText(input.id, input.plainText);
     noteUsageSoon("doc_edits", input.updatedBy ?? null);
+    await linkIssueKeys(input.id, input.plainText);
   }
   const moved = input.folderId !== undefined || input.rank !== undefined;
   void publishWorkspace({ type: moved ? "doc.moved" : "doc.updated", id: input.id });
@@ -161,6 +177,16 @@ export async function saveYjsSnapshot(docId: string, state: Uint8Array, plainTex
   });
   await rememberDocText(docId, plainText);
   noteUsageSoon("doc_edits", null);
+  await linkIssueKeys(docId, plainText);
+}
+
+async function linkIssueKeys(docId: string, plainText: string) {
+  try {
+    const added = await syncDocIssueLinks(docId, plainText);
+    if (added > 0) await refreshPublishedDoc(docId);
+  } catch (error) {
+    console.error("doc issue link sync failed", error);
+  }
 }
 
 export async function loadYjsSnapshot(docId: string): Promise<Uint8Array | null> {

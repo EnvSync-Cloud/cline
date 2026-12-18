@@ -1,12 +1,12 @@
 /**
  * Idempotent end-to-end demo seed: teams, labels, projects, milestones, cycles (+ daily stats), issues,
- * comments, documents, Pulse updates and announcements.
+ * comments, documents, Pulse updates, announcements, and the newer product flows (initiatives, reviews,
+ * releases, roadmap, doc properties, relations, and an agent inbox card).
  *
  *   pnpm db:seed:demo
  *
- * Safety: this script only INSERTS. It never updates or deletes existing rows (users, sessions, OAuth apps,
- * real issues). Every record has a deterministic id derived from a stable key, and rows are checked before
- * insert, so a second run changes nothing. Dates are relative to the first run.
+ * Safety: rows use deterministic ids and are skipped when they already exist. The only updates fill blank
+ * demo fields (a missing GitHub login, an empty roadmap summary) and never rewrite a value you already set.
  */
 import { createHash } from "node:crypto";
 import { categoryToLegacyState } from "@cline/config/constants";
@@ -16,24 +16,38 @@ import { closeDb, getDb } from "./client.js";
 import { migrate } from "./migrate.js";
 import { ensureUpcomingCycles } from "./queries/cycles.js";
 import {
+  agentApprovals,
+  agentMessages,
+  agentThreads,
   announcements,
   boards,
   cycleDailyStats,
   cycles,
   docYjsSnapshots,
+  docLinks,
   docs,
+  externalLinks,
+  initiativeProjects,
+  initiatives,
+  initiativeUpdates,
   issueActivity,
   issueComments,
   issueLabels,
   issueProjects,
+  issueRelations,
   issues,
   labels,
+  notifications,
   projectDailyStats,
   projectMilestones,
   projectStatuses,
   projectTeams,
   projectUpdates,
   projects,
+  publicRoadmaps,
+  releaseIssues,
+  releases,
+  repos,
   teamCycleSettings,
   teamMembers,
   teams,
@@ -43,6 +57,7 @@ import {
   workflows,
   workspaceSettings,
 } from "./schema/index.js";
+import { roadmapViews } from "./schema/roadmap.js";
 import {
   ANNOUNCEMENTS,
   COMMENTS,
@@ -56,7 +71,6 @@ import {
   PROJECT_UPDATES,
   WORKFLOW_NAME,
   WORKFLOW_STATES,
-  type CycleRef,
   type PersonKey,
 } from "./seed-demo-data.js";
 
@@ -568,6 +582,317 @@ async function main(): Promise<void> {
     insertedAnnouncements += 1;
   }
   track("announcements", insertedAnnouncements, ANNOUNCEMENTS.length);
+
+  // ───────── Feature flows: initiatives, reviews, releases, roadmap, docs, agent ─────────
+  const [ownerAccount] = await db.select({ githubLogin: users.githubLogin }).from(users).where(eq(users.id, person.O)).limit(1);
+  let ownerLogin = ownerAccount?.githubLogin?.trim() || "";
+  if (!ownerLogin) {
+    ownerLogin = "demo-owner";
+    await db.update(users).set({ githubLogin: ownerLogin }).where(and(eq(users.id, person.O), sql`${users.githubLogin} is null`));
+  }
+  for (const [key, handle] of [["A", "arjun-demo"], ["M", "maya-demo"], ["S", "sofia-demo"]] as const) {
+    await db.update(users).set({ githubLogin: handle }).where(and(eq(users.id, person[key]), sql`${users.githubLogin} is null`));
+  }
+
+  const initiativeSpecs = [
+    { key: "platform", name: "Ship the platform", status: "active" as const, health: "on_track" as const, owner: "O" as const, projects: ["api", "rtc"], column: "now", quarter: "2026 Q1", summary: "The public API and realtime editing, shipped together.", public: true, target: 40 },
+    { key: "design", name: "Design system adoption", status: "proposed" as const, health: "at_risk" as const, owner: "M" as const, projects: ["ds", "onb"], column: "next", quarter: "2026 Q2", summary: "One visual language across the product and the first-run flow.", public: false, target: 50 },
+    { key: "reliability", name: "Reliability program", status: "completed" as const, health: "on_track" as const, owner: "S" as const, projects: ["rel"], column: "later", quarter: "2025 Q4", summary: "Alerting and the first SLO dashboards.", public: true, target: -4 },
+  ];
+  let insertedInitiatives = 0;
+  for (const spec of initiativeSpecs) {
+    const initiativeId = id(`initiative:${spec.key}`);
+    const inserted = await db
+      .insert(initiatives)
+      .values({
+        id: initiativeId,
+        name: spec.name,
+        description: spec.summary,
+        status: spec.status,
+        health: spec.health,
+        ownerId: person[spec.owner],
+        targetDate: ymdOffset(spec.target),
+        icon: spec.status === "completed" ? "✅" : "◆",
+        color: spec.health === "at_risk" ? "#f2c94c" : "#5e6ad2",
+        publicOnRoadmap: spec.public,
+        publicSummary: spec.summary,
+        roadmapQuarter: spec.quarter,
+        roadmapColumn: spec.column,
+        roadmapBucket: spec.status === "completed" ? "shipped" : "",
+        createdAt: dayAt(-20),
+        updatedAt: dayAt(-1),
+      })
+      .onConflictDoNothing()
+      .returning({ id: initiatives.id });
+    insertedInitiatives += inserted.length;
+    for (const projectKey of spec.projects) {
+      await db.insert(initiativeProjects).values({ initiativeId, projectId: projectIds.get(projectKey)! }).onConflictDoNothing();
+    }
+  }
+  await db
+    .insert(initiativeUpdates)
+    .values({
+      id: id("initiative-update:platform"),
+      initiativeId: id("initiative:platform"),
+      authorId: person.O,
+      health: "on_track",
+      bodyMd: "API beta is out. Realtime offline merge is the remaining risk for this quarter.",
+      createdAt: capNow(dayAt(-2, 11)),
+    })
+    .onConflictDoNothing();
+  track("initiatives", insertedInitiatives, initiativeSpecs.length);
+
+  const roadmapProjects = [
+    { key: "api", column: "now", quarter: "2026 Q1", summary: "A stable API for issues, projects, and cycles.", public: true },
+    { key: "rtc", column: "now", quarter: "2026 Q1", summary: "Multiplayer editing with presence and offline merge.", public: true },
+    { key: "ds", column: "next", quarter: "2026 Q2", summary: "Tokens and components for every Cline surface.", public: false },
+    { key: "rel", column: "later", quarter: "2026 Q3", summary: "SLOs and the first failure drills.", public: true },
+    { key: "onb", column: "next", quarter: "2026 Q2", summary: "A first-run path to the first shipped issue.", public: true },
+  ];
+  for (const spec of roadmapProjects) {
+    await db
+      .update(projects)
+      .set({ publicOnRoadmap: spec.public, publicSummary: spec.summary, roadmapQuarter: spec.quarter, roadmapColumn: spec.column, updatedAt: dayAt(-1) })
+      .where(and(eq(projects.id, projectIds.get(spec.key)!), eq(projects.publicSummary, "")));
+  }
+  await db
+    .update(issues)
+    .set({ publicOnRoadmap: true, publicSummary: "Interactive API reference for every public endpoint.", roadmapQuarter: "2026 Q1", roadmapColumn: "now", updatedAt: dayAt(-1) })
+    .where(and(eq(issues.id, issueIds.get("e04")!), eq(issues.publicSummary, "")));
+
+  const [roadmapRow] = await db.select().from(publicRoadmaps).orderBy(asc(publicRoadmaps.createdAt)).limit(1);
+  if (!roadmapRow) {
+    await db.insert(publicRoadmaps).values({ id: id("roadmap:public"), slug: "roadmap", title: "Cline roadmap", summary: "What we are building, in public.", published: true, createdBy: person.O });
+  } else if (!roadmapRow.published && roadmapRow.summary === "") {
+    await db.update(publicRoadmaps).set({ title: "Cline roadmap", summary: "What we are building, in public.", published: true, updatedAt: new Date() }).where(eq(publicRoadmaps.id, roadmapRow.id));
+  }
+  const [alreadyPublishedView] = await db.select({ id: roadmapViews.id }).from(roadmapViews).where(eq(roadmapViews.published, true)).limit(1);
+  const viewRows = await db
+    .insert(roadmapViews)
+    .values([
+      { id: id("view:engineering"), name: "Engineering", layout: "columns", teamId: teamId("ENG"), published: !alreadyPublishedView, createdBy: person.O },
+      { id: id("view:quarters"), name: "By quarter", layout: "timeline", published: false, createdBy: person.O },
+    ])
+    .onConflictDoNothing()
+    .returning({ id: roadmapViews.id });
+  track("roadmap views", viewRows.length, 2);
+
+  const playbookId = id("doc:playbook-triage");
+  const meetingId = id("doc:meeting-planning");
+  const extraDocs = [
+    {
+      id: playbookId,
+      title: "Triage this issue",
+      icon: "📋",
+      team: "ENG",
+      project: "api",
+      by: "A" as const,
+      body: "When triaging, name the customer impact, a likely owner, and whether it blocks the current cycle. Do not close or reassign the issue yourself.",
+      properties: { date: null, attendeeIds: [], status: "final", context: "Agent playbook", playbook: true },
+    },
+    {
+      id: meetingId,
+      title: "Sprint planning notes",
+      icon: "📝",
+      team: "ENG",
+      project: "rtc",
+      by: "O" as const,
+      body: "Agreed to pair on the offline merge compaction. Cursor jitter stays in this cycle. OpenAPI spec review is Maya's.",
+      properties: { date: ymdOffset(-1), attendeeIds: [person.O, person.A, person.M], status: "in_review", context: "Weekly planning", playbook: false },
+    },
+  ];
+  let insertedFeatureDocs = 0;
+  for (const spec of extraDocs) {
+    const inserted = await db
+      .insert(docs)
+      .values({
+        id: spec.id,
+        kind: "page",
+        title: spec.title,
+        icon: spec.icon,
+        rank: generateKeyBetween(rank, null),
+        teamId: teamId(spec.team),
+        projectId: projectIds.get(spec.project) ?? null,
+        ownerId: person[spec.by],
+        createdBy: person[spec.by],
+        updatedBy: person[spec.by],
+        plainText: spec.body,
+        properties: spec.properties,
+        createdAt: dayAt(-3),
+        updatedAt: dayAt(-1),
+      })
+      .onConflictDoNothing()
+      .returning({ id: docs.id });
+    if (inserted.length) {
+      rank = generateKeyBetween(rank, null);
+      await db.insert(docYjsSnapshots).values({ docId: spec.id, state: Buffer.from(replaceDocumentPlainText(null, spec.body)), updatedAt: dayAt(-1) }).onConflictDoNothing();
+      insertedFeatureDocs += 1;
+    }
+  }
+  track("feature documents", insertedFeatureDocs, extraDocs.length);
+  await db.insert(docLinks).values({ id: id("doclink:meeting-issue"), docId: meetingId, targetType: "issue", targetId: issueIds.get("e10")! }).onConflictDoNothing();
+  await db.insert(docLinks).values({ id: id("doclink:meeting-project"), docId: meetingId, targetType: "project", targetId: projectIds.get("rtc")! }).onConflictDoNothing();
+  await db.insert(docLinks).values({ id: id("doclink:playbook-issue"), docId: playbookId, targetType: "issue", targetId: issueIds.get("e04")! }).onConflictDoNothing();
+
+  const relationRows = await db
+    .insert(issueRelations)
+    .values([
+      { id: id("rel:e10-blocks-e11"), issueId: issueIds.get("e10")!, relatedIssueId: issueIds.get("e11")!, type: "blocks", createdBy: person.O },
+      { id: id("rel:e04-related-e05"), issueId: issueIds.get("e04")!, relatedIssueId: issueIds.get("e05")!, type: "related", createdBy: person.A },
+      { id: id("rel:e09-duplicate-e08"), issueId: issueIds.get("e09")!, relatedIssueId: issueIds.get("e08")!, type: "duplicate", createdBy: person.A },
+    ])
+    .onConflictDoNothing()
+    .returning({ id: issueRelations.id });
+  track("issue relations", relationRows.length, 3);
+
+  const repoId = id("repo:demo");
+  await db
+    .insert(repos)
+    .values({ id: repoId, fullName: "demo-cline/workspace", defaultBranch: "main", teamId: teamId("ENG"), projectId: projectIds.get("api")!, syncEnabled: false })
+    .onConflictDoNothing();
+  const [repo] = await db.select({ id: repos.id }).from(repos).where(eq(repos.fullName, "demo-cline/workspace")).limit(1);
+  const demoRepoId = repo?.id ?? repoId;
+  const pulls = [
+    { key: "101", issue: "e05", title: "Webhook signature helper", state: "open" as const, author: ownerLogin, reviewers: ["maya-demo"] },
+    { key: "88", issue: "e01", title: "Versioned REST resource model", state: "merged" as const, author: ownerLogin, reviewers: ["arjun-demo"] },
+    { key: "90", issue: "e04", title: "OpenAPI spec and Swagger UI", state: "open" as const, author: "maya-demo", reviewers: [ownerLogin] },
+    { key: "77", issue: "e09", title: "Remove legacy export route", state: "closed" as const, author: ownerLogin, reviewers: [] as string[] },
+    { key: "64", issue: "e12", title: "Presence avatars", state: "merged" as const, author: ownerLogin, reviewers: ["sofia-demo"] },
+  ];
+  let insertedLinks = 0;
+  for (const pull of pulls) {
+    const inserted = await db
+      .insert(externalLinks)
+      .values({
+        id: id(`pr:${pull.key}`),
+        issueId: issueIds.get(pull.issue)!,
+        repoId: demoRepoId,
+        kind: "pr",
+        externalId: pull.key,
+        url: `https://github.com/demo-cline/workspace/pull/${pull.key}`,
+        title: pull.title,
+        state: pull.state,
+        authorLogin: pull.author,
+        reviewerLogins: pull.reviewers,
+        lastSyncedAt: dayAt(-1),
+      })
+      .onConflictDoNothing()
+      .returning({ id: externalLinks.id });
+    insertedLinks += inserted.length;
+  }
+  track("pull requests", insertedLinks, pulls.length);
+
+  const releaseSpecs = [
+    {
+      key: "13",
+      name: "1.3 Platform beta",
+      version: "1.3.0",
+      issues: ["e02"],
+      published: true,
+      notes: "## Added\n\n- Cursor pagination for issue lists\n\n## Fixed\n\n- List responses now keep a stable sort\n",
+    },
+    {
+      key: "14",
+      name: "1.4 API reference",
+      version: "1.4.0",
+      issues: ["e01", "e05"],
+      published: false,
+      notes: "## Added\n\n- Versioned resource model\n\n## Changed\n\n- Webhook signature helper is still in progress\n",
+    },
+    {
+      key: "15",
+      name: "1.5 Presence",
+      version: "1.5.0",
+      issues: ["e12"],
+      published: false,
+      notes: "## Added\n\n- Presence avatars in the document header\n",
+    },
+  ];
+  let insertedReleases = 0;
+  for (const spec of releaseSpecs) {
+    const releaseId = id(`release:${spec.key}`);
+    const inserted = await db
+      .insert(releases)
+      .values({
+        id: releaseId,
+        name: spec.name,
+        version: spec.version,
+        tagName: `v${spec.version}`,
+        repoId: demoRepoId,
+        releaseDate: spec.published ? ymdOffset(-12) : ymdOffset(14),
+        status: "unreleased",
+        notesMd: spec.notes,
+        publishedAt: spec.published ? dayAt(-12, 16) : null,
+        publishedNotes: spec.published ? spec.notes : "",
+        publishedBy: spec.published ? person.O : null,
+        createdBy: person.O,
+        createdAt: dayAt(-14),
+      })
+      .onConflictDoNothing()
+      .returning({ id: releases.id });
+    insertedReleases += inserted.length;
+    for (const issueKey of spec.issues) {
+      const issueId = issueIds.get(issueKey)!;
+      await db.insert(releaseIssues).values({ releaseId, issueId, waived: false }).onConflictDoNothing();
+      await db.update(issues).set({ releaseId }).where(and(eq(issues.id, issueId), sql`${issues.releaseId} is null`));
+    }
+  }
+  track("releases", insertedReleases, releaseSpecs.length);
+
+  const threadId = id("thread:e10");
+  const threadInserted = await db
+    .insert(agentThreads)
+    .values({ id: threadId, userId: person.O, title: "Why is cursor jitter still open?", contextKind: "issue", contextId: issueIds.get("e10")!, createdAt: dayAt(-1, 15), updatedAt: dayAt(-1, 15) })
+    .onConflictDoNothing()
+    .returning({ id: agentThreads.id });
+  if (threadInserted.length) {
+    await db.insert(agentMessages).values([
+      { id: id("msg:e10:user"), threadId, role: "user", content: "Triage this issue. What is blocking it?", createdAt: dayAt(-1, 15) },
+      { id: id("msg:e10:agent"), threadId, role: "assistant", content: "Cursor jitter is in progress and blocks the offline merge. Pairing on update-log compaction is the next step. I cannot reassign it.", createdAt: dayAt(-1, 15, 5) },
+    ]);
+  }
+  track("agent threads", threadInserted.length, 1);
+
+  const approvalId = id("approval:add-e06");
+  const approvalInserted = await db
+    .insert(agentApprovals)
+    .values({
+      id: approvalId,
+      userId: person.O,
+      threadId,
+      action: "add_release",
+      status: "pending",
+      payload: { issueId: issueIds.get("e06")!, releaseId: id("release:14"), issueKey: "idempotency", version: "1.4.0", summary: "Add the idempotency-key issue to release 1.4.0." },
+      createdAt: dayAt(-1, 16),
+    })
+    .onConflictDoNothing()
+    .returning({ id: agentApprovals.id });
+  if (approvalInserted.length) {
+    await db.insert(notifications).values([
+      {
+        id: id("note:approval"),
+        userId: person.O,
+        type: "agent_approval",
+        actorId: person.O,
+        issueId: issueIds.get("e06")!,
+        eventId: "demo:approval:add-e06",
+        isPriority: true,
+        payload: { title: "Confirm an agent action", body: "Add the idempotency-key issue to release 1.4.0.", approvalId, action: "add_release" },
+        createdAt: dayAt(-1, 16),
+      },
+      {
+        id: id("note:ready"),
+        userId: person.O,
+        type: "release_ready",
+        actorId: person.O,
+        eventId: "demo:release:15:ready",
+        isPriority: true,
+        payload: { title: "1.5 Presence is ready to publish", body: "Every attached issue is done and the pull request is merged.", href: `/releases/${id("release:15")}` },
+        createdAt: dayAt(-1, 17),
+      },
+    ]);
+  }
+  track("inbox cards", approvalInserted.length, 1);
 
   // ───────── Summary ─────────
   console.log("\nDemo seed summary (inserted this run / demo rows present)");

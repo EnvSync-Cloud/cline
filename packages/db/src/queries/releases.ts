@@ -2,7 +2,7 @@ import { displayIssueKey } from "@cline/config";
 import type { ReleaseStatus } from "@cline/config/constants";
 import { RELEASE_STATUSES } from "@cline/config/constants";
 import { RELEASE_ENVIRONMENTS, classifyDeployEnvironment, currentReleaseEnvironment, type ReleaseEnvironment } from "@cline/helpers";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { asRows, getDb } from "../client.js";
 import { issues } from "../schema/issues.js";
 import { releaseIssues, releases } from "../schema/releases.js";
@@ -21,6 +21,9 @@ export type ReleaseRecord = {
   createdBy: string | null;
   createdAt: string;
   tagPushedAt: string | null;
+  gateReady: boolean;
+  publishedAt: string | null;
+  publishedNotes: string;
   issueIds: string[];
 };
 
@@ -38,6 +41,9 @@ function toRelease(row: typeof releases.$inferSelect, issueIds: string[]): Relea
     createdBy: row.createdBy,
     createdAt: row.createdAt.toISOString(),
     tagPushedAt: row.tagPushedAt ? row.tagPushedAt.toISOString() : null,
+    gateReady: row.gateReady,
+    publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+    publishedNotes: row.publishedNotes,
     issueIds,
   };
 }
@@ -52,6 +58,19 @@ async function issueMap(releaseIds: string[]): Promise<Map<string, string[]>> {
     map.set(row.releaseId, list);
   }
   return map;
+}
+
+export async function findReleaseByRef(token: string): Promise<ReleaseRecord | null> {
+  const trimmed = token.trim();
+  const bare = trimmed.replace(/^v/i, "");
+  const rows = await listReleases();
+  return (
+    rows.find((row) => row.version === trimmed) ??
+    rows.find((row) => row.version === bare) ??
+    rows.find((row) => row.tagName === trimmed || row.tagName === bare) ??
+    rows.find((row) => row.name === trimmed) ??
+    null
+  );
 }
 
 export async function listReleases(): Promise<ReleaseRecord[]> {
@@ -138,16 +157,27 @@ export async function updateRelease(input: {
   return loaded;
 }
 
+async function refreshGates(ids: string[]) {
+  const { refreshReleaseGate } = await import("./release-gate.js");
+  for (const id of [...new Set(ids)]) {
+    if (id) await refreshReleaseGate(id);
+  }
+}
+
 export async function addReleaseIssues(releaseId: string, issueIds: string[]): Promise<void> {
   const unique = [...new Set(issueIds)];
   if (unique.length === 0) return;
-  const found = await getDb().select({ id: issues.id }).from(issues).where(inArray(issues.id, unique));
+  const db = getDb();
+  const found = await db.select({ id: issues.id }).from(issues).where(inArray(issues.id, unique));
   if (found.length !== unique.length) throw new Error("Issue not found.");
-  await getDb()
+  const previous = await db.select({ releaseId: releaseIssues.releaseId }).from(releaseIssues).where(inArray(releaseIssues.issueId, unique));
+  await db.delete(releaseIssues).where(and(inArray(releaseIssues.issueId, unique), ne(releaseIssues.releaseId, releaseId)));
+  await db
     .insert(releaseIssues)
     .values(unique.map((issueId) => ({ releaseId, issueId })))
     .onConflictDoNothing();
-  await getDb().update(issues).set({ releaseId, updatedAt: new Date() }).where(inArray(issues.id, unique));
+  await db.update(issues).set({ releaseId, updatedAt: new Date() }).where(inArray(issues.id, unique));
+  await refreshGates([releaseId, ...previous.map((row) => row.releaseId)]);
 }
 
 export async function setIssueRelease(issueId: string, releaseId: string | null, actorId?: string | null): Promise<void> {
@@ -163,6 +193,7 @@ export async function setIssueRelease(issueId: string, releaseId: string | null,
   }
   await db.update(issues).set({ releaseId, updatedAt: new Date() }).where(eq(issues.id, issueId));
   if (releaseId) await db.insert(releaseIssues).values({ releaseId, issueId }).onConflictDoNothing();
+  await refreshGates([issue.releaseId ?? "", releaseId ?? ""]);
   const { recordIssueActivity, notifyIssue } = await import("./issue-activity.js");
   await recordIssueActivity(db, { issueId, actorId, type: "release", fromValue: { id: issue.releaseId }, toValue: { id: releaseId } });
   await notifyIssue(issueId);
@@ -171,6 +202,7 @@ export async function setIssueRelease(issueId: string, releaseId: string | null,
 export async function removeReleaseIssue(releaseId: string, issueId: string): Promise<void> {
   await getDb().delete(releaseIssues).where(and(eq(releaseIssues.releaseId, releaseId), eq(releaseIssues.issueId, issueId)));
   await getDb().update(issues).set({ releaseId: null, updatedAt: new Date() }).where(and(eq(issues.id, issueId), eq(issues.releaseId, releaseId)));
+  await refreshGates([releaseId]);
 }
 
 /** Marks the release released and moves linked issues into their workflow's release state when one exists. */

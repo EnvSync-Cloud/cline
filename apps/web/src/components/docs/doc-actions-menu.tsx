@@ -1,7 +1,7 @@
 "use client";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@cline/ui";
-import { Download, Globe, LayoutTemplate, Link2, MoreHorizontal, Pencil, UserPlus, EyeOff } from "lucide-react";
+import { Download, EyeOff, Globe, LayoutTemplate, Link2, MoreHorizontal, Pencil, Trash2, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { publishDocAction, unpublishDocAction } from "@/lib/actions";
@@ -43,6 +43,7 @@ export function DocActionsMenu({
   canOwn,
   onShare,
   onSaveTemplate,
+  onDelete,
 }: {
   docId: string;
   title: string;
@@ -52,6 +53,7 @@ export function DocActionsMenu({
   canOwn: boolean;
   onShare: () => void;
   onSaveTemplate: () => void;
+  onDelete: () => void;
 }) {
   const router = useRouter();
   const later = (run: () => void) => window.setTimeout(run, 60);
@@ -107,6 +109,12 @@ export function DocActionsMenu({
         <DropdownMenuItem key="unpublish" className={ITEM} onSelect={() => void unpublishDocAction(docId).then(() => router.refresh())}>
           <EyeOff />
           Unpublish
+        </DropdownMenuItem>
+      ) : null,
+      canOwn ? (
+        <DropdownMenuItem key="delete" className={`${ITEM} text-red-300 focus:text-red-200`} onSelect={() => later(onDelete)}>
+          <Trash2 />
+          Delete
         </DropdownMenuItem>
       ) : null,
     ],

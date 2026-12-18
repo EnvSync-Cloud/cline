@@ -23,6 +23,14 @@ import { migration0020 } from "./sql/0020_integration_providers.js";
 import { migration0021 } from "./sql/0021_delivery_channel_airtable.js";
 import { migration0022 } from "./sql/0022_coderabbit_provider.js";
 import { migration0023 } from "./sql/0023_cimd_public_clients.js";
+import { migration0024 } from "./sql/0024_doc_properties.js";
+import { migration0025 } from "./sql/0025_knowledge.js";
+import { migration0026 } from "./sql/0026_relations.js";
+import { migration0027 } from "./sql/0027_release_gate.js";
+import { migration0028 } from "./sql/0028_release_ready.js";
+import { migration0029 } from "./sql/0029_relation_duplicate.js";
+import { migration0030 } from "./sql/0030_roadmap_planner.js";
+import { migration0031 } from "./sql/0031_agent_threads.js";
 
 const MIGRATIONS = [
   { id: "0001_init", sql: migration0001 },
@@ -48,6 +56,14 @@ const MIGRATIONS = [
   { id: "0021_delivery_channel_airtable", sql: migration0021 },
   { id: "0022_coderabbit_provider", sql: migration0022 },
   { id: "0023_cimd_public_clients", sql: migration0023 },
+  { id: "0024_doc_properties", sql: migration0024 },
+  { id: "0025_knowledge", sql: migration0025 },
+  { id: "0026_relations", sql: migration0026 },
+  { id: "0027_release_gate", sql: migration0027 },
+  { id: "0028_release_ready", sql: migration0028 },
+  { id: "0029_relation_duplicate", sql: migration0029 },
+  { id: "0030_roadmap_planner", sql: migration0030 },
+  { id: "0031_agent_threads", sql: migration0031 },
 ];
 
 let skippedSearch = false;

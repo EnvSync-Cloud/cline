@@ -11,6 +11,8 @@ export const COMPOSE_EVENT = "cline:compose";
 export const COMPOSE_GLOBAL_EVENT = "cline:compose-global";
 export const TOGGLE_SIDEBAR_EVENT = "cline:toggle-sidebar";
 export const TOGGLE_DETAILS_EVENT = "cline:toggle-details";
+/** The open document confirms, then deletes. The palette and the document menu both dispatch this. */
+export const DELETE_DOC_EVENT = "cline:delete-doc";
 
 type ShortcutEventDetail = { action: PickerTarget };
 

@@ -46,7 +46,7 @@ export async function runRepositorySync(): Promise<{ ran: boolean; updated: numb
     const remote = await listRemoteIssues(token, repo.fullName);
     if (!remote.ok) continue;
     for (const issue of remote.data) {
-      const mapped = mapGithubIssue(repo.fullName, issue as { number?: number; title?: string; body?: string | null; state?: string; updated_at?: string });
+      const mapped = mapGithubIssue(issue as { number?: number; title?: string; body?: string | null; state?: string; updated_at?: string });
       if (!mapped) continue;
       const applied = await applySyncedIssue({
         externalKey: githubExternalKey(repo.fullName, mapped.number),
@@ -79,7 +79,8 @@ export async function pushReleaseTag(releaseId: string): Promise<{ ok: boolean; 
   if (!shaResult.ok) return { ok: false, error: shaResult.error };
   const tagged = await createRemoteTag(token, repo.fullName, tag, shaResult.data);
   if (!tagged.ok) return { ok: false, error: tagged.error };
-  const created = await createRemoteRelease(token, repo.fullName, { tag, name: release.name, body: release.notesMd, sha: shaResult.data });
+  const notes = release.publishedAt ? release.publishedNotes : release.notesMd;
+  const created = await createRemoteRelease(token, repo.fullName, { tag, name: release.name, body: notes, sha: shaResult.data });
   if (!created.ok && !created.error.includes("422")) return { ok: false, error: created.error };
   await markReleaseTagPushed(releaseId);
   await recordAudit({ action: "release.tag_pushed", entityType: "release", entityId: releaseId, metadata: { repo: repo.fullName, tag } });

@@ -16,7 +16,7 @@ export default async function DocsLayout({ children }: { children: ReactNode }) 
       <DocsFrame
         tree={
           <Suspense fallback={<p className="px-2 text-xs text-muted-foreground">Loading pages…</p>}>
-            <DocTree docs={tree.docs} folders={tree.folders} />
+            <DocTree docs={tree.docs} folders={tree.folders} userId={session.user.id} isAdmin={session.user.role === "admin"} />
           </Suspense>
         }
       >

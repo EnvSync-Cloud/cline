@@ -1,4 +1,4 @@
-import { MAX_TEAM_DEPTH, type TeamInherit } from "@cline/config";
+import { MAX_TEAM_DEPTH } from "@cline/config";
 
 export type TreeRow = {
   id: string;
@@ -43,12 +43,3 @@ export function suggestTeamKey(name: string): string {
   return "TM";
 }
 
-/** When a flag is on, the parent's value replaces the team's own value. */
-export function inheritedSettings<T extends Record<keyof TeamInherit, unknown>>(team: { inherit: TeamInherit }, parent: T | null, own: T): T {
-  if (!parent) return own;
-  const next = { ...own };
-  (Object.keys(team.inherit) as (keyof TeamInherit)[]).forEach((key) => {
-    if (team.inherit[key]) next[key] = parent[key];
-  });
-  return next;
-}

@@ -2,7 +2,7 @@
 
 import { TimeZoneField } from "@/components/settings/time-zone-field";
 import { setNotificationPrefAction, updateNotificationSettingsAction } from "@/lib/actions";
-import { DIGEST_FREQUENCIES, NOTIFICATION_EVENTS, type DigestFrequency, type NotificationEvent } from "@cline/config";
+import { DIGEST_FREQUENCIES, type DigestFrequency, type NotificationEvent } from "@cline/config";
 import type { NotificationPrefRecord, NotificationSettingsRecord } from "@cline/db";
 import { cn, toast } from "@cline/ui";
 import { Bell, ChevronRight, Mail, Slack, type LucideIcon } from "lucide-react";

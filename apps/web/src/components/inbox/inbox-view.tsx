@@ -1,17 +1,48 @@
 "use client";
 
-import { markInboxDoneAction, markInboxReadAction, snoozeInboxAction } from "@/lib/actions";
+import { decideAgentApprovalAction, markInboxDoneAction, markInboxReadAction, snoozeInboxAction } from "@/lib/actions";
 import type { InboxItem } from "@cline/db";
 import { PillTab, TopBar } from "@/components/linear/chrome";
 import { Button, cn, toast } from "@cline/ui";
 import { ChevronLeft, Inbox as InboxIcon, MailOpen } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 function payloadText(payload: Record<string, unknown>, key: string): string {
   const value = payload[key];
   return typeof value === "string" ? value : "";
+}
+
+function ApprovalCard({ title, body, approvalId, onDone }: { title: string; body: string; approvalId: string; onDone: () => void }) {
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  async function decide(decision: "approved" | "rejected") {
+    setPending(true);
+    setMessage("");
+    try {
+      await decideAgentApprovalAction(approvalId, decision);
+      onDone();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not update the confirmation.");
+      setPending(false);
+    }
+  }
+  return (
+    <article className="max-w-2xl px-6 py-6">
+      <h2 className="text-base font-medium">{title}</h2>
+      <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{body || "The agent is waiting for a confirmation."}</p>
+      <div className="mt-4 flex gap-2">
+        <Button size="sm" disabled={pending} onClick={() => void decide("approved")}>
+          Confirm
+        </Button>
+        <Button size="sm" variant="outline" disabled={pending} onClick={() => void decide("rejected")}>
+          Reject
+        </Button>
+      </div>
+      {message ? <p className="mt-3 text-[13px] text-[#f2c94c]">{message}</p> : null}
+    </article>
+  );
 }
 
 function tomorrowMorning(): string {
@@ -128,12 +159,24 @@ export function InboxView({
             <span className="ml-auto hidden text-[11px] text-muted-foreground md:inline">j/k move · e done · u unread</span>
           </div>
         ) : null}
-        {children ? (
+        {selected && payloadText(selected.payload, "approvalId") ? (
+          <ApprovalCard
+            title={payloadText(selected.payload, "title") || "Confirm an agent action"}
+            body={payloadText(selected.payload, "body")}
+            approvalId={payloadText(selected.payload, "approvalId")}
+            onDone={() => void run(() => markInboxDoneAction(selected.id))}
+          />
+        ) : children ? (
           children
         ) : selected ? (
           <article className="max-w-2xl px-6 py-6">
             <h2 className="text-base font-medium">{payloadText(selected.payload, "title") || selected.type.replaceAll("_", " ")}</h2>
             <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{payloadText(selected.payload, "body") || "No extra detail."}</p>
+            {payloadText(selected.payload, "href").startsWith("/releases/") ? (
+              <Link href={payloadText(selected.payload, "href")} className="mt-4 inline-block text-sm underline">
+                Open release
+              </Link>
+            ) : null}
           </article>
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-[13px] text-muted-foreground">

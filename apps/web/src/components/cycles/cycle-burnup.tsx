@@ -113,7 +113,7 @@ export function BurnupChart({
     const total = Math.max(1, workdays.slice(1).reduce<number>((sum, value) => sum + value, 0));
     let done = 0;
     return series
-      .map((row, index) => {
+      .map((_row, index) => {
         if (index > 0) done += workdays[index] ?? 0;
         return `${index === 0 ? "M" : "L"}${x(index).toFixed(1)} ${y((done / total) * live.scope).toFixed(1)}`;
       })

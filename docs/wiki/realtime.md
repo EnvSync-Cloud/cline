@@ -12,6 +12,7 @@ The browser URL is `NEXT_PUBLIC_SYNC_URL` (`ws://localhost:1234/ws` in `.env.exa
 - `packages/db/src/queries/docs.ts` — snapshot load and save used by the sync server
 - `apps/web/src/app/api/realtime/token/route.ts` — mints the socket token the editor sends
 - `apps/web/src/app/api/live/route.ts` — server-sent workspace events for boards and the document list (Redis). This is separate from the Yjs socket.
+- `apps/web/src/components/shell/workspace-live.tsx` — subscribes and calls `router.refresh()`. It stops that timer on `pagehide`, so a reload does not refresh a document that is going away.
 
 ## Contracts
 

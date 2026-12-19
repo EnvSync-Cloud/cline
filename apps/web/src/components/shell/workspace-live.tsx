@@ -44,13 +44,21 @@ export function WorkspaceLive() {
       if (!document.hidden && pending) schedule();
     };
 
+    const onPageHide = () => {
+      closed = true;
+      window.clearTimeout(timer);
+      source?.close();
+    };
+
     connect();
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pagehide", onPageHide);
     return () => {
       closed = true;
       window.clearTimeout(timer);
       source?.close();
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pagehide", onPageHide);
     };
   }, [router]);
 

@@ -1,4 +1,4 @@
-/** Per-user, per-context view picker persistence (PLAN.md §B.12B, Item 68). Shared by client + server. */
+/** Per-user, per-context view picker persistence. Shared by client and server. */
 export type IssueViewMode = "list" | "board" | "gantt";
 export type IssueStatusMode = "unified" | "native";
 

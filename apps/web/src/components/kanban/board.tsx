@@ -110,8 +110,11 @@ function columnIdFor(issue: BoardIssue, columns: BoardColumn[]): string {
 
 function groupIssues(issues: BoardIssue[], columns: BoardColumn[]): Record<string, BoardIssue[]> {
   const grouped: Record<string, BoardIssue[]> = {};
+  const seen = new Set<string>();
   for (const column of columns) grouped[column.id] = [];
   for (const issue of issues) {
+    if (seen.has(issue.id)) continue;
+    seen.add(issue.id);
     const id = columnIdFor(issue, columns);
     (grouped[id] ?? (grouped[id] = [])).push(issue);
   }
@@ -657,7 +660,7 @@ export function KanbanBoard({ initial }: { initial: BoardData }) {
               if (!issue) return null;
               return (
                 <div className="w-[260px]">
-                  <IssueCard issue={issue} issues={issues} projects={projectById} selected={selectedId === issue.id} />
+                  <IssueCard issue={issue} issues={issues} projects={projectById} selected={selectedId === issue.id} preview />
                 </div>
               );
             }}
@@ -755,6 +758,7 @@ function IssueCard({
   selected,
   onOpen,
   onAdvance,
+  preview = false,
 }: {
   issue: BoardIssue;
   issues: BoardIssue[];
@@ -762,6 +766,8 @@ function IssueCard({
   selected: boolean;
   onOpen?: () => void;
   onAdvance?: () => void;
+  /** Drag preview. It is not a second copy of the card on the board. */
+  preview?: boolean;
 }) {
   const nameOf = useDisplayName();
   const assignee = issue.assigneeId ? nameOf({ name: issue.assigneeName, email: issue.assigneeEmail }) : "Unassigned";
@@ -774,7 +780,7 @@ function IssueCard({
   const statusName = issue.workflowStateName ?? issue.state;
   return (
     <article
-      data-issue-id={issue.id}
+      data-issue-id={preview ? undefined : issue.id}
       onClick={onOpen}
       className={cn(
         "rounded-md border bg-card px-2 py-1.5",

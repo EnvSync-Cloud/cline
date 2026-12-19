@@ -1,5 +1,5 @@
 /**
- * Canonical status mapping (PLAN.md §B.12B, Item 68).
+ * Canonical status mapping.
  *
  * Boards/projects can run bespoke workflows with heterogeneous states. Cross-board
  * surfaces normalize every board-native state into one of five canonical buckets

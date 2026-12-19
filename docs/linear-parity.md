@@ -1,6 +1,6 @@
 # Linear parity
 
-Marks compare this workspace with the Linear product areas called out in `PLAN.md`. ✅ shipped, 🟡 partial, ❌ not in this product or explicitly deferred.
+Marks compare this workspace with the Linear product areas this repo set out to cover. ✅ shipped, 🟡 partial, ❌ not in this product or explicitly deferred.
 
 | Area | Mark | Notes |
 | --- | --- | --- |

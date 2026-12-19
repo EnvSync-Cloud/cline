@@ -5,7 +5,7 @@ import { decryptSecret, encryptSecret, signWsToken, verifyWsToken } from "@cline
 
 /**
  * Org-level GitHub App registered through the GitHub App Manifest flow.
- * Single-org (PLAN.md Part A): the app lives in `meta.githubApp` on the
+ * Single-org: the app lives in `meta.githubApp` on the
  * `integration_connections` row with provider "github" and scope "workspace".
  * Secret fields are stored encrypted with `encryptSecret` (AES-256-GCM).
  */

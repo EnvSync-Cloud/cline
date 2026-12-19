@@ -1,4 +1,10 @@
+import type { Page } from "@playwright/test";
 import { waitForHydration, api, createIssue, expect, listTeams, openPage, teamFor, test, trashIssue, uniqueTitle, type Issue } from "../fixtures";
+
+/** The card on the board. A drag preview or a hidden duplicate does not count. */
+function boardCard(page: Page, id: string) {
+  return page.locator(`[data-slot="kanban-board"] [data-issue-id="${id}"]`).filter({ visible: true });
+}
 
 const COLUMNS = ["Backlog", "Todo", "In Progress", "Done"];
 
@@ -32,8 +38,8 @@ test.describe("boards", () => {
     const issue = await createIssue(request, { title: uniqueTitle("board todo"), teamId: team.id, state: "Todo" });
     created.push(issue);
     await openPage(page, `/teams/${team.key}/issues`);
-    const card = page.locator(`[data-issue-id="${issue.id}"]`);
-    await expect(card).toBeVisible();
+    const card = boardCard(page, issue.id);
+    await expect(card).toHaveCount(1);
     await expect(card).toContainText(issue.key);
   });
 
@@ -42,7 +48,7 @@ test.describe("boards", () => {
     const issue = await createIssue(request, { title: uniqueTitle("advance"), teamId: team.id, state: "Todo" });
     created.push(issue);
     await openPage(page, `/teams/${team.key}/issues`);
-    const card = page.locator(`[data-issue-id="${issue.id}"]`);
+    const card = boardCard(page, issue.id);
     await card.hover();
     await card.getByRole("button", { name: "Advance status" }).click();
     await expect.poll(async () => (await api<Issue>(request, "GET", `/api/v1/issues/${issue.id}`)).state, { timeout: 20_000 }).toBe("In Progress");
@@ -53,11 +59,11 @@ test.describe("boards", () => {
     const issue = await createIssue(request, { title: uniqueTitle("reload"), teamId: team.id, state: "Backlog" });
     created.push(issue);
     await openPage(page, `/teams/${team.key}/issues`);
-    await expect(page.locator(`[data-issue-id="${issue.id}"]`)).toBeVisible();
+    await expect(boardCard(page, issue.id)).toHaveCount(1);
     await api(request, "PATCH", `/api/v1/issues/${issue.id}`, { state: "Done" });
     await page.reload();
     await waitForHydration(page);
-    await expect(page.locator(`[data-issue-id="${issue.id}"]`)).toBeVisible();
+    await expect(boardCard(page, issue.id)).toHaveCount(1);
   });
 
   test("clicking a card opens the issue page", async ({ page, request }) => {
@@ -65,7 +71,7 @@ test.describe("boards", () => {
     const issue = await createIssue(request, { title: uniqueTitle("open card"), teamId: team.id, state: "Todo" });
     created.push(issue);
     await openPage(page, `/teams/${team.key}/issues`);
-    await page.locator(`[data-issue-id="${issue.id}"]`).getByText(issue.title).click();
+    await boardCard(page, issue.id).getByText(issue.title).click();
     await expect(page).toHaveURL(new RegExp(`/issues/${issue.key}$`));
     await expect(page.getByText(issue.title).first()).toBeVisible();
   });
@@ -89,7 +95,7 @@ test.describe("boards", () => {
     await trashIssue(request, issue.id);
     await openPage(page, `/teams/${team.key}/issues`);
     await expect(page.getByRole("button", { name: "Add Todo issue" })).toBeVisible();
-    await expect(page.locator(`[data-issue-id="${issue.id}"]`)).toHaveCount(0);
+    await expect(boardCard(page, issue.id)).toHaveCount(0);
   });
 
   test("priority icon is labelled on cards", async ({ page, request }) => {
@@ -97,7 +103,7 @@ test.describe("boards", () => {
     const issue = await createIssue(request, { title: uniqueTitle("priority"), teamId: team.id, state: "Todo", priority: "high" });
     created.push(issue);
     await openPage(page, `/teams/${team.key}/issues`);
-    await expect(page.locator(`[data-issue-id="${issue.id}"] [aria-label^="Priority"]`)).toBeVisible();
+    await expect(boardCard(page, issue.id).locator('[aria-label^="Priority"]')).toBeVisible();
   });
 
   for (const slot of [0, 1, 2, 3]) {

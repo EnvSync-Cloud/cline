@@ -47,7 +47,7 @@ export function DocCanvas({
   return (
     <div
       ref={frame}
-      className="relative mt-8"
+      className="relative mt-8 min-w-0 max-w-full"
       onMouseMove={(event) => {
         if (!canComment || !frame.current) return;
         cancelLeave();

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DOC_OUTLINE_NAV_CLASS, DOC_OUTLINE_TICKS_CLASS } from "./doc-column-layout";
 
 type Segment = { text: string; code: boolean };
 type OutlineItem = { id: string; level: number; text: string; segments: Segment[] };
@@ -217,7 +218,7 @@ export function DocOutline() {
       {visible ? (
         <nav
           aria-label="Document outline"
-          className="pointer-events-auto absolute left-3 top-6"
+          className={DOC_OUTLINE_NAV_CLASS}
           onMouseEnter={openCard}
           onMouseLeave={closeSoon}
           onFocus={openCard}
@@ -232,7 +233,7 @@ export function DocOutline() {
             firstTick.current?.focus({ preventScroll: true });
           }}
         >
-          <div className="flex max-h-[calc(100vh-10rem)] w-7 flex-col py-1 pl-1.5" aria-hidden={open}>
+          <div className={DOC_OUTLINE_TICKS_CLASS} aria-hidden={open}>
             {items.map((item, index) => {
               const top = item.level <= topMax;
               const on = item.id === active;

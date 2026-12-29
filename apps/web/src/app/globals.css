@@ -108,6 +108,8 @@ body {
 }
 
 .cline-editor .affine-page-viewport {
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
 }
 
@@ -119,6 +121,8 @@ body {
 }
 
 .cline-editor {
+  min-width: 0;
+  max-width: 100%;
   --affine-font-base: 16px;
   --affine-font-h1: 1.75rem;
   --affine-font-h2: 1.375rem;
@@ -220,7 +224,30 @@ body {
 .cline-md ul ul ul { list-style: square; }
 .cline-md ol { list-style: decimal; }
 
+/* The doc area, not the viewport, decides when the comment lane can sit beside the column.
+   Below 1072px the app sidebar, doc sidebar, and properties rail leave no room for a 704px column plus a 304px lane. */
+.doc-frame {
+  container-name: doc;
+  container-type: inline-size;
+}
+
+.doc-lane {
+  right: -280px;
+}
+
+@container doc (min-width: 1072px) {
+  .doc-column {
+    margin-right: 304px;
+  }
+
+  .doc-lane {
+    right: 2rem;
+  }
+}
+
 .cline-md .cline-md-table {
+  display: block;
+  max-width: 100%;
   overflow-x: auto;
   border: 1px solid hsl(var(--border));
   border-radius: 8px;
@@ -233,8 +260,15 @@ body {
   line-height: 1.5;
 }
 
+.cline-md .cline-md-table > table {
+  width: max-content;
+  min-width: 100%;
+}
+
 .cline-md th,
 .cline-md td {
+  min-width: 6rem;
+  overflow-wrap: anywhere;
   border-bottom: 1px solid hsl(var(--border));
   padding: 0.5rem 0.75rem;
   text-align: left;

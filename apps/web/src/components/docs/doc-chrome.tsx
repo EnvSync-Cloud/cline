@@ -19,6 +19,7 @@ import { groupThreads, type Draft, type Thread } from "./doc-comment-threads";
 import { ObjectAsk } from "@/components/agent/object-ask";
 import { DocActionsMenu } from "./doc-actions-menu";
 import { DocOutline } from "./doc-outline";
+import { DOC_FRAME_CLASS } from "./doc-column-layout";
 import { DocMarginComments, findBlock } from "./doc-margin-comments";
 import { DocThreadsPopover } from "./doc-threads-popover";
 import { DeleteDocDialog } from "./doc-delete-dialog";
@@ -207,10 +208,10 @@ export function DocChrome({
           {canComment || comments.length > 0 ? <DocThreadsPopover threads={threads} total={comments.length} onJump={jump} /> : null}
         </div>
       </header>
-      <div className="flex items-start">
+      <div className="flex min-w-0 items-start">
       <div className="min-w-0 flex-1">
       <DocOutline />
-      <div className="mx-auto w-full max-w-[748px] px-6 pb-32 pt-10 sm:px-8">
+      <div className={DOC_FRAME_CLASS}>
       <DocMarginComments
         docId={docId}
         threads={threads}

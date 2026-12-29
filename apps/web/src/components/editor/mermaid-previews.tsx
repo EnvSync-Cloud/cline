@@ -1,6 +1,7 @@
 "use client";
 
 import { Diagram } from "@/components/markdown/diagram";
+import { DOC_TABLE_CELL_CLASS, DOC_TABLE_CLASS, DOC_TABLE_FRAME_CLASS, DOC_TABLE_HEAD_CLASS } from "@/components/docs/doc-column-layout";
 import { inlineRuns, parsePipeTable } from "./markdown-blocks";
 import type { Doc } from "@blocksuite/store";
 import { useEffect, useState } from "react";
@@ -73,9 +74,9 @@ function TableCell({ text, header = false }: { text: string; header?: boolean })
           );
         });
   return header ? (
-    <th className="border-b border-border bg-muted/60 px-3 py-2 text-left font-medium text-foreground">{content}</th>
+    <th className={DOC_TABLE_HEAD_CLASS}>{content}</th>
   ) : (
-    <td className="border-b border-border px-3 py-2 align-top text-foreground/90">{content}</td>
+    <td className={DOC_TABLE_CELL_CLASS}>{content}</td>
   );
 }
 
@@ -83,8 +84,8 @@ function HtmlTable({ rows }: { rows: string[][] }) {
   const [head, ...body] = rows;
   const width = Math.max(head?.length ?? 0, ...body.map((row) => row.length));
   return (
-    <div className="max-w-full overflow-x-auto rounded-lg border border-border">
-      <table className="w-full min-w-[28rem] border-collapse text-left text-[14px] leading-6">
+    <div className={DOC_TABLE_FRAME_CLASS}>
+      <table className={DOC_TABLE_CLASS}>
         {head ? (
           <thead>
             <tr>
@@ -135,7 +136,7 @@ function placeHost(id: string, block: HTMLElement): HTMLElement {
   if (!host) {
     host = document.createElement("div");
     host.dataset.clineSurface = id;
-    host.className = "my-3 max-w-full";
+    host.className = "my-3 min-w-0 max-w-full";
     block.before(host);
   }
   return host;

@@ -27,7 +27,7 @@ When a package type changes, build in this order: `@cline/config`, `@cline/helpe
 
 ## Database
 
-Migrations are SQL string constants in `packages/db/src/sql/`, registered in `packages/db/src/migrate.ts`. The latest applied id is `0031_agent_threads`. The next file is `0032`. Do not edit a migration that has already been applied.
+Migrations are SQL string constants in `packages/db/src/sql/`, registered in `packages/db/src/migrate.ts`. The latest applied id is `0032_effective_doc_role`. The next file is `0033`. Do not edit a migration that has already been applied.
 
 ## Commits
 

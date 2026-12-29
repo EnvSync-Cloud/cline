@@ -31,6 +31,7 @@ import { migration0028 } from "./sql/0028_release_ready.js";
 import { migration0029 } from "./sql/0029_relation_duplicate.js";
 import { migration0030 } from "./sql/0030_roadmap_planner.js";
 import { migration0031 } from "./sql/0031_agent_threads.js";
+import { migration0032 } from "./sql/0032_effective_doc_role.js";
 
 const MIGRATIONS = [
   { id: "0001_init", sql: migration0001 },
@@ -64,7 +65,22 @@ const MIGRATIONS = [
   { id: "0029_relation_duplicate", sql: migration0029 },
   { id: "0030_roadmap_planner", sql: migration0030 },
   { id: "0031_agent_threads", sql: migration0031 },
+  { id: "0032_effective_doc_role", sql: migration0032 },
 ];
+
+export function migrationIds(): string[] {
+  return MIGRATIONS.map((migration) => migration.id);
+}
+
+/** True when this id is absent from schema_migrations. After pg_search fails, 0002_search is not retried in this process. */
+export function migrationIsPending(id: string, appliedIds: readonly string[], options: { skipSearch?: boolean } = {}): boolean {
+  if (options.skipSearch && id === "0002_search") return false;
+  return !appliedIds.includes(id);
+}
+
+export function pendingMigrationIds(appliedIds: readonly string[], options: { skipSearch?: boolean } = {}): string[] {
+  return MIGRATIONS.filter((migration) => migrationIsPending(migration.id, appliedIds, options)).map((migration) => migration.id);
+}
 
 let skippedSearch = false;
 
@@ -116,9 +132,8 @@ async function applyMigrations(): Promise<void> {
       applied_at timestamptz not null default now()
     )`;
     for (const migration of MIGRATIONS) {
-      if (migration.id === "0002_search" && skippedSearch) continue;
       const existing = await sql`select id from schema_migrations where id = ${migration.id}`;
-      if (existing.length > 0) continue;
+      if (!migrationIsPending(migration.id, existing.map((row) => String(row.id)), { skipSearch: skippedSearch })) continue;
       try {
         await sql.begin(async (tx) => {
           await tx.unsafe(migration.sql);

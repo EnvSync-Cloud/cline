@@ -8,7 +8,7 @@
 
 - `packages/db/src/migrate.ts` — ordered list of migrations
 - `packages/db/src/migrate-cli.ts` — `pnpm db:migrate`
-- `packages/db/src/sql/0031_agent_threads.ts` — latest migration
+- `packages/db/src/sql/0032_effective_doc_role.ts` — latest migration. Document role used by search. It does not require ParadeDB.
 - `packages/db/src/schema/index.ts` — public table exports
 - `packages/db/src/client.ts` — pooled and unpooled connections
 - `packages/db/src/seed.ts` — `pnpm db:seed`
@@ -18,7 +18,7 @@
 ## Contracts
 
 - Each migration is a SQL string constant. `packages/db/src/migrate.ts` applies them in array order. Ids are unique.
-- The latest id is `0031_agent_threads`. The next file uses `0032`.
+- The latest id is `0032_effective_doc_role`. The next file uses `0033`.
 - Do not edit a migration that has already been applied. Add a new file.
 - `packages/db/src/schema/index.ts` does not re-export every schema module with `export *`. A table other packages import from `@cline/db` must be named in that barrel.
 - Web and sync load `@cline/db` from `dist`. Rebuild after a type or export change.
@@ -29,7 +29,7 @@
 
 Add a column or table:
 
-1. Add the next SQL file in `packages/db/src/sql/`, numbered after `packages/db/src/sql/0031_agent_threads.ts`. Export the SQL string the same way that file does.
+1. Add the next SQL file in `packages/db/src/sql/`, numbered after `packages/db/src/sql/0032_effective_doc_role.ts`. Export the SQL string the same way that file does.
 2. Import it and append `{ id, sql }` in `packages/db/src/migrate.ts`.
 3. Update the Drizzle table under `packages/db/src/schema/`.
 4. Export the table from `packages/db/src/schema/index.ts` when callers use `@cline/db`.

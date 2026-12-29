@@ -43,8 +43,13 @@ function docSelect(snippet: SQL): SQL {
   return sql`select d.id::text as id, d.title as title, ${snippet} as snippet, ${DOC_FOLDER} as folder, d.updated_at as updated_at`;
 }
 
+function normalizedText(column: SQL): SQL {
+  return sql`btrim(regexp_replace(${column}, '\\s+', ' ', 'g'))`;
+}
+
 function titlePrefixSql(column: SQL, starts: string, word: string): SQL {
-  return sql`(${column} ilike ${starts} escape '\\' or ${column} ilike ${word} escape '\\')`;
+  const normalized = normalizedText(column);
+  return sql`(${normalized} ilike ${starts} escape '\\' or ${normalized} ilike ${word} escape '\\')`;
 }
 
 function folderPrefixSql(starts: string, word: string): SQL {
@@ -166,17 +171,23 @@ function issueLexicalOrder(query: string): SQL {
   const starts = likePrefix(normalizeQuery(query));
   const useExact = plan.exact ? 1 : 0;
   const useBare = plan.bareNumber != null ? 1 : 0;
+  const usePrefix = plan.keyPrefix ? 1 : 0;
   const teamKey = plan.exact?.teamKey ?? "";
   const number = plan.exact?.number ?? 0;
   const bare = plan.bareNumber ?? 0;
+  const keyPrefix = plan.keyPrefix ?? "";
   return sql`order by case
     when ${useExact} = 1 and (
       (upper(coalesce(t.key, '')) = ${teamKey} and (i.team_number = ${number} or i.number = ${number}))
       or (${teamKey} = 'CLN' and i.number = ${number})
     ) then 0
     when ${useBare} = 1 and (i.number = ${bare} or i.team_number = ${bare}) then 0
-    when i.title ilike ${starts} escape '\\' then 1
-    else 2
+    when ${usePrefix} = 1 and (
+      upper(coalesce(t.key, 'CLN') || '-' || coalesce(i.team_number, i.number)::text) like ${keyPrefix} escape '\\'
+      or upper(coalesce(t.key, 'CLN') || '-' || i.number::text) like ${keyPrefix} escape '\\'
+    ) then 1
+    when i.title ilike ${starts} escape '\\' then 2
+    else 3
   end, i.updated_at desc, i.number desc`;
 }
 

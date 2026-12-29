@@ -82,6 +82,11 @@ export function formatSearchTime(value: string | null | undefined): string {
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(date);
 }
 
+/** cmdk selects the active result on Enter and cancels the key's default. Stop that on a filter pill so the button's own click still runs. */
+export function stopFilterPillEnter(event: { key: string; stopPropagation: () => void }): void {
+  if (event.key === "Enter") event.stopPropagation();
+}
+
 export function nextPaletteFilter(current: PaletteFilter, key: string): PaletteFilter | null {
   const index = FILTERS.indexOf(current);
   if (key === "ArrowRight") return FILTERS[(index + 1) % FILTERS.length] ?? "all";

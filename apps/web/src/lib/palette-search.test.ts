@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildPalette, formatSearchTime, nextPaletteFilter, paletteStatus, searchHitHref, type PaletteCommand, type PaletteHit } from "./palette-search.js";
+import { buildPalette, formatSearchTime, nextPaletteFilter, paletteStatus, searchHitHref, stopFilterPillEnter, type PaletteCommand, type PaletteHit } from "./palette-search.js";
 
 const commands: PaletteCommand[] = [
   { id: "create-project", label: "Create project", group: "Create" },
@@ -74,6 +74,22 @@ test("issue links use the issue route and filter keys move", () => {
   assert.equal(nextPaletteFilter("all", "End"), "docs");
   assert.equal(nextPaletteFilter("docs", "Home"), "all");
   assert.equal(nextPaletteFilter("all", "ArrowDown"), null);
+  let stopped = false;
+  stopFilterPillEnter({
+    key: "Enter",
+    stopPropagation() {
+      stopped = true;
+    },
+  });
+  assert.equal(stopped, true);
+  stopped = false;
+  stopFilterPillEnter({
+    key: " ",
+    stopPropagation() {
+      stopped = true;
+    },
+  });
+  assert.equal(stopped, false);
   assert.equal(paletteStatus({ searching: true, filter: "all", query: "pr" }), "Searching…");
   assert.equal(paletteStatus({ searching: false, filter: "issues", query: "pr" }), "No matching issues.");
   assert.equal(formatSearchTime("not-a-date"), "");

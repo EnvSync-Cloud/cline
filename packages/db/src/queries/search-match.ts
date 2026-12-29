@@ -23,6 +23,8 @@ export type SearchDraft = {
   kind: "doc" | "issue";
   bm25: number;
   key?: string | null;
+  /** Global `issues.number`, kept so a bare-number query can outrank titles when the display key differs. */
+  number?: number | null;
   status?: string | null;
   priority?: string | null;
   folder?: string | null;
@@ -59,6 +61,15 @@ export type KeyPlan = {
 };
 
 const MAX_QUERY = 200;
+const MAX_ISSUE_NUMBER = 2_147_483_647;
+
+function emptyKeyPlan(): KeyPlan {
+  return { keyPrefix: null, bareNumber: null, exact: null };
+}
+
+function issueNumberInRange(number: number): boolean {
+  return Number.isInteger(number) && number > 0 && number <= MAX_ISSUE_NUMBER;
+}
 
 export function normalizeQuery(query: string): string {
   return query.trim().replace(/\s+/g, " ").slice(0, MAX_QUERY);
@@ -85,11 +96,12 @@ export function keyPlan(query: string): KeyPlan {
   const trimmed = normalizeQuery(query);
   if (/^\d+$/.test(trimmed)) {
     const number = Number(trimmed);
-    if (!Number.isInteger(number) || number <= 0) return { keyPrefix: null, bareNumber: null, exact: null };
+    if (!issueNumberInRange(number)) return emptyKeyPlan();
     return { keyPrefix: null, bareNumber: number, exact: null };
   }
   const parsed = parseIssueKey(trimmed);
   if (parsed) {
+    if (!issueNumberInRange(parsed.number)) return emptyKeyPlan();
     return {
       keyPrefix: `${escapeLike(parsed.teamKey)}-${parsed.number}%`,
       bareNumber: null,
@@ -177,19 +189,21 @@ function clipEnds(value: string, start: number, limit: number): string {
   return `${prefix}${slice}${end}`;
 }
 
-function keyBoost(key: string | null | undefined, query: string): number {
-  if (!key) return 0;
+function keyBoost(row: Pick<SearchDraft, "key" | "number">, query: string): number {
+  const key = row.key?.trim() ?? "";
   const plan = keyPlan(query);
-  const normalized = key.trim().toUpperCase();
+  const normalized = key.toUpperCase();
   const needle = normalizeQuery(query).toUpperCase();
   let score = 0;
-  if (plan.exact && normalized === `${plan.exact.teamKey}-${plan.exact.number}`) score += 1_000;
-  else if (plan.exact && plan.exact.teamKey === ISSUE_KEY_PREFIX && normalized.endsWith(`-${plan.exact.number}`) && normalized.startsWith(`${ISSUE_KEY_PREFIX}-`)) score += 1_000;
+  if (key && plan.exact && normalized === `${plan.exact.teamKey}-${plan.exact.number}`) score += 1_000;
+  else if (key && plan.exact && plan.exact.teamKey === ISSUE_KEY_PREFIX && normalized.endsWith(`-${plan.exact.number}`) && normalized.startsWith(`${ISSUE_KEY_PREFIX}-`)) score += 1_000;
   if (plan.bareNumber != null) {
-    const match = normalized.match(/^[A-Z][A-Z0-9]{0,5}-(\d+)$/);
-    if (match && Number(match[1]) === plan.bareNumber) score += 800;
+    const suffix = key ? normalized.match(/^[A-Z][A-Z0-9]{0,5}-(\d+)$/) : null;
+    const suffixHit = Boolean(suffix && Number(suffix[1]) === plan.bareNumber);
+    const globalHit = row.number != null && row.number === plan.bareNumber;
+    if (suffixHit || globalHit) score += 800;
   }
-  if (plan.keyPrefix && needle && normalized.startsWith(needle) && normalized !== needle) score += 500;
+  if (key && plan.keyPrefix && needle && normalized.startsWith(needle) && normalized !== needle) score += 500;
   return score;
 }
 
@@ -204,10 +218,10 @@ function titleBoost(title: string, query: string): number {
   return 0;
 }
 
-export function rankScore(row: Pick<SearchDraft, "title" | "key" | "folder" | "bm25">, query: string): number {
+export function rankScore(row: Pick<SearchDraft, "title" | "key" | "folder" | "bm25" | "number">, query: string): number {
   const bm25 = Number.isFinite(row.bm25) ? Math.min(Math.max(row.bm25, 0), 80) : 0;
   const folder = folderMatches(row.folder, query) ? 120 : 0;
-  return keyBoost(row.key, query) + titleBoost(row.title, query) + folder + bm25;
+  return keyBoost(row, query) + titleBoost(row.title, query) + folder + bm25;
 }
 
 export function shapeHit(row: SearchDraft, query: string): SearchHit {
@@ -258,6 +272,7 @@ export function mergeDrafts(rows: SearchDraft[], query: string, limit: number): 
       snippet: preferSnippet(prev.snippet, row.snippet, query),
       bm25: Math.max(prev.bm25, row.bm25),
       key: blank(prev.key) ?? blank(row.key),
+      number: prev.number ?? row.number,
       status: blank(prev.status) ?? blank(row.status),
       priority: blank(prev.priority) ?? blank(row.priority),
       folder: blank(prev.folder) ?? blank(row.folder),

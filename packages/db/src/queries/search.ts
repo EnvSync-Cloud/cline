@@ -128,6 +128,7 @@ function issuesFrom(rows: Record<string, unknown>[], bm25: boolean): SearchDraft
           teamKey: text(row, "team_key") || null,
           teamNumber: teamNumber != null && Number.isFinite(teamNumber) ? teamNumber : null,
         }),
+        number: issueNumber(row.number),
         status: text(row, "status") || null,
         priority: text(row, "priority") || null,
       };
@@ -143,6 +144,13 @@ function logSearch(message: string, error: unknown) {
 function text(row: Record<string, unknown>, key: string) {
   const value = row[key];
   return value == null ? "" : String(value);
+}
+
+function issueNumber(value: unknown): number | null {
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  const number = typeof value === "number" ? value : Number(value);
+  if (!Number.isInteger(number) || number <= 0) return null;
+  return number;
 }
 
 function numberValue(value: unknown): number {

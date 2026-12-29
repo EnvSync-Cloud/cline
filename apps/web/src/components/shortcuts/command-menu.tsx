@@ -3,7 +3,7 @@
 import { createDocAction, createMeetingNoteAction, publishDocAction, searchCatalogAction, searchWorkspaceAction } from "@/lib/actions";
 import { StatusIcon } from "@/components/issues/status-icon";
 import { SIDEBAR_ITEMS } from "@/components/shell/sidebar-prefs";
-import { buildPalette, nextPaletteFilter, paletteStatus, type PaletteFilter } from "@/lib/palette-search";
+import { buildPalette, nextPaletteFilter, paletteStatus, stopFilterPillEnter, type PaletteFilter } from "@/lib/palette-search";
 import { GO_ROUTES, comboText, isMacPlatform, shortcutById, type ShortcutId } from "@/lib/shortcuts/definitions";
 import { DELETE_DOC_EVENT, SHORTCUT_EVENT, TOGGLE_SIDEBAR_EVENT, openShortcutsSheet, requestCompose } from "@/lib/shortcuts/events";
 import type { PickerTarget } from "@/lib/shortcuts/definitions";
@@ -388,6 +388,7 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
                     aria-selected={selected}
                     tabIndex={selected ? 0 : -1}
                     onClick={() => setFilter(item.id)}
+                    onKeyDown={(event) => stopFilterPillEnter(event)}
                     className={cn(
                       "rounded-full border px-2.5 py-0.5 text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       selected ? "border-border bg-accent text-accent-foreground" : "border-transparent text-muted-foreground hover:bg-accent/70 hover:text-foreground",

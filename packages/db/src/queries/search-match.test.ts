@@ -33,6 +33,8 @@ test("title prefix matches PRD 3 against PRD 32 and a later word", () => {
   assert.equal(titlePrefixKind("PRD 32", "PRD 3"), "start");
   assert.equal(titlePrefixKind("Notes", "PRD 3"), null);
   assert.equal(titlePrefixKind("predesign", "redesign"), null);
+  assert.equal(titlePrefixKind("My\tPRD 32", "PRD 3"), "word");
+  assert.equal(titlePrefixKind("My\nPRD 32", "PRD 3"), "word");
   assert.equal(folderMatches("Product / Specs", "spec"), true);
   assert.equal(folderMatches("Product / Specs", "rod"), false);
 });
@@ -45,6 +47,13 @@ test("key plan covers team keys, prefixes, and bare numbers", () => {
   assert.deepEqual(keyPlan("ENG-"), { keyPrefix: "ENG-%", bareNumber: null, exact: null });
   assert.deepEqual(keyPlan("PRD 3"), { keyPrefix: null, bareNumber: null, exact: null });
   assert.equal(keyPlan("0").bareNumber, null);
+  assert.equal(keyPlan("2147483647").bareNumber, 2_147_483_647);
+  assert.equal(keyPlan("99999999").bareNumber, 99_999_999);
+  assert.equal(keyPlan("9999").bareNumber, 9999);
+  assert.deepEqual(keyPlan("2147483648"), { keyPrefix: null, bareNumber: null, exact: null });
+  assert.deepEqual(keyPlan("99999999999"), { keyPrefix: null, bareNumber: null, exact: null });
+  assert.deepEqual(keyPlan("CLN-2147483648"), { keyPrefix: null, bareNumber: null, exact: null });
+  assert.equal(keyPlan("CLN-2147483647").exact?.number, 2_147_483_647);
   assert.equal(likePrefix("100%_a"), "100\\%\\_a%");
   assert.equal(escapeLike("a\\b"), "a\\\\b");
 });
@@ -66,6 +75,14 @@ test("ranking prefers an exact key, then a title prefix, over a body score", () 
   assert.ok(title > body);
   assert.ok(folderMatches("Plans / PRD", "prd"));
   assert.ok(rankScore({ title: "Notes", key: null, folder: "Plans / PRD", bm25: 0 }, "prd") > body - 40);
+  const globalNumber = rankScore({ title: "Fix login", key: "ENG-7", number: 100, folder: null, bm25: 0 }, "100");
+  const displayOnly = rankScore({ title: "Fix login", key: "ENG-7", folder: null, bm25: 0 }, "100");
+  const titleStart = rankScore({ title: "100 followup", key: "ENG-8", number: 8, folder: null, bm25: 0 }, "100");
+  assert.equal(displayOnly, 0);
+  assert.ok(globalNumber > titleStart);
+  const doubled = rankScore({ title: "x", key: "ENG-100", number: 100, folder: null, bm25: 0 }, "100");
+  const once = rankScore({ title: "x", key: "ENG-100", folder: null, bm25: 0 }, "100");
+  assert.equal(doubled, once);
 });
 
 test("snippets keep the match and hits carry issue and doc metadata", () => {
@@ -167,6 +184,7 @@ test("search statements keep access filters beside the match", () => {
   assert.match(docBm25, /plain_text \|\|\|/);
   assert.match(docBm25, /from docs d/);
   assert.doesNotMatch(docBm25, /from docs d\s+left join/);
+  assert.match(sqlText(docPrefixSql(USER, "PRD 3")), /regexp_replace\(d\.title, '\\s\+', ' ', 'g'\)/);
   assert.match(sqlText(docPrefixSql(USER, "PRD 3")), /d\.title ilike/);
   assert.match(sqlText(docPrefixSql(USER, "PRD 3")), /f\.name ilike/);
   assert.equal(sqlText(docPrefixSql(USER, "PRD 3")).includes("|||"), false);
@@ -190,8 +208,22 @@ test("search statements keep access filters beside the match", () => {
   const lexical = sqlText(issueLexicalSql(USER, "CLN-12"));
   assert.equal(lexical.includes("description ilike"), false);
   assert.equal(lexical.includes("comment_text ilike"), false);
+  assert.match(lexical, /regexp_replace\(i\.title, '\\s\+', ' ', 'g'\)/);
   assert.match(lexical, /i\.title ilike/);
   assert.match(lexical, /CLN-12%/);
+  const eng = sqlText(issueLexicalSql(USER, "ENG"));
+  const engOrder = eng.slice(eng.indexOf("order by case"));
+  assert.ok(engOrder.indexOf("like") < engOrder.indexOf("i.title ilike"));
+  assert.ok(engOrder.indexOf("i.title ilike") < engOrder.indexOf("limit 40"));
+  assert.match(engOrder, /ENG%/);
+  const huge = sqlText(issueLexicalSql(USER, "99999999999"));
+  const hugeWhere = huge.slice(0, huge.indexOf("order by"));
+  assert.match(hugeWhere, /regexp_replace\(i\.title/);
+  assert.doesNotMatch(hugeWhere, /(?:i\.number|team_number) = 99999999999/);
+  const hugeKey = sqlText(issueLexicalSql(USER, "CLN-99999999999"));
+  const hugeKeyWhere = hugeKey.slice(0, hugeKey.indexOf("order by"));
+  assert.match(hugeKeyWhere, /regexp_replace\(i\.title/);
+  assert.doesNotMatch(hugeKeyWhere, /(?:i\.number|team_number) = 99999999999/);
   const bm25 = sqlText(issueBm25Sql(USER, "launch"));
   assert.match(bm25, /comment_text \|\|\|/);
   assert.equal(bm25.includes("description ilike"), false);
@@ -293,6 +325,34 @@ test("a non-parade error does not fall through to a body scan", async () => {
   });
   assert.equal(seen.some((text) => text.includes("plain_text ilike")), false);
   assert.equal(hits.some((hit) => hit.title === "Launch plan"), true);
+});
+
+test("a bare global number outranks title prefixes when the display key differs", async () => {
+  const titles = Array.from({ length: 15 }, (_, index) => ({
+    id: `title-${index}`,
+    title: `100 followup ${index}`,
+    number: String(300 + index),
+    team_number: String(300 + index),
+    team_key: "ENG",
+    status: "Todo",
+    priority: "none",
+    snippet: "",
+  }));
+  const hits = await runSearch("100", USER, async (query) => {
+    const text = sqlText(query);
+    if (text.includes("|||")) return [];
+    if (text.includes("from issues")) {
+      return [
+        { id: "global", title: "Fix login", number: "100", team_number: "7", team_key: "ENG", status: "Todo", priority: "none", snippet: "" },
+        ...titles,
+      ];
+    }
+    return [];
+  });
+  assert.equal(hits[0]?.id, "global");
+  assert.equal(hits[0]?.key, "ENG-7");
+  assert.equal(hits.some((hit) => hit.id === "global"), true);
+  assert.equal(hits.length, 15);
 });
 
 test("cache keys stay per user", () => {

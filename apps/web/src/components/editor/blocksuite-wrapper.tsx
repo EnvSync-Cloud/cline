@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 
 const Editor = dynamic(() => import("./blocksuite-editor").then((mod) => mod.BlockSuiteEditor), {
   ssr: false,
-  loading: () => <div className="p-4 text-sm text-muted-foreground">Loading editor…</div>,
+  loading: () => <div className="min-h-8" aria-hidden />,
 });
 
 export function BlockSuiteWrapper(props: {

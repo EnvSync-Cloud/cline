@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "../client.js";
 import { publishWorkspace } from "../hooks.js";
 import { docs, folders } from "../schema/index.js";
@@ -56,7 +56,9 @@ export async function deleteFolder(id: string, options?: { force?: boolean }): P
           const [folder] = await tx.select({ id: folders.id, name: folders.name }).from(folders).where(eq(folders.id, folderId)).limit(1);
           if (!folder) return { folder: null, childFolderIds: [], childDocIds: [] };
           const childFolders = await tx.select({ id: folders.id }).from(folders).where(eq(folders.parentId, folderId));
-          const childDocs = await tx.select({ id: docs.id }).from(docs).where(eq(docs.folderId, folderId));
+          // Issue descriptions are not sidebar pages. There is no soft-delete column;
+          // a page that was removed or unfiled no longer has this folder_id.
+          const childDocs = await tx.select({ id: docs.id }).from(docs).where(and(eq(docs.folderId, folderId), eq(docs.kind, "page")));
           return {
             folder,
             childFolderIds: childFolders.map((row) => row.id),

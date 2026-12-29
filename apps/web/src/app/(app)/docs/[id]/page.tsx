@@ -2,8 +2,9 @@ import { DocChrome } from "@/components/docs/doc-chrome";
 import { getSession } from "@/lib/auth";
 import { suggestRelations } from "@/lib/relations";
 import { RBAC_RANK } from "@cline/config";
-import { effectiveDocRole, filterVisibleDocLinks, getBoardData, getDocById, getPreferences, listDocComments, listDocLinks, listDocPermissions, listReleases, listVisibleTree, type DocRecord, type FolderRecord } from "@cline/db";
+import { effectiveDocRole, filterVisibleDocLinks, getBoardData, getDocById, getPreferences, listDocComments, listDocLinks, listDocPermissions, listReleases, listVisibleTree, loadYjsSnapshot, type DocRecord, type FolderRecord } from "@cline/db";
 import { formatDisplayName } from "@cline/helpers/display-name";
+import { renderDocumentHtml, snapshotMarkdownBlocks } from "@cline/helpers";
 import { notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -64,12 +65,15 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
     ...board.issues.slice(0, 40).map((issue) => ({ id: issue.id, label: `${issue.teamKey ?? "CLN"}-${issue.number} ${issue.title}`, kind: "issue" as const })),
   ];
   const updated = new Date(doc.updatedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const snapshot = await loadYjsSnapshot(doc.id);
+  const initialHtml = renderDocumentHtml(snapshot ? snapshotMarkdownBlocks(snapshot) : null, doc.plainText);
   return (
     <DocChrome
       docId={doc.id}
       title={doc.title}
       icon={doc.icon}
       plainText={doc.plainText}
+      initialHtml={initialHtml}
       visibility={doc.visibility}
       restricted={doc.restricted}
       updatedLabel={updated}

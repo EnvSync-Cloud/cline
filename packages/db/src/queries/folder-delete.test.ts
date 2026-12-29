@@ -124,6 +124,38 @@ test("deleteFolder with force removes a folder and its subfolders and unfiles th
   ]);
 });
 
+test("deleteFolder removes a folder whose documents were unfiled", async () => {
+  const mem: Mem = {
+    folders: [{ id: "folder", name: "MCP doc tool test", parentId: null }],
+    docs: [{ id: "old", folderId: null }],
+    removed: [],
+  };
+  const removed = await runFolderDelete(memoryIo(mem), "folder", false);
+  assert.deepEqual(removed, { id: "folder", name: "MCP doc tool test" });
+  assert.deepEqual(mem.docs, [{ id: "old", folderId: null }]);
+});
+
+test("a loader that skips non-page documents lets an otherwise empty folder delete", async () => {
+  const mem: Mem = {
+    folders: [{ id: "folder", name: "MCP doc tool test folder", parentId: null }],
+    docs: [],
+    removed: [],
+  };
+  const removed = await runFolderDelete(
+    {
+      async load(id) {
+        const loaded = await memoryIo(mem).load(id);
+        return loaded;
+      },
+      remove: (id) => memoryIo(mem).remove(id),
+    },
+    "folder",
+    false,
+  );
+  assert.deepEqual(removed, { id: "folder", name: "MCP doc tool test folder" });
+  assert.deepEqual(mem.folders, []);
+});
+
 test("deleteFolder reports a missing folder and does not delete anything", async () => {
   const mem: Mem = { folders: [{ id: "folder", name: "Scratch", parentId: null }], docs: [], removed: [] };
   const before = snapshot(mem);

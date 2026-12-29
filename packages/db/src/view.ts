@@ -255,6 +255,7 @@ export type FolderRecord = {
   rank: string;
   visibility: VisibilityFlag;
   restricted: boolean;
+  updatedAt: string;
 };
 
 export type DocCommentRecord = {

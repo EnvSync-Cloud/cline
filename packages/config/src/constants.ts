@@ -423,10 +423,51 @@ export const API_VERSION = "v1";
 export const API_RATE_LIMIT = 120;
 export const API_RATE_WINDOW_SECONDS = 60;
 export const OAUTH_CODE_TTL_SECONDS = 60;
-export const OAUTH_ACCESS_TTL_SECONDS = 60 * 60;
-export const OAUTH_REFRESH_TTL_SECONDS = 60 * 60 * 24 * 30;
-/** Machine-to-machine (`client_credentials`) access tokens. No refresh token is issued. */
-export const OAUTH_M2M_TTL_SECONDS = 60 * 15;
+/**
+ * MCP and other OAuth access tokens.
+ * Was 1 hour. Default is 30 days so MCP clients are not forced through a refresh every hour.
+ * Override with `OAUTH_ACCESS_TTL_SECONDS` (integer seconds, 60 through 400 days).
+ */
+export const DEFAULT_OAUTH_ACCESS_TTL_SECONDS = 60 * 60 * 24 * 30;
+/**
+ * OAuth refresh tokens. Was 30 days. Default is 90 days and is renewed on refresh.
+ * Override with `OAUTH_REFRESH_TTL_SECONDS`.
+ */
+export const DEFAULT_OAUTH_REFRESH_TTL_SECONDS = 60 * 60 * 24 * 90;
+/**
+ * Machine-to-machine (`client_credentials`) access tokens. No refresh token is issued.
+ * Was 15 minutes. Default is 30 days because MCP clients that use this grant cannot refresh.
+ * Override with `OAUTH_M2M_TTL_SECONDS`.
+ */
+export const DEFAULT_OAUTH_M2M_TTL_SECONDS = 60 * 60 * 24 * 30;
+const OAUTH_TTL_MIN_SECONDS = 60;
+const OAUTH_TTL_MAX_SECONDS = 60 * 60 * 24 * 400;
+
+/** @deprecated Use {@link oauthAccessTtlSeconds}. Kept as the generous default for older imports. */
+export const OAUTH_ACCESS_TTL_SECONDS = DEFAULT_OAUTH_ACCESS_TTL_SECONDS;
+/** @deprecated Use {@link oauthRefreshTtlSeconds}. */
+export const OAUTH_REFRESH_TTL_SECONDS = DEFAULT_OAUTH_REFRESH_TTL_SECONDS;
+/** @deprecated Use {@link oauthM2mTtlSeconds}. */
+export const OAUTH_M2M_TTL_SECONDS = DEFAULT_OAUTH_M2M_TTL_SECONDS;
+
+export function readTtlSeconds(raw: string | undefined, fallback: number): number {
+  if (raw == null || raw.trim() === "") return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || !Number.isInteger(value) || value < OAUTH_TTL_MIN_SECONDS || value > OAUTH_TTL_MAX_SECONDS) return fallback;
+  return value;
+}
+
+export function oauthAccessTtlSeconds(env: NodeJS.ProcessEnv = process.env): number {
+  return readTtlSeconds(env.OAUTH_ACCESS_TTL_SECONDS, DEFAULT_OAUTH_ACCESS_TTL_SECONDS);
+}
+
+export function oauthRefreshTtlSeconds(env: NodeJS.ProcessEnv = process.env): number {
+  return readTtlSeconds(env.OAUTH_REFRESH_TTL_SECONDS, DEFAULT_OAUTH_REFRESH_TTL_SECONDS);
+}
+
+export function oauthM2mTtlSeconds(env: NodeJS.ProcessEnv = process.env): number {
+  return readTtlSeconds(env.OAUTH_M2M_TTL_SECONDS, DEFAULT_OAUTH_M2M_TTL_SECONDS);
+}
 export const WEBHOOK_RETRY_LIMIT = 5;
 
 export const USAGE_METRICS = [

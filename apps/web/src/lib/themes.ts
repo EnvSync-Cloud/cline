@@ -1,4 +1,4 @@
-export const THEME_IDS = ["linear-dark", "obsidian", "midnight", "charcoal"] as const;
+export const THEME_IDS = ["linear-dark", "obsidian", "midnight", "charcoal", "paper"] as const;
 
 export type ThemeId = (typeof THEME_IDS)[number];
 
@@ -28,8 +28,8 @@ export const THEMES: ThemeDefinition[] = [
   {
     id: "linear-dark",
     name: "Linear Dark",
-    description: "Cool near-black surfaces and quiet borders.",
-    swatches: { base: "#0f1012", panel: "#141517", raised: "#17181b", line: "#24252a", ink: "#e6e6e8", accent: ACCENT },
+    description: "Neutral charcoal surfaces, close to a dark Notion workspace.",
+    swatches: { base: "#191919", panel: "#202020", raised: "#2a2a2a", line: "#333333", ink: "#e8e8e8", accent: ACCENT },
   },
   {
     id: "obsidian",
@@ -49,6 +49,12 @@ export const THEMES: ThemeDefinition[] = [
     description: "Warm espresso base with stone borders.",
     swatches: { base: "#141210", panel: "#1c1917", raised: "#24201c", line: "#3f3832", ink: "#f0ebe6", accent: ACCENT },
   },
+  {
+    id: "paper",
+    name: "Paper",
+    description: "Warm white page and a soft gray sidebar.",
+    swatches: { base: "#ffffff", panel: "#f7f7f5", raised: "#ffffff", line: "#e9e9e7", ink: "#37352f", accent: ACCENT },
+  },
 ];
 
 export function isThemeId(value: unknown): value is ThemeId {
@@ -63,4 +69,4 @@ export function themeIdFromUnknown(value: unknown): ThemeId {
  * Runs from <head> before first paint. A server-rendered non-default theme (signed-in user) wins;
  * otherwise the localStorage mirror applies. Maps legacy "dark" onto the default palette.
  */
-export const themeInitScript = `(function(){try{var t=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});if(t==="dark")t=${JSON.stringify(DEFAULT_THEME)};var allow=${JSON.stringify([...THEME_IDS])};var d=document.documentElement,s=d.getAttribute("data-theme");if(allow.indexOf(t)!==-1&&(!s||s==="dark"||s===${JSON.stringify(DEFAULT_THEME)}))d.setAttribute("data-theme",t);}catch(e){}})();`;
+export const themeInitScript = `(function(){try{var t=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});if(t==="dark")t=${JSON.stringify(DEFAULT_THEME)};var allow=${JSON.stringify([...THEME_IDS])};var d=document.documentElement,s=d.getAttribute("data-theme");if(allow.indexOf(t)!==-1&&(!s||s==="dark"||s===${JSON.stringify(DEFAULT_THEME)})){d.setAttribute("data-theme",t);s=t;}if((s||"")===${JSON.stringify("paper")})d.classList.remove("dark");else d.classList.add("dark");}catch(e){}})();`;

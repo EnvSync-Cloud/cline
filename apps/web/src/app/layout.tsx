@@ -32,7 +32,7 @@ async function readDocumentTheme(): Promise<ThemeId> {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const theme = await readDocumentTheme();
   return (
-    <html lang="en" className={`dark ${geist.variable}`} data-theme={theme} suppressHydrationWarning>
+    <html lang="en" className={`${theme === "paper" ? "" : "dark"} ${geist.variable}`} data-theme={theme} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>

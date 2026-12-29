@@ -25,7 +25,11 @@ People sign in with OIDC, a dev login, or a passkey. Membership starts from an i
 - Unauthenticated app routes redirect. `/changelog` and `/p/` stay public. See `docs/wiki/releases.md` and `docs/wiki/documents.md`.
 - `FEATURE_CIMD` is off when unset. When on, an HTTPS URL can be a public OAuth client id. The document is fetched after login, stored with `token_endpoint_auth_method=none`, and cannot use client credentials or a client secret.
 - Dynamic client registration (`FEATURE_DCR_REGISTRATION`) still creates a real app row. Those client ids look like `cln_app_…`. CIMD clients are not that path.
-- Authorization-code lifetimes shared by DCR and CIMD: code 60 seconds, access token 1 hour, refresh token 30 days (renewed on refresh). The 15-minute machine-to-machine lifetime applies only to `client_credentials` on an app marked for that use.
+- Authorization-code lifetime is 60 seconds.
+- OAuth access tokens (the MCP bearer `cln_oat_…`) default to 30 days. They were 1 hour. Override with `OAUTH_ACCESS_TTL_SECONDS`.
+- Refresh tokens default to 90 days and are renewed on refresh. They were 30 days. Override with `OAUTH_REFRESH_TTL_SECONDS`.
+- Machine-to-machine (`client_credentials`) access tokens default to 30 days because that grant has no usable refresh token. They were 15 minutes. Override with `OAUTH_M2M_TTL_SECONDS`.
+- Each override is an integer number of seconds from 60 through 400 days. A missing or out-of-range value keeps the default. Personal API keys still have no expiry unless one was set on the key. Browser sessions stay on the 30-day default (`SESSION_TTL_SECONDS`) unless the workspace security setting changes them.
 - DCR client secrets do not expire. CIMD clients have no secret. Consent grants stay until revoked.
 
 ## Change recipes

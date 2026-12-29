@@ -7,10 +7,13 @@ import {
   addDocLink,
   createPage,
   deletePage,
+  deleteFolder,
   effectiveDocRole,
   listFolderPermissions,
   moveDoc,
   moveFolder,
+  reorderDocRanks,
+  reorderFolderRanks,
   publishDocSnapshot,
   refreshPublishedDoc,
   renameFolder,
@@ -143,6 +146,29 @@ export async function saveDocSnapshotAction(docId: string, stateBase64: string) 
   if (bytes.byteLength === 0 || bytes.byteLength > 8_000_000) throw new Error("Snapshot is empty or too large");
   const state = new Uint8Array(bytes);
   await saveYjsSnapshot(docId, state, extractPlainText(state));
+}
+
+export async function deleteFolderAction(id: string, force = false) {
+  await actorId();
+  const removed = await deleteFolder(id, { force });
+  if (!removed) throw new Error("Folder not found.");
+  await audit("folder.deleted", "folder", removed.id, { name: removed.name, force });
+  revalidatePath("/docs");
+  return removed;
+}
+
+export async function reorderDocsAction(id: string, updates: { id: string; rank: string }[]) {
+  if (updates.length === 0) return;
+  await requireDocRole(id, "editor");
+  await reorderDocRanks(updates);
+  revalidatePath("/docs");
+}
+
+export async function reorderFoldersAction(updates: { id: string; rank: string }[]) {
+  if (updates.length === 0) return;
+  await actorId();
+  await reorderFolderRanks(updates);
+  revalidatePath("/docs");
 }
 
 export async function moveDocAction(input: { id: string; folderId: string | null; parentId: string | null; rank: string }) {

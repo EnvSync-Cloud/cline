@@ -1,18 +1,25 @@
 "use client";
 
 import { createDocAction, createMeetingNoteAction, publishDocAction, searchCatalogAction, searchWorkspaceAction } from "@/lib/actions";
+import { StatusIcon } from "@/components/issues/status-icon";
 import { SIDEBAR_ITEMS } from "@/components/shell/sidebar-prefs";
+import { buildPalette, nextPaletteFilter, paletteStatus, type PaletteFilter } from "@/lib/palette-search";
 import { GO_ROUTES, comboText, isMacPlatform, shortcutById, type ShortcutId } from "@/lib/shortcuts/definitions";
 import { DELETE_DOC_EVENT, SHORTCUT_EVENT, TOGGLE_SIDEBAR_EVENT, openShortcutsSheet, requestCompose } from "@/lib/shortcuts/events";
 import type { PickerTarget } from "@/lib/shortcuts/definitions";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, Dialog, DialogContent, DialogTitle, toast } from "@cline/ui";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, Dialog, DialogContent, DialogTitle, cn, toast } from "@cline/ui";
 import type { CatalogHit, SearchHit } from "@cline/db";
-import { BarChart3, Box, Circle, FilePlus, FileText, GitPullRequest, Keyboard, Map as MapIcon, PanelLeft, PenLine, Plug, Plus, Rocket, Search, Settings, Users } from "lucide-react";
+import { BarChart3, Box, FilePlus, FileText, GitPullRequest, Keyboard, Map as MapIcon, PanelLeft, PenLine, Plug, Plus, Rocket, Search, Settings, Users } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 
 const ICON = "h-3.5 w-3.5";
 const RECENT_KEY = "cline.palette.recent";
+const FILTERS: { id: PaletteFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "issues", label: "Issues" },
+  { id: "docs", label: "Docs" },
+];
 
 type MenuItem = {
   id: string;
@@ -20,14 +27,15 @@ type MenuItem = {
   group: string;
   hint?: string;
   shortcut?: string;
+  snippet?: string;
+  meta?: string;
+  search?: boolean;
   icon?: ReactNode;
   href?: string;
   onSelect: () => void;
 };
 
 type RecentItem = { id: string; label: string; href: string; hint?: string };
-
-const GROUP_ORDER = ["This page", "Create", "Recent", "Jump to", "Issues", "Documents", "Projects", "Initiatives", "Releases", "Members", "Commands"];
 
 const JUMP_EXTRA: { href: string; label: string; icon: ReactNode }[] = [
   { href: "/releases", label: "Releases", icon: <Rocket className={ICON} /> },
@@ -126,16 +134,20 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
   const router = useRouter();
   const pathname = usePathname();
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<PaletteFilter>("all");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [catalog, setCatalog] = useState<CatalogHit[]>([]);
+  const [resultQuery, setResultQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [recent, setRecent] = useState<RecentItem[]>([]);
 
   useEffect(() => {
     if (!open) {
       setQuery("");
+      setFilter("all");
       setHits([]);
       setCatalog([]);
+      setResultQuery("");
       setSearching(false);
       return;
     }
@@ -143,11 +155,16 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
   }, [open]);
 
   useEffect(() => {
+    if (!query.trim()) setFilter("all");
+  }, [query]);
+
+  useEffect(() => {
     if (!open) return;
     const text = query.trim();
     if (!text) {
       setHits([]);
       setCatalog([]);
+      setResultQuery("");
       setSearching(false);
       return;
     }
@@ -159,6 +176,7 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
           if (stale) return;
           setHits(nextHits);
           setCatalog(nextCatalog);
+          setResultQuery(text);
         })
         .finally(() => {
           if (!stale) setSearching(false);
@@ -257,50 +275,64 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
           href: item.href,
           onSelect: go(item.href, item.label, item.hint),
         }));
-    const needle = query.trim().toLowerCase();
-    const list = [...here, ...create, ...history, ...jump, ...tools];
-    return needle ? list.filter((item) => `${item.label} ${item.hint ?? ""}`.toLowerCase().includes(needle)) : list;
+    return [...here, ...create, ...history, ...jump, ...tools];
   }, [open, pathname, query, recent, router]);
 
-  const results: MenuItem[] = [
-    ...hits.map((hit) => {
-      const href = hit.kind === "doc" ? `/docs/${hit.id}` : `/issues/${hit.key ?? hit.id}`;
-      const label = hit.title;
-      const hint = hit.kind === "issue" ? (hit.key ?? "Issue") : "Document";
-      return {
-        id: `${hit.kind}-${hit.id}`,
-        label,
-        hint,
-        group: hit.kind === "issue" ? "Issues" : "Documents",
-        icon: hit.kind === "issue" ? <Circle className={ICON} /> : <FileText className={ICON} />,
+  const text = query.trim();
+  const showSearching = Boolean(text) && (searching || resultQuery !== text);
+  const liveHits = resultQuery === text ? hits : [];
+  const liveCatalog = resultQuery === text ? catalog : [];
+  const commandById = new Map(commands.map((item) => [item.id, item]));
+  const model = buildPalette({
+    query,
+    filter,
+    commands: commands.map((item) => ({ id: item.id, label: item.label, group: item.group, hint: item.hint, shortcut: item.shortcut, href: item.href })),
+    hits: liveHits,
+    catalog: liveCatalog,
+  });
+  const items = model.groups.flatMap((group) =>
+    group.entries.flatMap((entry) => {
+      if (entry.source === "command") {
+        const command = commandById.get(entry.id);
+        return command ? [command] : [];
+      }
+      const href = entry.href ?? "/";
+      const icon =
+        entry.source === "issue" ? (
+          <StatusIcon name={entry.status || "Todo"} />
+        ) : entry.source === "doc" ? (
+          <FileText className={ICON} />
+        ) : entry.catalogKind === "member" ? (
+          <Users className={ICON} />
+        ) : entry.catalogKind === "release" ? (
+          <Rocket className={ICON} />
+        ) : (
+          <Box className={ICON} />
+        );
+      const item: MenuItem = {
+        id: entry.id,
+        label: entry.label,
+        group: entry.group,
+        hint: entry.hint,
+        snippet: entry.snippet,
+        meta: entry.meta,
+        search: entry.source === "issue" || entry.source === "doc",
+        icon,
         href,
         onSelect: () => {
-          remember({ id: href, label, href, hint });
+          remember({ id: href, label: entry.label, href, hint: entry.hint });
           router.push(href);
         },
       };
+      return [item];
     }),
-    ...catalog.map((hit) => ({
-      id: `${hit.kind}-${hit.id}`,
-      label: hit.title,
-      hint: hit.kind === "member" ? "Member" : hit.kind === "project" ? "Project" : hit.kind === "release" ? "Release" : "Initiative",
-      group: hit.kind === "member" ? "Members" : hit.kind === "project" ? "Projects" : hit.kind === "release" ? "Releases" : "Initiatives",
-      icon: hit.kind === "member" ? <Users className={ICON} /> : hit.kind === "release" ? <Rocket className={ICON} /> : <Box className={ICON} />,
-      href: hit.href,
-      onSelect: () => {
-        remember({ id: hit.href, label: hit.title, href: hit.href, hint: hit.kind });
-        router.push(hit.href);
-      },
-    })),
-  ];
-
-  const items = [...commands, ...results];
-  const grouped = new Map<string, MenuItem[]>();
-  for (const item of items) grouped.set(item.group, [...(grouped.get(item.group) ?? []), item]);
-  const groups = GROUP_ORDER.filter((name) => grouped.has(name)).map((name) => [name, grouped.get(name)!] as const);
+  );
+  const grouped = model.groups
+    .map((group) => ({ name: group.name, rows: items.filter((item) => group.entries.some((entry) => entry.id === item.id)) }))
+    .filter((group) => group.rows.length > 0);
   const [active, setActive] = useState("");
   const firstId = items[0]?.id ?? "";
-  const signature = items.map((item) => item.id).join("|");
+  const signature = `${filter}:${items.map((item) => item.id).join("|")}`;
 
   useEffect(() => {
     setActive(firstId);
@@ -308,17 +340,75 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature, open]);
 
+  function onFilterKey(event: ReactKeyboardEvent<HTMLDivElement>) {
+    const next = nextPaletteFilter(filter, event.key);
+    if (next) {
+      event.preventDefault();
+      event.stopPropagation();
+      setFilter(next);
+      queueMicrotask(() => document.getElementById(`palette-filter-${next}`)?.focus());
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      document.getElementById("command-menu-input")?.focus();
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined} className="top-[16%] w-[min(640px,calc(100vw-2rem))] gap-0 overflow-hidden rounded-xl border-white/[0.1] bg-surface-hover p-0 shadow-2xl">
+      <DialogContent aria-describedby={undefined} className="top-[16%] w-[min(640px,calc(100vw-2rem))] gap-0 overflow-hidden rounded-xl border-border bg-popover p-0 text-popover-foreground shadow-2xl">
         <DialogTitle className="sr-only">Command menu</DialogTitle>
-        <Command shouldFilter={false} loop value={active} onValueChange={setActive} className="max-h-[480px] rounded-none bg-transparent">
-          <CommandInput autoFocus value={query} onValueChange={setQuery} placeholder="Search or jump…" className="h-11 px-1 text-[14px] placeholder:text-muted-foreground" />
-          <CommandList className="max-h-[400px] p-1.5">
-            <CommandEmpty className="py-8 text-[13px]">{searching ? "Searching…" : "No results."}</CommandEmpty>
-            {groups.map(([group, rows]) => (
-              <CommandGroup key={group} heading={group}>
-                {rows.map((item) => (
+        <Command shouldFilter={false} loop value={active} onValueChange={setActive} className="max-h-[520px] rounded-none bg-transparent text-popover-foreground">
+          <CommandInput
+            id="command-menu-input"
+            autoFocus
+            value={query}
+            onValueChange={setQuery}
+            placeholder="Search issues and docs, or jump…"
+            className="h-11 px-1 text-[14px] placeholder:text-muted-foreground"
+            onKeyDown={(event) => {
+              if (!event.altKey || !text) return;
+              const next = nextPaletteFilter(filter, event.key);
+              if (!next) return;
+              event.preventDefault();
+              setFilter(next);
+            }}
+          />
+          {text ? (
+            <div role="tablist" aria-label="Filter search" className="flex gap-1 px-3 pb-2" onKeyDown={onFilterKey}>
+              {FILTERS.map((item) => {
+                const selected = filter === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    id={`palette-filter-${item.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    tabIndex={selected ? 0 : -1}
+                    onClick={() => setFilter(item.id)}
+                    className={cn(
+                      "rounded-full border px-2.5 py-0.5 text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      selected ? "border-border bg-accent text-accent-foreground" : "border-transparent text-muted-foreground hover:bg-accent/70 hover:text-foreground",
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+          {showSearching ? (
+            <p className="px-3 pb-1 text-[11px] text-muted-foreground" aria-live="polite">
+              Searching…
+            </p>
+          ) : null}
+          <CommandList id="command-menu-results" className="max-h-[420px] p-1.5">
+            <CommandEmpty className="py-8 text-[13px] text-muted-foreground">{paletteStatus({ searching: showSearching, filter, query })}</CommandEmpty>
+            {grouped.map((group) => (
+              <CommandGroup key={group.name} heading={group.name}>
+                {group.rows.map((item) => (
                   <CommandItem
                     key={item.id}
                     value={item.id}
@@ -326,12 +416,30 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
                       onOpenChange(false);
                       item.onSelect();
                     }}
-                    className="h-9 gap-2.5 rounded-lg px-2.5 text-[13px] aria-selected:bg-white/[0.07] aria-selected:text-foreground"
+                    className={cn(
+                      "gap-2.5 rounded-lg px-2.5 text-[13px] aria-selected:bg-accent aria-selected:text-accent-foreground",
+                      item.search ? "items-start py-2" : "h-9",
+                    )}
                   >
-                    <span className="flex w-4 shrink-0 items-center justify-center text-muted-foreground">{item.icon}</span>
-                    {item.hint ? <span className="w-20 shrink-0 truncate font-mono text-[11px] text-muted-foreground">{item.hint}</span> : null}
-                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    {item.shortcut ? <kbd className="shrink-0 rounded border border-white/[0.1] bg-white/[0.05] px-1.5 py-0.5 font-sans text-[11px] text-muted-foreground">{item.shortcut}</kbd> : null}
+                    <span className={cn("flex w-4 shrink-0 items-center justify-center text-muted-foreground", item.search && "mt-0.5")}>{item.icon}</span>
+                    {item.search ? (
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline gap-2">
+                          {item.hint ? <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{item.hint}</span> : null}
+                          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                          {item.meta ? <span className="shrink-0 text-[11px] text-muted-foreground">{item.meta}</span> : null}
+                        </span>
+                        {item.snippet ? <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{item.snippet}</span> : null}
+                      </span>
+                    ) : (
+                      <>
+                        {item.hint ? <span className="w-20 shrink-0 truncate font-mono text-[11px] text-muted-foreground">{item.hint}</span> : null}
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                        {item.shortcut ? (
+                          <kbd className="shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-[11px] text-muted-foreground">{item.shortcut}</kbd>
+                        ) : null}
+                      </>
+                    )}
                   </CommandItem>
                 ))}
               </CommandGroup>

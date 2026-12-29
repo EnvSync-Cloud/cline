@@ -1,6 +1,7 @@
 export type InlineRun = {
   text: string;
   bold?: boolean;
+  italic?: boolean;
   code?: boolean;
   link?: string;
 };
@@ -12,7 +13,7 @@ export type MarkdownBlock =
   | { kind: "table"; rows: string[][] }
   | { kind: "divider" };
 
-const INLINE = /\[([^\]]+)\]\(([^)\s]+)\)|`([^`]+)`|\*\*([^*]+)\*\*|__([^_]+)__/g;
+const INLINE = /\[([^\]]+)\]\(([^)\s]+)\)|`([^`]+)`|\*\*\*([^*]+)\*\*\*|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\n]+)\*|_([^_\n]+)_/g;
 
 export function inlineRuns(source: string): InlineRun[] {
   const runs: InlineRun[] = [];
@@ -22,7 +23,9 @@ export function inlineRuns(source: string): InlineRun[] {
     if (index > last) runs.push({ text: source.slice(last, index) });
     if (match[1] != null) runs.push({ text: match[1], link: match[2] });
     else if (match[3] != null) runs.push({ text: match[3], code: true });
-    else runs.push({ text: match[4] ?? match[5] ?? "", bold: true });
+    else if (match[4] != null) runs.push({ text: match[4], bold: true, italic: true });
+    else if (match[5] != null || match[6] != null) runs.push({ text: match[5] ?? match[6] ?? "", bold: true });
+    else runs.push({ text: match[7] ?? match[8] ?? "", italic: true });
     last = index + match[0].length;
   }
   if (last < source.length) runs.push({ text: source.slice(last) });

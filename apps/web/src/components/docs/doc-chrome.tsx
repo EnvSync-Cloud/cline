@@ -30,6 +30,7 @@ export function DocChrome({
   title,
   icon,
   plainText,
+  initialHtml,
   visibility,
   restricted,
   updatedLabel,
@@ -53,6 +54,7 @@ export function DocChrome({
   title: string;
   icon: string | null;
   plainText: string;
+  initialHtml: string;
   visibility: "internal" | "public";
   restricted: boolean;
   updatedLabel: string;
@@ -166,7 +168,7 @@ export function DocChrome({
 
   return (
     <section className="min-h-screen" data-doc-id={docId} data-doc-can-own={canOwn ? "true" : "false"} data-doc-can-edit={canEdit ? "true" : "false"} data-doc-title={title} data-doc-folder={folderId ?? ""}>
-      <header className="sticky top-0 z-20 flex h-12 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur">
+      <header className="sticky top-0 z-20 flex h-11 items-center gap-3 border-b border-border/70 bg-background/80 px-4 backdrop-blur">
         <nav className="flex min-w-0 items-center gap-1 overflow-hidden text-xs text-muted-foreground">
           <Link href="/docs" className="shrink-0 hover:text-foreground">
             Documents
@@ -208,6 +210,7 @@ export function DocChrome({
       <div className="flex items-start">
       <div className="min-w-0 flex-1">
       <DocOutline />
+      <div className="mx-auto w-full max-w-[748px] px-6 pb-32 pt-10 sm:px-8">
       <DocMarginComments
         docId={docId}
         threads={threads}
@@ -226,8 +229,9 @@ export function DocChrome({
       >
         <DocTitle id={docId} initial={title} icon={icon} readOnly={!canEdit} />
         <p className="mt-1 text-[13px] text-muted-foreground">Last updated {updatedLabel}</p>
-        <DocCanvas docId={docId} plainText={plainText} readOnly={!canEdit} mentions={mentions} canComment={canComment} onComment={startComment} />
+        <DocCanvas docId={docId} plainText={plainText} initialHtml={initialHtml} readOnly={!canEdit} mentions={mentions} canComment={canComment} onComment={startComment} />
       </DocMarginComments>
+      </div>
       </div>
       <div className="sticky top-12 hidden w-[280px] shrink-0 self-start border-l border-border/70 lg:block">{rail("desk")}</div>
       </div>

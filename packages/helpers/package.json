@@ -14,6 +14,16 @@
       "import": "./dist/fractional-index.js",
       "default": "./dist/fractional-index.js"
     },
+    "./doc-order": {
+      "types": "./dist/doc-order.d.ts",
+      "import": "./dist/doc-order.js",
+      "default": "./dist/doc-order.js"
+    },
+    "./markdown-html": {
+      "types": "./dist/markdown-html.d.ts",
+      "import": "./dist/markdown-html.js",
+      "default": "./dist/markdown-html.js"
+    },
     "./keyboard": {
       "types": "./dist/keyboard.d.ts",
       "import": "./dist/keyboard.js",

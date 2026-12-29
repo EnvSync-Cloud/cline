@@ -136,6 +136,134 @@ body {
   opacity: 1;
 }
 
+.cline-editor .affine-page-viewport {
+  padding-inline: 0;
+}
+
+.cline-editor affine-paragraph,
+.cline-editor .affine-paragraph-block-container {
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.cline-editor affine-list {
+  --affine-list-marker-color: hsl(var(--muted-foreground));
+}
+
+.cline-editor affine-list[data-list-type="bulleted"],
+.cline-editor .affine-list-block-container.bulleted {
+  list-style: none;
+}
+
+.cline-md {
+  color: hsl(var(--foreground));
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.cline-md > * + * {
+  margin-top: 0.75rem;
+}
+
+.cline-md h1,
+.cline-md h2,
+.cline-md h3,
+.cline-md h4 {
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.cline-md h1 { font-size: 1.6rem; }
+.cline-md h2 { font-size: 1.3rem; margin-top: 1.4rem; }
+.cline-md h3 { font-size: 1.1rem; }
+
+.cline-md a {
+  color: hsl(var(--foreground));
+  text-decoration: underline;
+  text-decoration-color: hsl(var(--muted-foreground) / 0.6);
+  text-underline-offset: 2px;
+}
+
+.cline-md code {
+  border-radius: 4px;
+  background: hsl(var(--muted));
+  padding: 0.1em 0.35em;
+  font-size: 0.92em;
+}
+
+.cline-md pre {
+  overflow-x: auto;
+  border-radius: 8px;
+  background: hsl(var(--muted));
+  padding: 0.85rem 1rem;
+}
+
+.cline-md pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.cline-md blockquote {
+  border-left: 3px solid hsl(var(--border));
+  padding-left: 0.9rem;
+  color: hsl(var(--muted-foreground));
+}
+
+.cline-md ul,
+.cline-md ol {
+  padding-left: 1.25rem;
+}
+
+.cline-md ul { list-style: disc; }
+.cline-md ul ul { list-style: circle; }
+.cline-md ul ul ul { list-style: square; }
+.cline-md ol { list-style: decimal; }
+
+.cline-md .cline-md-table {
+  overflow-x: auto;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+}
+
+.cline-md table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cline-md th,
+.cline-md td {
+  border-bottom: 1px solid hsl(var(--border));
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.cline-md th {
+  background: hsl(var(--muted));
+  font-weight: 600;
+}
+
+.cline-md tr:last-child td {
+  border-bottom: 0;
+}
+
+.cline-editor .affine-menu,
+.cline-editor affine-slash-menu,
+.cline-editor .affine-slash-menu {
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+  background: hsl(var(--popover));
+  color: hsl(var(--foreground));
+  box-shadow: 0 12px 32px hsl(0 0% 0% / 0.18);
+}
+
+.cline-doc-sidebar .group:hover .opacity-0 {
+  transition: opacity 120ms ease;
+}
+
 /* Keyboard-focused issue row (J / K, arrows). Layered so it works over hover and selected backgrounds. */
 [data-issue-row][data-kbd-focus="true"] {
   background-image: linear-gradient(rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.05));

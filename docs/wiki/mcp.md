@@ -25,6 +25,7 @@
 ## Contracts
 
 - Auth accepts `MCP_API_KEY`, a personal API key, or an OAuth access token.
+- OAuth access tokens used as MCP bearers last 30 days by default (`OAUTH_ACCESS_TTL_SECONDS`). Refresh tokens last 90 days (`OAUTH_REFRESH_TTL_SECONDS`). `client_credentials` tokens last 30 days (`OAUTH_M2M_TTL_SECONDS`). See `docs/wiki/auth.md`.
 - `services/mcp/src/scopes.ts` treats `run_hogql_query` and `agent_chat_context` as read tools. `ADMIN_TOOLS` is checked before the name heuristic, so a `list_` tool in that set stays admin.
 - A new tool is invisible until `register*` is called from `services/mcp/src/index.ts` and the scope check allows it.
 - `GET /health` on the MCP port is the liveness check.

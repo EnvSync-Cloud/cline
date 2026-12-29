@@ -10,6 +10,7 @@ import { effects as registerPresets } from "@blocksuite/presets/effects";
 import { AffineEditorContainer } from "@blocksuite/presets";
 import { DocCollection, Schema, Text, type BlockModel, type Doc } from "@blocksuite/store";
 import { looksLikeImportedMarkdown, parseMarkdownBlocks, type InlineRun, type MarkdownBlock } from "./markdown-blocks";
+import { BlockActions, type BlockCommand } from "./block-actions";
 import { RichBlockPreviews, readDiagrams, readTables, type DiagramBlock, type TableBlock } from "./mermaid-previews";
 import { saveDocSnapshotAction } from "@/lib/actions/docs";
 import type { BlobSource } from "@blocksuite/sync";
@@ -157,6 +158,7 @@ function richTextFromRuns(runs: InlineRun[]): Text {
     runs.map((run) => {
       const attributes: Record<string, unknown> = {};
       if (run.bold) attributes.bold = true;
+      if (run.italic) attributes.italic = true;
       if (run.code) attributes.code = true;
       if (run.link) attributes.link = run.link;
       return Object.keys(attributes).length > 0 ? { insert: run.text, attributes } : { insert: run.text };
@@ -187,22 +189,38 @@ function noteModel(doc: Doc): BlockModel | null {
   return doc.getBlockByFlavour("affine:note")[0] ?? null;
 }
 
-/** Turn a single imported markdown paragraph into headings, lists, and code blocks. Runs once. */
+type NoteChild = { flavour: string; type?: string; text?: { toString(): string }; id: string };
+
+/** True when every body block is still a plain paragraph, so Markdown syntax was stored as text. */
+function rawMarkdownSource(content: NoteChild[]): string | null {
+  if (content.length === 0) return null;
+  const plain = content.every((child) => child.flavour === "affine:paragraph" && (child.type == null || child.type === "text"));
+  if (!plain) return null;
+  const raw = content.map((child) => child.text?.toString() ?? "").join("\n");
+  if (!looksLikeImportedMarkdown(raw) && !/\[[^\]]+\]\([^)]+\)|`[^`]+`|\|.+\|/.test(raw)) return null;
+  const blocks = parseMarkdownBlocks(raw);
+  const rich = blocks.some(
+    (block) => block.kind !== "paragraph" || block.type !== "text" || block.inlines.some((run) => run.bold || run.italic || run.code || run.link),
+  );
+  return rich ? raw : null;
+}
+
+/** Turn imported markdown paragraphs into headings, lists, tables, and inline marks. Runs once. */
 function expandImportedMarkdown(doc: Doc): boolean {
   if (doc.readonly) return false;
   const note = noteModel(doc);
   if (!note) return false;
-  const content = note.children.filter((child) => child.flavour !== "affine:surface");
-  if (content.length !== 1) return false;
-  const only = content[0];
-  if (!only || only.flavour !== "affine:paragraph") return false;
-  const raw = only.text?.toString() ?? "";
-  if (!looksLikeImportedMarkdown(raw)) return false;
+  const content = note.children.filter((child) => child.flavour !== "affine:surface") as NoteChild[];
+  const raw = rawMarkdownSource(content);
+  if (!raw) return false;
   const blocks = parseMarkdownBlocks(raw);
-  if (blocks.length < 2) return false;
+  if (blocks.length === 0) return false;
   doc.transact(() => {
     placeMarkdown(doc, note.id, blocks);
-    doc.deleteBlock(only);
+    for (const child of content) {
+      const model = note.children.find((item) => item.id === child.id);
+      if (model) doc.deleteBlock(model);
+    }
   });
   return true;
 }
@@ -216,8 +234,12 @@ function seedPage(doc: Doc, text: string, done: (converted: boolean) => void) {
         doc.addBlock("affine:surface", {}, pageId);
         const noteId = doc.addBlock("affine:note", {}, pageId);
         const markdown = text.trim();
-        if (markdown && looksLikeImportedMarkdown(markdown)) {
-          placeMarkdown(doc, noteId, parseMarkdownBlocks(markdown));
+        const seeded = markdown ? parseMarkdownBlocks(markdown) : [];
+        const rich = seeded.some(
+          (block) => block.kind !== "paragraph" || block.type !== "text" || block.inlines.some((run) => run.bold || run.italic || run.code || run.link),
+        );
+        if (markdown && rich) {
+          placeMarkdown(doc, noteId, seeded);
           converted = true;
         } else doc.addBlock("affine:paragraph", { type: "text", text: new Text(markdown) }, noteId);
       } else {
@@ -291,7 +313,60 @@ function mentionExtension(mentions: EditorMention[], collection: DocCollection) 
   } as Record<string, unknown>);
 }
 
-function watchSelection(editor: AffineEditorContainer, docId: string, doc: Doc): () => void {
+function findBlock(model: BlockModel | null, id: string): BlockModel | null {
+  if (!model) return null;
+  if (model.id === id) return model;
+  for (const child of model.children ?? []) {
+    const found = findBlock(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+function applyBlockCommand(doc: Doc, blockId: string, command: BlockCommand) {
+  if (command.kind === "copy-link") return;
+  const model = findBlock(doc.root, blockId);
+  if (!model || model.flavour === "affine:page" || model.flavour === "affine:note" || model.flavour === "affine:surface") return;
+  const parent = model.parent;
+  const text = model.text?.toString() ?? "";
+  const index = parent ? parent.children.indexOf(model) : 0;
+  if (command.kind === "delete") {
+    doc.deleteBlock(model);
+    return;
+  }
+  if (command.kind === "duplicate" && parent) {
+    const flavour = model.flavour === "affine:list" || model.flavour === "affine:code" || model.flavour === "affine:paragraph" ? model.flavour : "affine:paragraph";
+    const blockType = flavour === "affine:paragraph" ? "text" : flavour === "affine:list" ? "bulleted" : undefined;
+    doc.addBlock(flavour, { type: blockType, text: new Text(text), collapsed: false }, parent.id, index + 1);
+    return;
+  }
+  if (command.kind === "turn") {
+    const into = command.into;
+    const list = into === "bulleted" || into === "numbered";
+    if (list) {
+      if (model.flavour === "affine:list") doc.updateBlock(model, { type: into });
+      else if (parent) {
+        doc.addBlock("affine:list", { type: into, text: new Text(text), checked: false, collapsed: false, order: null }, parent.id, Math.max(index, 0));
+        doc.deleteBlock(model);
+      }
+      return;
+    }
+    if (model.flavour === "affine:paragraph") doc.updateBlock(model, { type: into });
+    else if (parent) {
+      doc.addBlock("affine:paragraph", { type: into, text: new Text(text), collapsed: false }, parent.id, Math.max(index, 0));
+      doc.deleteBlock(model);
+    }
+    return;
+  }
+  if (command.kind === "move" && parent) {
+    const next = command.direction === "up" ? index - 1 : index + 1;
+    if (next < 0 || next >= parent.children.length) return;
+    const mover = doc as Doc & { moveBlocks?: (models: BlockModel[], parentModel: BlockModel, target: number) => void };
+    if (mover.moveBlocks) mover.moveBlocks([model], parent, command.direction === "up" ? next : next + 1);
+  }
+}
+
+function watchSelection(editor: AffineEditorContainer, docId: string, doc: Doc, onBlock?: (blockId: string) => void): () => void {
   let frames = 0;
   let raf = 0;
   let cancelled = false;
@@ -317,6 +392,7 @@ function watchSelection(editor: AffineEditorContainer, docId: string, doc: Doc):
       const block = selections.find((selection) => selection.type === "block");
       const blockId = text?.from?.blockId || text?.blockId || block?.blockId;
       if (!blockId) return;
+      onBlock?.(blockId);
       publish(blockId);
     });
     if (handle && typeof handle.dispose === "function") subscription = handle;
@@ -375,6 +451,8 @@ export function BlockSuiteEditor({
   const [diagrams, setDiagrams] = useState<DiagramBlock[]>([]);
   const [tables, setTables] = useState<TableBlock[]>([]);
   const [diagramRoot, setDiagramRoot] = useState<HTMLElement | null>(null);
+  const [selectedBlock, setSelectedBlock] = useState<string | null>(null);
+  const docRef = useRef<Doc | null>(null);
 
   useEffect(() => {
     const root = hostRef.current;
@@ -473,9 +551,12 @@ export function BlockSuiteEditor({
         };
         if (!disarmHiddenTitle()) requestAnimationFrame(() => disarmHiddenTitle());
         editor = element;
+        docRef.current = doc;
         mounted = true;
         setBanner(null);
-        stopWatching = watchSelection(element, docId, doc);
+        stopWatching = watchSelection(element, docId, doc, (id) => {
+          if (!disposed) setSelectedBlock(id);
+        });
         const publishDiagrams = () => {
           if (disposed) return;
           setDiagrams(readDiagrams(doc));
@@ -508,6 +589,8 @@ export function BlockSuiteEditor({
       setDiagramRoot(null);
       const element = editor;
       editor = null;
+      docRef.current = null;
+      setSelectedBlock(null);
       try {
         element?.remove();
       } catch (error) {
@@ -631,6 +714,24 @@ export function BlockSuiteEditor({
     <div className="relative">
       {banner ? <p className="mb-3 rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">{banner}</p> : null}
       <div ref={hostRef} />
+      {diagramRoot && selectedBlock ? (
+        <BlockActions
+          root={diagramRoot}
+          blockId={selectedBlock}
+          readOnly={readOnly}
+          onCommand={(command) => {
+            if (command.kind === "copy-link") {
+              const url = `${window.location.origin}${window.location.pathname}#${selectedBlock}`;
+              void navigator.clipboard?.writeText(url);
+              window.location.hash = selectedBlock;
+              return;
+            }
+            const doc = docRef.current;
+            if (!doc || readOnly) return;
+            applyBlockCommand(doc, selectedBlock, command);
+          }}
+        />
+      ) : null}
       {diagramRoot && (diagrams.length > 0 || tables.length > 0) ? <RichBlockPreviews root={diagramRoot} diagrams={diagrams} tables={tables} /> : null}
     </div>
   );

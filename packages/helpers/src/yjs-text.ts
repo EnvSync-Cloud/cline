@@ -1,5 +1,5 @@
 import * as Y from "yjs";
-import { formatPipeTable, inlineRuns, looksLikeImportedMarkdown, parseMarkdownBlocks, type MarkdownBlock } from "./markdown-blocks.js";
+import { formatPipeTable, inlineRuns, looksLikeImportedMarkdown, parseMarkdownBlocks, parsePipeTable, type InlineRun, type MarkdownBlock } from "./markdown-blocks.js";
 
 const NATIVE_UNIQ_IDENTIFIER = "$blocksuite:internal:native$";
 
@@ -60,13 +60,14 @@ function yObject(value: Record<string, unknown>): Y.Map<unknown> {
   return map;
 }
 
-function richText(runs: { text: string; bold?: boolean; code?: boolean; link?: string }[]): Y.Text {
+function richText(runs: { text: string; bold?: boolean; italic?: boolean; code?: boolean; link?: string }[]): Y.Text {
   const text = new Y.Text();
   let index = 0;
   for (const run of runs) {
     if (!run.text) continue;
     const attributes: Record<string, boolean | string> = {};
     if (run.bold) attributes.bold = true;
+    if (run.italic) attributes.italic = true;
     if (run.code) attributes.code = true;
     if (run.link) attributes.link = run.link;
     // An omitted attribute object continues the previous marks. An empty object clears them.
@@ -317,6 +318,97 @@ export function extractPlainText(state: Uint8Array): string {
  * Y.Text only updates the hidden page title and leaves the old paragraphs
  * on screen.
  */
+type TextDelta = { insert?: unknown; attributes?: { bold?: boolean; italic?: boolean; code?: boolean; link?: string } };
+
+function runsFromYText(value: unknown): InlineRun[] {
+  if (!(value instanceof Y.Text)) return [];
+  const delta = value.toDelta() as TextDelta[];
+  const runs: InlineRun[] = [];
+  for (const part of delta) {
+    if (typeof part.insert !== "string" || part.insert.length === 0) continue;
+    const run: InlineRun = { text: part.insert };
+    if (part.attributes?.bold) run.bold = true;
+    if (part.attributes?.italic) run.italic = true;
+    if (part.attributes?.code) run.code = true;
+    if (typeof part.attributes?.link === "string" && part.attributes.link) run.link = part.attributes.link;
+    runs.push(run);
+  }
+  return runs;
+}
+
+function markdownFromBlock(blocks: Y.Map<unknown>, block: Y.Map<unknown>, depth: number): MarkdownBlock[] {
+  const flavour = block.get("sys:flavour");
+  if (flavour === "affine:divider") return [{ kind: "divider" }];
+  if (flavour === "affine:code") {
+    const text = block.get("prop:text");
+    const source = text instanceof Y.Text ? text.toString() : "";
+    const language = typeof block.get("prop:language") === "string" ? (block.get("prop:language") as string) : null;
+    if ((language ?? "").toLowerCase() === "md-table") {
+      const table = parsePipeTable(source);
+      return table ? [{ kind: "table", rows: table }] : [{ kind: "code", language, text: source }];
+    }
+    return [{ kind: "code", language, text: source }];
+  }
+  if (flavour === "affine:paragraph") {
+    const type = block.get("prop:type");
+    const paragraphType = type === "h1" || type === "h2" || type === "h3" || type === "h4" || type === "h5" || type === "h6" || type === "quote" ? type : "text";
+    return [{ kind: "paragraph", type: paragraphType, inlines: runsFromYText(block.get("prop:text")) }];
+  }
+  if (flavour === "affine:list") {
+    const type = block.get("prop:type");
+    const listType = type === "numbered" || type === "todo" ? type : "bulleted";
+    const order = typeof block.get("prop:order") === "number" ? (block.get("prop:order") as number) : null;
+    const item: MarkdownBlock = {
+      kind: "list",
+      type: listType,
+      depth,
+      checked: block.get("prop:checked") === true,
+      order,
+      inlines: runsFromYText(block.get("prop:text")),
+    };
+    const children = childIds(block).flatMap((id) => {
+      const child = asMap(blocks.get(id));
+      return child ? markdownFromBlock(blocks, child, depth + 1) : [];
+    });
+    return [item, ...children];
+  }
+  return childIds(block).flatMap((id) => {
+    const child = asMap(blocks.get(id));
+    return child ? markdownFromBlock(blocks, child, depth) : [];
+  });
+}
+
+/** Blocks the editor would show. A note that is still one or more raw Markdown paragraphs is parsed. */
+export function snapshotMarkdownBlocks(state: Uint8Array): MarkdownBlock[] | null {
+  const doc = new Y.Doc();
+  try {
+    Y.applyUpdate(doc, state);
+    if (!doc.share.has("blocks")) return null;
+    const blocks = doc.getMap<unknown>("blocks");
+    const page = rootPage(blocks);
+    if (!page) return null;
+    const note = notesUnder(page, blocks)[0];
+    if (!note) return null;
+    const content = childIds(note).flatMap((id) => {
+      const child = asMap(blocks.get(id));
+      return child ? markdownFromBlock(blocks, child, 0) : [];
+    });
+    if (content.length === 0) return null;
+    if (content.every((block) => block.kind === "paragraph" && block.type === "text" && block.inlines.every((run) => !run.bold && !run.italic && !run.code && !run.link))) {
+      const raw = content.map((block) => (block.kind === "paragraph" ? block.inlines.map((run) => run.text).join("") : "")).join("\n");
+      if (looksLikeImportedMarkdown(raw) || /\[([^\]]+)\]\(([^)\s]+)\)|`[^`]+`|\|/.test(raw)) {
+        const parsed = parseMarkdownBlocks(raw);
+        if (parsed.length > 0) return parsed;
+      }
+    }
+    return content;
+  } catch {
+    return null;
+  } finally {
+    doc.destroy();
+  }
+}
+
 export function replaceDocumentPlainText(state: Uint8Array | null, text: string): Uint8Array {
   const doc = new Y.Doc();
   try {

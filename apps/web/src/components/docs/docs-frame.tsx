@@ -11,8 +11,8 @@ export function DocsFrame({ tree, children }: { tree: ReactNode; children: React
   if (index) return <div className="h-full min-h-0 flex-1 overflow-y-auto bg-background text-foreground">{children}</div>;
   return (
     <div className="cline-docs flex h-full min-h-0 flex-1 overflow-hidden bg-background text-foreground">
-      <aside className="hidden h-full w-72 shrink-0 overflow-y-auto border-r border-border bg-sidebar md:block">
-        <div className="px-3 py-4">{tree}</div>
+      <aside className="cline-doc-sidebar hidden h-full w-[240px] shrink-0 overflow-y-auto border-r border-sidebar-border bg-sidebar md:block">
+        <div className="px-2 py-3">{tree}</div>
       </aside>
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">{children}</div>
     </div>

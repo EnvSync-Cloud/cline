@@ -49,6 +49,7 @@ function applyAttributes(preferences: UserPreferencesRecord) {
   root.dataset.reduceMotion = String(preferences.disableAnimated);
   const theme = themeIdFromUnknown(preferences.uiState.theme);
   root.dataset.theme = theme;
+  root.classList.toggle("dark", theme !== "paper");
   rememberTheme(theme);
 }
 

@@ -15,6 +15,7 @@ type HoverState = { id: string; excerpt: string; top: number; right: number; hei
 export function DocCanvas({
   docId,
   plainText,
+  initialHtml,
   readOnly,
   mentions,
   canComment = false,
@@ -22,6 +23,7 @@ export function DocCanvas({
 }: {
   docId: string;
   plainText: string;
+  initialHtml: string;
   readOnly: boolean;
   mentions: EditorMention[];
   canComment?: boolean;
@@ -67,8 +69,8 @@ export function DocCanvas({
       }}
       onMouseLeave={scheduleLeave}
     >
-      {!live && plainText.trim() ? <article className="max-w-2xl whitespace-pre-wrap text-[15px] leading-7 text-foreground/90">{plainText}</article> : null}
-      {!live && !plainText.trim() ? <p className="text-sm text-muted-foreground">Start writing below.</p> : null}
+      {!live && initialHtml.trim() ? <article className="cline-md" dangerouslySetInnerHTML={{ __html: initialHtml }} /> : null}
+      {!live && !initialHtml.trim() && !plainText.trim() ? <p className="text-sm text-muted-foreground">Start writing below.</p> : null}
       <div className={live ? "mt-2" : "mt-6"}>
         <BlockSuiteWrapper docId={docId} ownerType="doc" ownerId={docId} readOnly={readOnly} initialText={plainText} mentions={mentions} onLive={() => setLive(true)} />
       </div>

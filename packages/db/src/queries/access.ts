@@ -33,6 +33,7 @@ function toFolder(row: typeof folders.$inferSelect): FolderRecord {
     rank: row.rank,
     visibility: row.visibility,
     restricted: row.restricted,
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 
@@ -108,8 +109,8 @@ export async function listVisibleTree(userId: string) {
     return !folder.restricted;
   });
   return {
-    docs: visibleDocs.sort((a, b) => (a.rank < b.rank ? -1 : 1)),
-    folders: visibleFolders.sort((a, b) => (a.rank < b.rank ? -1 : 1)),
+    docs: visibleDocs.sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+    folders: visibleFolders.sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
   };
 }
 
@@ -236,6 +237,33 @@ async function assertNoFolderCycle(folderId: string, parentId: string | null) {
     const [parent] = await getDb().select({ parentId: folders.parentId }).from(folders).where(eq(folders.id, cursor)).limit(1);
     cursor = parent?.parentId ?? null;
   }
+}
+
+/** Persist sibling order. Does not bump `updated_at`, so "recently updated" stays about edits. */
+export async function reorderDocRanks(updates: { id: string; rank: string }[]): Promise<void> {
+  if (updates.length === 0) return;
+  const db = getDb();
+  await db.transaction(async (tx) => {
+    for (const update of updates) {
+      if (!update.rank) throw new Error("A rank is required");
+      await tx.update(docs).set({ rank: update.rank }).where(eq(docs.id, update.id));
+    }
+  });
+  const { publishWorkspace } = await import("../hooks.js");
+  void publishWorkspace({ type: "doc.moved", id: updates[0]?.id ?? "" });
+}
+
+export async function reorderFolderRanks(updates: { id: string; rank: string }[]): Promise<void> {
+  if (updates.length === 0) return;
+  const db = getDb();
+  await db.transaction(async (tx) => {
+    for (const update of updates) {
+      if (!update.rank) throw new Error("A rank is required");
+      await tx.update(folders).set({ rank: update.rank }).where(eq(folders.id, update.id));
+    }
+  });
+  const { publishWorkspace } = await import("../hooks.js");
+  void publishWorkspace({ type: "doc.moved", id: updates[0]?.id ?? "" });
 }
 
 export async function moveFolder(input: { id: string; parentId: string | null; rank: string }) {

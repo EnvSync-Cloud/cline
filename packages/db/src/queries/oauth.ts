@@ -1,12 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { getRedis } from "@cline/cache";
 import {
-  OAUTH_ACCESS_TTL_SECONDS,
   OAUTH_CODE_TTL_SECONDS,
   OAUTH_DCR_SCOPE,
   OAUTH_M2M_SCOPE,
-  OAUTH_M2M_TTL_SECONDS,
-  OAUTH_REFRESH_TTL_SECONDS,
+  oauthAccessTtlSeconds,
+  oauthM2mTtlSeconds,
+  oauthRefreshTtlSeconds,
   OAUTH_SCOPES,
   OAUTH_TOKEN_SCOPES,
   type OAuthScope,
@@ -553,15 +553,17 @@ async function insertToken(authorizationId: string, scopes: string[]): Promise<O
   const access = mint("cln_oat");
   const refresh = mint("cln_ort");
   const now = Date.now();
+  const accessTtl = oauthAccessTtlSeconds();
+  const refreshTtl = oauthRefreshTtlSeconds();
   await getDb().insert(oauthTokens).values({
     authorizationId,
     accessHash: access.hash,
     refreshHash: refresh.hash,
     scopes,
-    expiresAt: new Date(now + OAUTH_ACCESS_TTL_SECONDS * 1000),
-    refreshExpiresAt: new Date(now + OAUTH_REFRESH_TTL_SECONDS * 1000),
+    expiresAt: new Date(now + accessTtl * 1000),
+    refreshExpiresAt: new Date(now + refreshTtl * 1000),
   });
-  return { access_token: access.token, token_type: "Bearer", expires_in: OAUTH_ACCESS_TTL_SECONDS, refresh_token: refresh.token, scope: scopes.join(" ") };
+  return { access_token: access.token, token_type: "Bearer", expires_in: accessTtl, refresh_token: refresh.token, scope: scopes.join(" ") };
 }
 
 export async function exchangeAuthorizationCode(input: {
@@ -630,6 +632,8 @@ export async function refreshOAuthToken(input: { clientId: string; clientSecret:
   const access = mint("cln_oat");
   const refresh = mint("cln_ort");
   const now = Date.now();
+  const accessTtl = oauthAccessTtlSeconds();
+  const refreshTtl = oauthRefreshTtlSeconds();
   const rotated = await getDb()
     .update(oauthTokens)
     .set({
@@ -637,14 +641,14 @@ export async function refreshOAuthToken(input: { clientId: string; clientSecret:
       accessHash: access.hash,
       refreshHash: refresh.hash,
       scopes,
-      expiresAt: new Date(now + OAUTH_ACCESS_TTL_SECONDS * 1000),
-      refreshExpiresAt: new Date(now + OAUTH_REFRESH_TTL_SECONDS * 1000),
+      expiresAt: new Date(now + accessTtl * 1000),
+      refreshExpiresAt: new Date(now + refreshTtl * 1000),
       revokedAt: null,
     })
     .where(and(eq(oauthTokens.id, token.id), eq(oauthTokens.refreshHash, hash), isNull(oauthTokens.revokedAt)))
     .returning({ id: oauthTokens.id });
   if (!rotated[0]) throw new OAuthFlowError("invalid_grant", "Refresh token is invalid.", false, 400);
-  return { access_token: access.token, token_type: "Bearer", expires_in: OAUTH_ACCESS_TTL_SECONDS, refresh_token: refresh.token, scope: scopes.join(" ") };
+  return { access_token: access.token, token_type: "Bearer", expires_in: accessTtl, refresh_token: refresh.token, scope: scopes.join(" ") };
 }
 
 export async function revokeOAuthToken(input: { clientId: string; clientSecret: string; token: string }): Promise<void> {
@@ -895,7 +899,8 @@ export async function issueClientCredentialsToken(input: { clientId: string; cli
   const access = mint("cln_oat");
   // `refresh_hash` is NOT NULL. Store an unrevealed hash that expires with the access token.
   const unusedRefresh = mint("cln_ort");
-  const expiresAt = new Date(Date.now() + OAUTH_M2M_TTL_SECONDS * 1000);
+  const m2mTtl = oauthM2mTtlSeconds();
+  const expiresAt = new Date(Date.now() + m2mTtl * 1000);
   await getDb().insert(oauthTokens).values({
     authorizationId,
     accessHash: access.hash,
@@ -904,7 +909,7 @@ export async function issueClientCredentialsToken(input: { clientId: string; cli
     expiresAt,
     refreshExpiresAt: expiresAt,
   });
-  return { access_token: access.token, token_type: "Bearer", expires_in: OAUTH_M2M_TTL_SECONDS, scope: scopes.join(" ") };
+  return { access_token: access.token, token_type: "Bearer", expires_in: m2mTtl, scope: scopes.join(" ") };
 }
 
 export type DynamicClientRegistration = {

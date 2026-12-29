@@ -1,4 +1,6 @@
 export * from "./fractional-index.js";
+export * from "./doc-order.js";
+export * from "./markdown-html.js";
 export * from "./crypto.js";
 export * from "./audit.js";
 export * from "./keyboard.js";

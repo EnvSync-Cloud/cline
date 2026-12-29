@@ -19,9 +19,12 @@ Documents are a folder tree ordered by fractional rank, edited in BlockSuite, an
 
 ## Contracts
 
-- Order is fractional rank, not title sort.
+- Stored order is fractional `rank`. The sidebar can also show Title A–Z, Title Z–A, or Recently updated. That choice is `uiState.docTreeSort` (`manual` | `title-asc` | `title-desc` | `updated`) and does not rewrite ranks. Manual mode is the only mode that accepts drag-and-drop. Equal ranks tie-break by natural title (`PRD 00` before `PRD 27`). A drop rewrites sibling ranks so the order survives reload.
+- Dragging starts from the grip. The grip must not call `preventDefault` on pointer down; dnd-kit ignores a pointer event that is already cancelled.
+- Owners and members can delete a folder from the sidebar. An empty folder (no child folders and no `page` documents) is deleted. A folder that still has pages asks before unfiling those pages and deleting subfolders. Issue descriptions do not count as pages. There is no soft-delete column; a page that was removed or unfiled is not a child.
 - `normalizeDocProperties` keeps `playbook: true` only when the stored value is exactly `true`. Status is empty, `draft`, `in_review`, or `final`.
 - Owners and admins can delete a document. Delete refuses a document that still has children.
+- The first paint of a document is HTML from the Yjs snapshot, or from Markdown in `plain_text` when the snapshot is still raw paragraphs. Pipe tables, links, inline code, headings, and lists are formatted in that HTML. The BlockSuite editor hydrates afterward and expands a note that is still raw Markdown.
 - Saving plain text adds a document-to-issue link for each issue key in the body. Removing the key from the body does not remove a link someone saved.
 - A logged-out related link on a public document points at `/p/doc-<id>` and only when the target is published and not restricted. Restricted titles never appear on a public page.
 - The properties rail is the right-hand column on wide screens (about 280px) and a sheet on narrow screens.
@@ -48,7 +51,7 @@ Open a document, toggle Playbook, reload, and confirm the checkbox stayed. The d
 
 ## Do not
 
-- Sort the sidebar by title and ignore rank.
+- Treat a title or updated sort as a rewrite of `rank`. Those modes are display-only. Manual mode is the stored order.
 - Remove a doc-issue link just because the key disappeared from the body.
 - Put a restricted document's title on a public page. A hidden count is a number only.
 - Serve the Yjs socket to anonymous readers.

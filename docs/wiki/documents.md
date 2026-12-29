@@ -13,6 +13,7 @@ Documents are a folder tree ordered by fractional rank, edited in BlockSuite, an
 - `apps/web/src/components/docs/doc-tree.tsx` — sidebar order and drag
 - `apps/web/src/components/docs/doc-properties.tsx` — the rail, including the Playbook checkbox
 - `apps/web/src/components/docs/doc-chrome.tsx` — title, actions, Ask entry
+- `apps/web/src/components/docs/doc-column-layout.ts` — document column width, margin lane, outline clearance
 - `apps/web/src/lib/actions/docs.ts` — create, update, delete
 - `apps/web/src/app/p/[slug]/route.ts` — logged-out snapshot
 - `packages/db/src/sql/0024_doc_properties.ts`
@@ -28,6 +29,7 @@ Documents are a folder tree ordered by fractional rank, edited in BlockSuite, an
 - Saving plain text adds a document-to-issue link for each issue key in the body. Removing the key from the body does not remove a link someone saved.
 - A logged-out related link on a public document points at `/p/doc-<id>` and only when the target is published and not restricted. Restricted titles never appear on a public page.
 - The properties rail is the right-hand column on wide screens (about 280px) and a sheet on narrow screens.
+- The document column is centered by `DocMarginComments`, not by a second max-width on the page. With no open margin thread and no comment draft the row is at most 768px and the column at most 704px. A visible thread or a draft widens the row to 1072px. The 304px lane is reserved only when the document area is at least 1072px wide, so the column stays 704px. On a narrower desktop the lane sits over the properties rail instead of shrinking the column. Wide tables scroll inside that column (`.cline-md-table`, and the editor table preview). The outline ticks sit in the left padding so they do not cover the column.
 
 ## Change recipes
 

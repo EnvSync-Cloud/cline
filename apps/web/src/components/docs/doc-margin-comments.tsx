@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useDisplayName } from "@/components/providers/preferences-provider";
 import { MiniAvatar } from "./doc-avatar";
 import type { Draft, Thread } from "./doc-comment-threads";
+import { DOC_LANE_CLASS, docColumnClass, docRowClass, hasMarginLane } from "./doc-column-layout";
 import { NewCommentCard, ThreadCard } from "./doc-thread-card";
 
 type Rect = { left: number; top: number; width: number; height: number };
@@ -274,6 +275,7 @@ export function DocMarginComments({
   }, [threads, anchors, active, draft, heights]);
 
   const laneHeight = items.length > 0 ? (items[items.length - 1] as LaneItem).top + (items[items.length - 1] as LaneItem).height : 0;
+  const lane = hasMarginLane({ threads, active, draft });
 
   const lit = hover ?? null;
   const highlights: { key: string; rects: Rect[]; tone: "amber" | "indigo"; level: "base" | "strong" }[] = [];
@@ -287,11 +289,11 @@ export function DocMarginComments({
   if (draft && anchors[draft.blockId]) highlights.push({ key: "draft", rects: (anchors[draft.blockId] as Anchor).lines, tone: "indigo", level: "strong" });
 
   return (
-    <div ref={rowRef} className="relative mx-auto max-w-[1072px] px-8 py-8" style={{ minHeight: laneHeight > 0 ? laneHeight + 64 : undefined }}>
+    <div ref={rowRef} data-margin-lane={lane ? "true" : "false"} className={docRowClass(lane)} style={{ minHeight: laneHeight > 0 ? laneHeight + 64 : undefined }}>
       <div
         ref={columnRef}
         data-doc-column
-        className="min-w-0 max-w-[704px] lg:mr-[304px]"
+        className={docColumnClass(lane)}
         onMouseMove={(event) => {
           for (const node of event.nativeEvent.composedPath()) {
             if (!(node instanceof HTMLElement)) continue;
@@ -354,7 +356,7 @@ export function DocMarginComments({
         ) : null}
       </div>
 
-      <div data-doc-lane data-doc-id={docId} className="pointer-events-none absolute right-8 top-0 z-20 w-[280px]" style={{ height: laneHeight }}>
+      <div data-doc-lane data-doc-id={docId} className={DOC_LANE_CLASS} style={{ height: laneHeight }}>
         {items.map((item) => {
           if (item.kind === "draft") {
             return (
